@@ -16,6 +16,8 @@
 
 #include <dali-ui-components/public-api/window/default-window-decoration.h>
 #include <dali-ui-components/public-api/window/window-frame.h>
+#include <dali-ui-foundation/extension-api/layout-scale-manager.h>
+#include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
 #include <dali-ui-test-suite-utils.h>
 
@@ -24,10 +26,13 @@
 namespace Test
 {
 void EmitGlobalTimerSignal();
-}
+auto GetTimerCount() -> int;
+} // namespace Test
 
 using namespace Dali;
 using namespace Dali::Ui;
+using Dali::Ui::Extension::LayoutScaleManager;
+using Dali::Ui::Extension::UiScalePolicy;
 
 static_assert(static_cast<int>(WindowFrameFeature::MOVE) == 0);
 static_assert(static_cast<int>(WindowFrameFeature::RESIZE) == 1);
@@ -174,6 +179,125 @@ struct StateObserver : public ConnectionTracker
   WindowFrame::WindowState observedState{WindowFrame::WindowState::NORMAL};
   bool                     emitted{false};
 };
+
+// Sets the UI scale and the window scale for one test and restores both.
+class ScopedWindowFrameScale
+{
+public:
+  ScopedWindowFrameScale(Window window, float uiScale, float windowScale)
+  : mWindow(window),
+    mOriginalUiScale(LayoutScaleManager::Get().GetUiScale()),
+    mOriginalWindowScale(LayoutScaleManager::Get().GetWindowScale(window))
+  {
+    LayoutScaleManager::Get().SetUiScale(uiScale);
+    LayoutScaleManager::Get().SetWindowScale(mWindow, windowScale);
+  }
+
+  ~ScopedWindowFrameScale()
+  {
+    LayoutScaleManager::Get().SetWindowScale(mWindow, mOriginalWindowScale);
+    LayoutScaleManager::Get().SetUiScale(mOriginalUiScale);
+  }
+
+  ScopedWindowFrameScale(const ScopedWindowFrameScale&)            = delete;
+  ScopedWindowFrameScale& operator=(const ScopedWindowFrameScale&) = delete;
+
+private:
+  Window mWindow;
+  float  mOriginalUiScale;
+  float  mOriginalWindowScale;
+};
+
+void RenderFrame(UiTestApplication& application)
+{
+  application.SendNotification();
+  application.Render();
+  application.SendNotification();
+  application.Render();
+}
+
+// The decoration layout of the probe frame.
+WindowFrameLayout NewScaleProbeLayout()
+{
+  WindowFrameLayout layout;
+  layout.SetDecorationInsets(Insets(8.0f, 8.0f, 40.0f, 30.0f));
+  layout.SetBottomLeftResizeHandleSize(Vector2::ZERO);
+  layout.SetBottomRightResizeHandleSize(Vector2(20.0f, 20.0f));
+  return layout;
+}
+
+// Top and bottom slots and a bottom-right handle over a 10-unit shadow, in an 800 x 600 window.
+WindowFrame NewScaleProbeFrame(Window window, View top, View bottom, View handle)
+{
+  WindowFrameOptions options;
+  options.SetInitialStatePolicy(WindowFrameInitialStatePolicy::USE_CURRENT);
+  WindowFrame windowFrame = WindowFrame::New(window, WindowFrame::CloseCallback::New(&NoOpClose), options);
+
+  WindowFrameDecoration decoration;
+  decoration.SetTopSlot(top);
+  decoration.SetBottomSlot(bottom);
+  decoration.SetBottomRightResizeHandle(handle);
+  WindowFrameStyle style;
+  style.SetShadow(Dali::Ui::Shadow());
+  style.SetShadowOutsets(Insets(10.0f, 10.0f, 10.0f, 10.0f));
+  windowFrame.SetDecoration(decoration, NewScaleProbeLayout(), style, WindowFrameSizePolicy::KEEP_WINDOW_SIZE);
+  return windowFrame;
+}
+
+// The probe frame's reported geometry and laid-out views at @p scale, in surface pixels.
+void CheckScaleProbeFrame(WindowFrame windowFrame, View bottom, View handle, float scale)
+{
+  const float outset      = 10.0f * scale;
+  const float frameWidth  = 800.0f - 2.0f * outset;
+  const float frameHeight = 600.0f - 2.0f * outset;
+  const float contentW    = frameWidth - 16.0f * scale;
+  const float contentH    = frameHeight - 70.0f * scale;
+
+  const WindowFrameGeometry geometry = windowFrame.GetGeometry();
+  DALI_TEST_EQUALS(geometry.GetFrameBounds().x, outset, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(geometry.GetFrameBounds().width, frameWidth, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(geometry.GetFrameBounds().height, frameHeight, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(geometry.GetContentBounds().y, outset + 40.0f * scale, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(windowFrame.GetFrameSize().width, frameWidth, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(windowFrame.GetContentSize().width, contentW, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(windowFrame.GetContentSize().height, contentH, 0.01f, TEST_LOCATION);
+
+  const Vector3 contentSize = windowFrame.GetContentRoot().GetProperty<Vector3>(Actor::Property::SIZE);
+  DALI_TEST_EQUALS(contentSize.width, contentW, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(contentSize.height, contentH, 0.01f, TEST_LOCATION);
+  const Vector3 bottomSize = bottom.GetProperty<Vector3>(Actor::Property::SIZE);
+  DALI_TEST_EQUALS(bottomSize.width, frameWidth, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(bottomSize.height, 30.0f * scale, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(bottom.GetProperty<float>(Actor::Property::POSITION_Y), frameHeight - 30.0f * scale, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(handle.GetProperty<Vector3>(Actor::Property::SIZE).width, 20.0f * scale, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(handle.GetProperty<float>(Actor::Property::POSITION_X), frameWidth - 20.0f * scale, 0.01f, TEST_LOCATION);
+}
+
+// The probe frame's bottom slot as the pass that applies a new scale leaves it: still bounded
+// for @p oldScale but laid out at @p newScale, until the frame lays itself out again.
+void CheckStaleProbeFrame(View bottom, float oldScale, float newScale)
+{
+  const float oldFrameWidth = 800.0f - 20.0f * oldScale;
+  DALI_TEST_EQUALS(bottom.GetProperty<Vector3>(Actor::Property::SIZE).width, oldFrameWidth / oldScale * newScale, 0.01f, TEST_LOCATION);
+}
+
+// The size constraints the frame last gave the native window.
+void CheckNativeConstraints(Window window, int minimumWidth, int minimumHeight, int maximumWidth, int maximumHeight)
+{
+  const Window::WindowSize minimum = Test::GetWindowMinimumSize(window);
+  const Window::WindowSize maximum = Test::GetWindowMaximumSize(window);
+  DALI_TEST_EQUALS(static_cast<int>(minimum.GetWidth()), minimumWidth, TEST_LOCATION);
+  DALI_TEST_EQUALS(static_cast<int>(minimum.GetHeight()), minimumHeight, TEST_LOCATION);
+  DALI_TEST_EQUALS(static_cast<int>(maximum.GetWidth()), maximumWidth, TEST_LOCATION);
+  DALI_TEST_EQUALS(static_cast<int>(maximum.GetHeight()), maximumHeight, TEST_LOCATION);
+}
+
+// Runs the relayout a layout pass scheduled for the next event-loop tick, and the pass after it.
+void RunScheduledRelayout(UiTestApplication& application)
+{
+  Test::EmitGlobalTimerSignal();
+  RenderFrame(application);
+}
 
 } // unnamed namespace
 
@@ -708,6 +832,205 @@ int UtcDaliWindowFrameOverlayInsetsAndAutoHideP(void)
   windowFrame.SetOverlayAutoHideDelay(1u);
   DALI_TEST_EQUALS(windowFrame.GetOverlayAutoHideDelay(), 1u, TEST_LOCATION);
 
+  windowFrame.Detach();
+  END_TEST;
+}
+
+int UtcDaliWindowFrameFitsWindowAtUiScaleP(void)
+{
+  UiTestApplication application;
+  Window            window = application.GetWindow();
+  window.SetPositionSize(PositionSize(0, 0, 800, 600));
+  ScopedWindowFrameScale scale(window, 2.0f, 1.0f);
+  const int              timers = Test::GetTimerCount();
+
+  View        top         = View::New();
+  View        bottom      = View::New();
+  View        handle      = View::New();
+  WindowFrame windowFrame = NewScaleProbeFrame(window, top, bottom, handle);
+  DALI_TEST_CHECK(windowFrame.Attach());
+  RenderFrame(application);
+
+  // Decoration, handle and shadow take twice their natural size; the surface does not grow.
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // The frame was attached at this scale, so the layout pass leaves nothing to lay out again.
+  DALI_TEST_EQUALS(Test::GetTimerCount(), timers, TEST_LOCATION);
+  windowFrame.Detach();
+  END_TEST;
+}
+
+int UtcDaliWindowFrameRelayoutsOnScaleChangeP(void)
+{
+  UiTestApplication application;
+  Window            window = application.GetWindow();
+  window.SetPositionSize(PositionSize(0, 0, 800, 600));
+  ScopedWindowFrameScale scale(window, 1.0f, 1.0f);
+
+  View        top         = View::New();
+  View        bottom      = View::New();
+  View        handle      = View::New();
+  WindowFrame windowFrame = NewScaleProbeFrame(window, top, bottom, handle);
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 1.0f);
+
+  // The pass that applies a new scale keeps the old bounds and schedules the frame layout
+  // for the next tick.
+  LayoutScaleManager::Get().SetUiScale(2.0f);
+  RenderFrame(application);
+  CheckStaleProbeFrame(bottom, 1.0f, 2.0f);
+  Test::EmitGlobalTimerSignal();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // Detach() drops the relayout timer, so the tick after each change below lays the frame
+  // out again only if that change scheduled it.
+  windowFrame.Detach();
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+  LayoutScaleManager::Get().SetUiScale(1.0f);
+  RenderFrame(application);
+  CheckStaleProbeFrame(bottom, 2.0f, 1.0f);
+  Test::EmitGlobalTimerSignal();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 1.0f);
+
+  // The window scale reaches the frame the same way.
+  windowFrame.Detach();
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 1.0f);
+  LayoutScaleManager::Get().SetWindowScale(window, 2.0f);
+  RenderFrame(application);
+  CheckStaleProbeFrame(bottom, 1.0f, 2.0f);
+  Test::EmitGlobalTimerSignal();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+  windowFrame.Detach();
+  END_TEST;
+}
+
+int UtcDaliWindowFrameRelayoutsWhenScaleReturnsBeforeLayoutP(void)
+{
+  UiTestApplication application;
+  Window            window = application.GetWindow();
+  window.SetPositionSize(PositionSize(0, 0, 800, 600));
+  ScopedWindowFrameScale scale(window, 2.0f, 1.0f);
+
+  View        top         = View::New();
+  View        bottom      = View::New();
+  View        handle      = View::New();
+  WindowFrame windowFrame = NewScaleProbeFrame(window, top, bottom, handle);
+  windowFrame.Attach();
+
+  // The frame is laid out for 2.0, and the scale is 1.0 again before the first layout pass.
+  // No view was ever measured at 2.0, so that pass tells none of them about a change; the
+  // frame still finds that it was laid out for another scale.
+  LayoutScaleManager::Get().SetUiScale(1.0f);
+  RenderFrame(application);
+  RunScheduledRelayout(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 1.0f);
+  windowFrame.Detach();
+  END_TEST;
+}
+
+int UtcDaliWindowFrameRelayoutsOnViewScaleChangeP(void)
+{
+  UiTestApplication application;
+  Window            window = application.GetWindow();
+  window.SetPositionSize(PositionSize(0, 0, 800, 600));
+  ScopedWindowFrameScale scale(window, 2.0f, 1.0f);
+
+  View        top         = View::New();
+  View        bottom      = View::New();
+  View        handle      = View::New();
+  WindowFrame windowFrame = NewScaleProbeFrame(window, top, bottom, handle);
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // A decoration view that leaves the UI scale keeps its surface pixels: the frame's own scale
+  // is still 2.0, and the view's bounds are given in the view's new natural units.
+  Dali::Ui::Extension::View::SetUiScalePolicy(bottom, UiScalePolicy::DISABLED);
+  Dali::Ui::Extension::View::SetUiScalePolicy(handle, UiScalePolicy::DISABLED);
+  RenderFrame(application);
+  RunScheduledRelayout(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // Detach() drops the relayout timer, so the tick after each change below lays the frame
+  // out again only if that change scheduled it. Attach() lays the frame out for the scales
+  // the views have then.
+  windowFrame.Detach();
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // The content root keeps its surface pixels in the same way.
+  Dali::Ui::Extension::View::SetUiScalePolicy(windowFrame.GetContentRoot(), UiScalePolicy::DISABLED);
+  RenderFrame(application);
+  RunScheduledRelayout(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // And so does a view that takes the UI scale again.
+  windowFrame.Detach();
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+  Dali::Ui::Extension::View::SetUiScalePolicy(bottom, UiScalePolicy::INHERIT);
+  RenderFrame(application);
+  RunScheduledRelayout(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+  windowFrame.Detach();
+  END_TEST;
+}
+
+int UtcDaliWindowFrameNativeConstraintsFollowScaleP(void)
+{
+  UiTestApplication application;
+  Window            window = application.GetWindow();
+  window.SetPositionSize(PositionSize(0, 0, 800, 600));
+  ScopedWindowFrameScale scale(window, 1.0f, 1.0f);
+
+  View        top         = View::New();
+  View        bottom      = View::New();
+  View        handle      = View::New();
+  WindowFrame windowFrame = NewScaleProbeFrame(window, top, bottom, handle);
+  DALI_TEST_CHECK(windowFrame.SetMinimumFrameSize(Vector2(400.0f, 300.0f)));
+  DALI_TEST_CHECK(windowFrame.SetMaximumFrameSize(Vector2(1000.0f, 700.0f)));
+  windowFrame.Attach();
+  RenderFrame(application);
+
+  // The native constraints are the frame sizes plus the 10-unit shadow outset on every side.
+  CheckNativeConstraints(window, 420, 320, 1020, 720);
+
+  // Another frame call lays the frame out between the scale change and the layout pass, so
+  // that pass already finds the bounds right. The constraints still follow on the next tick.
+  LayoutScaleManager::Get().SetUiScale(2.0f);
+  windowFrame.SetDecorationLayout(NewScaleProbeLayout(), WindowFrameSizePolicy::KEEP_WINDOW_SIZE);
+  RenderFrame(application);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+  RunScheduledRelayout(application);
+  CheckNativeConstraints(window, 440, 340, 1040, 740);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // Detach() drops the relayout timer, so the tick after the change below brings the frame up
+  // to date only if that change scheduled it. Detach() also clears the frame's native
+  // constraints, and Attach() applies them and lays the frame out for the scale of that moment.
+  windowFrame.Detach();
+  windowFrame.Attach();
+  RenderFrame(application);
+  CheckNativeConstraints(window, 440, 340, 1040, 740);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 2.0f);
+
+  // Without a frame call between the scale change and the layout pass, one tick brings both
+  // the constraints and the layout up to date.
+  LayoutScaleManager::Get().SetUiScale(1.0f);
+  RenderFrame(application);
+  RunScheduledRelayout(application);
+  CheckNativeConstraints(window, 420, 320, 1020, 720);
+  CheckScaleProbeFrame(windowFrame, bottom, handle, 1.0f);
   windowFrame.Detach();
   END_TEST;
 }

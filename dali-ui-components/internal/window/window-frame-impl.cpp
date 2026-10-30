@@ -18,6 +18,8 @@
 #include "window-frame-layout-engine.h"
 #include "window-frame-style-resolver.h"
 
+#include <dali-ui-foundation/extension-api/layout-scale-manager.h>
+#include <dali-ui-foundation/extension-api/view.h>
 #include <dali/integration-api/debug.h>
 
 #include <algorithm>
@@ -164,6 +166,7 @@ void WindowFrameImpl::Detach()
   UnregisterAttachedFrame(mWindow, this);
   mOverlayAutoHideTimer.Reset();
   mDeferredResizeTimer.Reset();
+  mScaleRelayoutTimer.Reset();
   mDeferredContentSize.reset();
   mLastGeometry.reset();
   mLastDecorationVisibility.reset();
@@ -239,7 +242,7 @@ WindowFrameGeometry WindowFrameImpl::GetGeometry() const
   const bool                    overlay      = mOverlayController.IsOverlayEnabled() && maximized;
   const WindowFrameLayoutResult layout       = WindowFrameLayoutEngine::Calculate(static_cast<float>(positionSize.width),
                                                                                   static_cast<float>(positionSize.height),
-                                                                                  mLayout,
+                                                                                  GetSurfaceLayout(),
                                                                                   WindowFrameLayoutOptions{maximized, overlay, GetNormalShadowOutsets()});
   return WindowFrameGeometry{Dali::Ui::LayoutRect(static_cast<float>(positionSize.x),
                                                   static_cast<float>(positionSize.y),
@@ -248,6 +251,19 @@ WindowFrameGeometry WindowFrameImpl::GetGeometry() const
                              layout.GetFrame(),
                              layout.GetContent(),
                              overlay ? GetLaidOutDecorationInsets(layout) : Dali::Ui::Insets()};
+}
+
+float WindowFrameImpl::GetFrameScale() const
+{
+  // The surface root is an INHERIT root of mWindow, so it is laid out at the window scale
+  // times the UI scale. Before Attach() it is in no window yet; the same product is then
+  // read for the window it is about to join.
+  if(mAttached)
+  {
+    return Dali::Ui::Extension::View::GetEffectiveLayoutScale(Dali::Ui::GetImpl(mFrame.GetSurfaceRoot()));
+  }
+  Dali::Ui::Extension::LayoutScaleManager manager = Dali::Ui::Extension::LayoutScaleManager::Get();
+  return manager.IsScalable() ? manager.GetWindowScale(mWindow) * manager.GetUiScale() : 1.0f;
 }
 
 WindowFrameDecorationResult WindowFrameImpl::SetDecoration(const WindowFrameDecoration& decoration, const WindowFrameLayout& layout, WindowFrameSizePolicy sizePolicy)
@@ -508,7 +524,7 @@ bool WindowFrameImpl::GetMaximumFrameSize(Dali::Vector2& size) const
 
 bool WindowFrameImpl::RequestFrameResize(const Dali::Vector2& size)
 {
-  return RequestContentResize(WindowFrameLayoutEngine::FrameToContentSize(size, mLayout));
+  return RequestContentResize(WindowFrameLayoutEngine::FrameToContentSize(size, GetSurfaceLayout()));
 }
 
 bool WindowFrameImpl::RequestContentResize(const Dali::Vector2& size)
@@ -539,7 +555,7 @@ void WindowFrameImpl::ApplyContentSize(const Dali::Vector2& size)
   }
 
   const Dali::Vector2 contentSize(std::max(0.0f, size.width), std::max(0.0f, size.height));
-  const Dali::Vector2 nativeSize = ClampSurfaceSize(WindowFrameLayoutEngine::ContentToSurfaceSize(contentSize, mLayout, GetNormalShadowOutsets()));
+  const Dali::Vector2 nativeSize = ClampSurfaceSize(WindowFrameLayoutEngine::ContentToSurfaceSize(contentSize, GetSurfaceLayout(), GetNormalShadowOutsets()));
 
   Dali::PositionSize positionSize = mWindow.GetPositionSize();
   positionSize.width              = static_cast<int32_t>(std::ceil(nativeSize.width));
@@ -588,7 +604,7 @@ Dali::Vector2 WindowFrameImpl::GetContentSize() const
   const Dali::PositionSize       positionSize = mWindow.GetPositionSize();
   const bool                     maximized    = IsMaximized();
   const WindowFrameLayoutOptions options{maximized, mOverlayController.IsOverlayEnabled() && maximized, GetNormalShadowOutsets()};
-  return WindowFrameLayoutEngine::SurfaceToContentSize(Dali::Vector2(static_cast<float>(positionSize.width), static_cast<float>(positionSize.height)), mLayout, options);
+  return WindowFrameLayoutEngine::SurfaceToContentSize(Dali::Vector2(static_cast<float>(positionSize.width), static_cast<float>(positionSize.height)), GetSurfaceLayout(), options);
 }
 
 WindowFrameCommandResult WindowFrameImpl::RequestMinimize()
@@ -777,7 +793,13 @@ std::optional<Dali::Vector2> WindowFrameImpl::GetMaximumSurfaceSize() const
 
 Dali::Ui::Insets WindowFrameImpl::GetNormalShadowOutsets() const
 {
-  return ResolveWindowFrameStyle(mFrameStyle, false).shadowOutsets;
+  // In window surface pixels; the style keeps natural units.
+  return WindowFrameLayoutEngine::ScaleInsets(ResolveWindowFrameStyle(mFrameStyle, false).shadowOutsets, GetFrameScale());
+}
+
+WindowFrameLayout WindowFrameImpl::GetSurfaceLayout() const
+{
+  return WindowFrameLayoutEngine::ScaleLayout(mLayout, GetFrameScale());
 }
 
 bool WindowFrameImpl::AreSizeConstraintsValid() const
@@ -830,6 +852,10 @@ void WindowFrameImpl::ConnectWindowSignals()
   mWindow.FocusChangedSignal().Connect(this, &WindowFrameImpl::OnFocusChanged);
   mWindow.VisibilityChangedSignal().Connect(this, &WindowFrameImpl::OnVisibilityChanged);
   mFrame.GetSurfaceRoot().InterceptTouchEventSignal().Connect(this, &WindowFrameImpl::OnSurfaceInterceptTouched);
+
+  // A layout pass applies the effective scales the views have then, so after each pass the
+  // frame checks whether those are still the scales it laid itself out for.
+  mFrame.GetSurfaceRoot().LayoutFinishedSignal().Connect(this, &WindowFrameImpl::OnSurfaceRootLayoutFinished);
 }
 
 void WindowFrameImpl::ApplyLayout()
@@ -842,7 +868,9 @@ void WindowFrameImpl::ApplyLayout()
   const Dali::PositionSize positionSize = mWindow.GetPositionSize();
   const bool               maximized    = IsMaximized();
   const bool               overlay      = mOverlayController.IsOverlayEnabled() && maximized;
-  mFrame.ApplyLayout(positionSize, mLayout, maximized, overlay, mFrameStyle);
+  const float              scale        = GetFrameScale();
+  mFrame.ApplyLayout(positionSize, mLayout, maximized, overlay, mFrameStyle, scale);
+  mAppliedScale = scale;
 
   ApplyResizeHandleState();
   ApplyMoveRegionState();
@@ -872,6 +900,8 @@ void WindowFrameImpl::ApplySizeConstraints()
   {
     return;
   }
+  // Both sizes include the shadow outsets at this scale.
+  mConstraintScale = GetFrameScale();
   ApplyNativeSizeConstraint(GetMinimumSurfaceSize(), mNativeMinimumConstraintApplied, &Dali::Window::SetMinimumSize);
   ApplyNativeSizeConstraint(GetMaximumSurfaceSize(), mNativeMaximumConstraintApplied, &Dali::Window::SetMaximumSize);
 }
@@ -1274,6 +1304,26 @@ bool WindowFrameImpl::OnDeferredResizeTimerTick()
   return false;
 }
 
+bool WindowFrameImpl::OnScaleRelayoutTimerTick()
+{
+  Dali::BaseHandle self(this);
+  if(mAttached)
+  {
+    // The frame's lengths take a different number of surface pixels at another scale. The
+    // native constraints follow the frame's scale; the view bounds also follow each view's own.
+    const float scale = GetFrameScale();
+    if(scale != mConstraintScale)
+    {
+      ApplySizeConstraints();
+    }
+    if(scale != mAppliedScale || mFrame.IsLayoutStale())
+    {
+      ApplyLayout();
+    }
+  }
+  return false;
+}
+
 bool WindowFrameImpl::OnSurfaceInterceptTouched(Dali::Actor /*actor*/, Dali::TouchEvent event)
 {
   Dali::BaseHandle self(this);
@@ -1289,6 +1339,30 @@ bool WindowFrameImpl::OnSurfaceInterceptTouched(Dali::Actor /*actor*/, Dali::Tou
     }
   }
   return false;
+}
+
+void WindowFrameImpl::OnSurfaceRootLayoutFinished(Dali::Ui::View /*view*/, Dali::Ui::LayoutRect /*bounds*/)
+{
+  // The pass that has just finished used the current effective scales, whatever changed them
+  // and whichever frame call ran in between. Nothing is left to do when the native
+  // constraints and every view's bounds were computed for exactly those scales.
+  const float scale = GetFrameScale();
+  if(scale == mConstraintScale && scale == mAppliedScale && !mFrame.IsLayoutStale())
+  {
+    return;
+  }
+
+  // Layout must not be invalidated from this signal: new layout params would only park more
+  // work. The frame is brought up to date on the next event-loop tick instead.
+  if(!mScaleRelayoutTimer)
+  {
+    mScaleRelayoutTimer = Dali::Timer::New(1u);
+    mScaleRelayoutTimer.TickSignal().Connect(this, &WindowFrameImpl::OnScaleRelayoutTimerTick);
+  }
+  if(!mScaleRelayoutTimer.IsRunning())
+  {
+    mScaleRelayoutTimer.Start();
+  }
 }
 
 void WindowFrameImpl::OnWindowResized(Dali::Window /*window*/, Dali::Window::WindowSize /*size*/)

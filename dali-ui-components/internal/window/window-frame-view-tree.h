@@ -21,6 +21,8 @@
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
 
+#include <vector>
+
 namespace DALI_NAMESPACE::Ui::Internal
 {
 
@@ -35,11 +37,29 @@ public:
 
   void SetDecoration(const WindowFrameDecoration& decoration);
   void SetFrameStyle(const WindowFrameStyle& style);
+
+  /**
+   * @brief Lays the frame out in a window surface of @p positionSize.
+   *
+   * @p frameLayout and the shadow outsets of @p style are natural units, taken at @p scale surface
+   * pixels each; every view gets its bounds in its own natural units, and the effective scale
+   * they were divided by is remembered for IsLayoutStale().
+   */
   void ApplyLayout(const Dali::PositionSize& positionSize,
                    const WindowFrameLayout&  frameLayout,
                    bool                      maximized,
                    bool                      decorationOverlay,
-                   const WindowFrameStyle&   style);
+                   const WindowFrameStyle&   style,
+                   float                     scale);
+
+  /**
+   * @brief Returns whether a view laid out by the last ApplyLayout() has another effective scale now.
+   *
+   * The layout pass multiplies a view's bounds by the scale the view has then, so such a view is
+   * not at the surface pixels it was given until ApplyLayout() runs again.
+   */
+  bool IsLayoutStale() const;
+
   void SetDecorationVisible(bool visible);
 
   Dali::Ui::AbsoluteLayout GetSurfaceRoot() const;
@@ -57,8 +77,16 @@ public:
   const WindowFrameDecoration& GetDecoration() const;
 
 private:
+  // A view the frame laid out and the effective scale its bounds were divided by.
+  struct LaidOutView
+  {
+    Dali::Ui::View view;
+    float          scale;
+  };
+
   void AddDecorationViews();
   void RemoveDecorationViews();
+  void SetPixelBounds(Dali::Ui::View view, const Dali::Ui::LayoutRect& rect);
 
 private:
   Dali::Ui::AbsoluteLayout mSurfaceRoot;
@@ -69,6 +97,7 @@ private:
   Dali::Ui::AbsoluteLayout mContentRoot;
   Dali::Ui::AbsoluteLayout mDecorationRoot;
   WindowFrameDecoration    mDecoration;
+  std::vector<LaidOutView> mLaidOutViews;
 };
 
 } //namespace DALI_NAMESPACE::Ui::Internal
