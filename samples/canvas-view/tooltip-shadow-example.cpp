@@ -29,10 +29,13 @@
  * Keys:
  *   D   — cycle the effect: drop shadow -> gaussian blur -> none
  *   P   — toggle effect auto-padding (when off, the effect is clipped at the canvas edges)
+ *   N   — replace the canvas with a new CanvasView::New() (view box taken at its first layout)
+ *   q–t — UI scale 0.8 / 1.0 / 1.2 / 1.5 / 2.0
  *   ESC — quit
  */
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali-ui-foundation/extension-api/layout-scale-manager.h>
 #include <dali-ui-foundation/public-api/layouts/absolute-layout-params.h>
 #include <dali-ui-foundation/public-api/layouts/absolute-layout.h>
 #include <dali-ui-foundation/public-api/layouts/layout-types.h>
@@ -180,6 +183,43 @@ private:
       mAutoPadding = !mAutoPadding;
       mCanvasView.SetEffectAutoPaddingEnabled(mAutoPadding);
       mCanvasView.RequestRasterization();
+    }
+    else if(event.GetKeyName() == "n" || event.GetKeyName() == "N")
+    {
+      // A new canvas in place of the current one, with the same bounds, bubble and effect. Its
+      // view box is taken at its first layout, which happens at the current UI scale.
+      AbsoluteLayoutParams params = AbsoluteLayoutParams::New();
+      mCanvasView.TryGetLayoutParams(params);
+      Actor parent = mCanvasView.GetParent();
+      parent.Remove(mCanvasView);
+
+      mCanvasView = CanvasView::New();
+      mCanvasView.SetLayoutParams(params);
+      Dali::CanvasRenderer::Shape bubble = MakeBubble();
+      mCanvasView.AddDrawable(bubble);
+      mCanvasView.SetEffectAutoPaddingEnabled(mAutoPadding);
+      ApplyEffect();
+      parent.Add(mCanvasView);
+    }
+    else if(event.GetKeyName() == "q")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetUiScale(0.8f);
+    }
+    else if(event.GetKeyName() == "w")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetUiScale(1.0f);
+    }
+    else if(event.GetKeyName() == "e")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetUiScale(1.2f);
+    }
+    else if(event.GetKeyName() == "r")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetUiScale(1.5f);
+    }
+    else if(event.GetKeyName() == "t")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetUiScale(2.0f);
     }
   }
 
