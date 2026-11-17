@@ -61,6 +61,18 @@ BuildRequires:  pkgconfig(glesv2)
 BuildRequires:  pkgconfig(egl)
 BuildRequires:  gettext
 BuildRequires:  python3
+# Tizen 10 and later provide the Clang bindings for Python 3.
+# Older build roots can opt in once the matching packages are available.
+%if 0%{?tizen_version_major} >= 10
+%bcond_without query_interface_scan
+%else
+%bcond_with query_interface_scan
+%endif
+%if %{with query_interface_scan}
+BuildRequires:  python3 >= 3.9
+BuildRequires:  python-clang >= 10
+BuildRequires:  clang-devel >= 10
+%endif
 
 %if 0%{?tizen_version_major} >= 3
 BuildRequires:  pkgconfig(libtzplatform-config)
@@ -269,6 +281,9 @@ done
 # The data directory goes in as a cache variable, not the environment, so
 # that a re-run of cmake inside the build directory keeps it.
 cmake -DDALI_DATA_RO_DIR="%{dali3_data_ro_dir}" \
+%if %{with query_interface_scan}
+      -DDALI_QUERY_INTERFACE_REQUIRED=ON \
+%endif
       -DDALI_LEGACY_ALIASES=%{?with_dali2_aliases:ON}%{!?with_dali2_aliases:OFF} \
 %if 0%{?enable_debug}
       -DCMAKE_BUILD_TYPE=Debug \
@@ -430,6 +445,7 @@ end
 %{_includedir}/dali3/dali-ui-foundation/extension-api/*
 %{_includedir}/dali3/dali-ui-foundation/public-api/*
 %{_bindir}/dali3-ui-shader-generator
+%{_datadir}/dali3-ui-foundation/query-interfaces.json
 
 %files integration-devel
 %defattr(-,root,root,-)

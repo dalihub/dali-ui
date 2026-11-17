@@ -1,0 +1,4 @@
+# The scanner and SDK installer share this list of public declarations.
+SET(UI_QUERY_INTERFACE_HEADERS
+  # ${FOUNDATION_ROOT_SRC_DIR}/public-api/interfaces/example.h
+)

@@ -88,3 +88,4 @@ dali.info
 
 # Developer-local AI-SDLC workflow state and generated artifacts
 /ai-sdlc-docs/
+/build/tizen/**/query-interfaces/
