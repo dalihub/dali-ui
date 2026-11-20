@@ -145,6 +145,56 @@ enum class WebViewPageLoadErrorType
   PRINT,    ///< Print error. @SINCE_3_0.0
 };
 
+/**
+ * @brief The severity of a web console message.
+ * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
+ */
+enum class WebConsoleMessageLevel : uint32_t
+{
+  /**
+   * @brief Severity unavailable or unrecognized.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  UNKNOWN,
+
+  /**
+   * @brief General log.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  LOG,
+
+  /**
+   * @brief Warning.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  WARNING,
+
+  /**
+   * @brief Error.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  ERROR,
+
+  /**
+   * @brief Debug message.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  DEBUG,
+
+  /**
+   * @brief Informational message.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  INFO,
+};
+
 } // namespace Ui
 
 } //namespace DALI_NAMESPACE

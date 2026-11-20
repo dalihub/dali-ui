@@ -19,8 +19,10 @@
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali-ui-foundation/public-api/views/web/web-back-forward-list.h>
+#include <dali-ui-foundation/public-api/views/web/web-console-message.h>
 #include <dali-ui-foundation/public-api/views/web/web-engine-type.h>
 #include <dali-ui-foundation/public-api/views/web/web-profile.h>
+#include <dali-ui-foundation/public-api/views/web/web-response-policy-decision.h>
 #include <dali-ui-foundation/public-api/views/web/web-settings.h>
 #include <dali-ui-foundation/public-api/views/web/web-view-page-load-error.h>
 #include <dali-ui-foundation/public-api/views/web/web-view-types.h>
@@ -105,6 +107,16 @@ public: // Callback types
   /// @SINCE_3_0.0
   using VideoPlayingCallback = Callback<void(bool)>;
 
+  /**
+   * @brief Callback type for synchronous response policy decisions.
+   *
+   * The first argument is the originating view. The second argument is the
+   * decision object, which is valid only for the duration of the callback.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  using ResponsePolicyCallback = Callback<void(WebView, WebResponsePolicyDecision&)>;
+
 public: // Signal types
   /// @brief Signal type for page load started events.
   /// @SINCE_3_0.0
@@ -149,6 +161,16 @@ public: // Signal types
   /// @brief Signal type for web process crash events.
   /// @SINCE_3_0.0
   using WebProcessCrashedSignalType = Signal<void(WebView)>;
+
+  /**
+   * @brief Signal type for web console messages.
+   *
+   * The first argument is the originating view. The second argument is the
+   * console message. Copy the message to retain it after the handler returns.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  using ConsoleMessageReceivedSignalType = Signal<void(WebView, const WebConsoleMessage&)>;
 
 public: // Creation & Destruction
   /**
@@ -979,6 +1001,31 @@ public:
    * @pre The profile is initialized.
    */
   static WebView New(const WebProfile& profile, RenderingMode renderingMode);
+
+  /**
+   * @brief Sets or replaces this view's synchronous response policy callback.
+   *
+   * Call on the DALi event thread. The callback is invoked synchronously on that
+   * thread when a response handling decision is requested. Which responses
+   * produce this callback depends on the web engine.
+   * The decision is valid only during the callback. If the callback
+   * leaves the response undecided, the engine applies its default policy.
+   * A callback already executing may finish after replacement or removal.
+   * @SINCE_3_0.3
+   * @param[in] callback Callback to take ownership of, or empty to unregister.
+   * @supported TIZEN_CHROMIUM
+   */
+  void SetResponsePolicyCallback(ResponsePolicyCallback callback);
+
+  /**
+   * @brief Returns the signal emitted on the DALi event thread for a web console message.
+   *
+   * Copy the message to retain it beyond the signal handler.
+   * @SINCE_3_0.3
+   * @return The console message signal
+   * @supported TIZEN_CHROMIUM
+   */
+  ConsoleMessageReceivedSignalType& ConsoleMessageReceivedSignal();
 
 public: // Not intended for application developers
   /// @cond internal
