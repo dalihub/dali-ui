@@ -1414,6 +1414,14 @@ ViewDataImpl::ViewDataImpl(ViewImpl& viewImpl)
   mKeyEventDispatchInProgress(false),
   mFlags(ViewImpl::ViewBehaviour(ViewImpl::VIEW_BEHAVIOUR_DEFAULT))
 {
+  static const bool effectiveScalePropertyIndexRegistered = []
+  {
+    // Register effective scale property index to core side only once.
+    // It will be used for partial update calculation.
+    Dali::VisualRenderer::SetEffectiveScalePropertyIndex(VIEW_EFFECTIVE_SCALE_PROPERTY_INDEX, "viewEffectiveScale");
+    return true;
+  }();
+  (void)effectiveScalePropertyIndexRegistered;
 }
 
 ViewDataImpl::~ViewDataImpl()

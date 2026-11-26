@@ -954,10 +954,10 @@ int UtcDaliLabelHeightTilesSurviveRasterRejectionP(void)
     const auto lineCount = label.GetAsyncLineCount();
     tet_printf("Height tiles: manual=%d tiles=%u lines=%d limit=%u\n", manual, label.GetRendererCount(), lineCount, maximum);
 
-    std::vector<Renderer>   renderers;
-    std::vector<TextureSet> textures;
-    std::vector<Vector2>    sizes;
-    std::vector<Vector2>    offsets;
+    std::vector<Renderer>            renderers;
+    std::vector<TextureSet>          textures;
+    std::vector<Vector2>             sizes;
+    std::vector<Vector2>             offsets;
     std::vector<WeakHandle<Texture>> weakTextures;
     for(uint32_t i = 0u; i < label.GetRendererCount(); ++i)
     {
@@ -1098,7 +1098,7 @@ int UtcDaliLabelGradientHeightTilingLifecycleP(void)
     {
       auto renderer = label.GetRendererAt(i);
       DALI_TEST_CHECK(renderer.GetPropertyIndex("uTextGradientBounds") != Property::INVALID_INDEX);
-      DALI_TEST_EQUALS(renderer.GetProperty<float>(renderer.GetPropertyIndex("visualTransformUseEffectiveScale")), 0.0f, TEST_LOCATION);
+      DALI_TEST_EQUALS(renderer.GetProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), false, TEST_LOCATION);
       DALI_TEST_CHECK(renderer.GetTextures().GetTexture(1u) == firstTextures.GetTexture(1u));
       DALI_TEST_CHECK(renderer.GetTextures().GetTexture(2u) == firstTextures.GetTexture(2u));
     }
@@ -1460,9 +1460,8 @@ int UtcDaliLabelGradientHeightTilingUiScaleP(void)
         for(uint32_t tile = 0u; tile < label.GetRendererCount(); ++tile)
         {
           auto       renderer = label.GetRendererAt(tile);
-          const auto policy   = renderer.GetPropertyIndex("visualTransformUseEffectiveScale");
-          DALI_TEST_CHECK(policy != Property::INVALID_INDEX);
-          DALI_TEST_EQUALS(renderer.GetProperty<float>(policy), 0.0f, TEST_LOCATION);
+          const auto policy   = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
+          DALI_TEST_EQUALS(renderer.GetProperty<bool>(policy), false, TEST_LOCATION);
           DALI_TEST_EQUALS(renderer.GetTextures().GetTextureCount(), 1u, TEST_LOCATION);
           DALI_TEST_EQUALS(renderer.GetTextures().GetTexture(0u).GetPixelFormat(), span ? Pixel::RGBA8888 : Pixel::L8, TEST_LOCATION);
           renderers.push_back(renderer);
@@ -1493,7 +1492,7 @@ int UtcDaliLabelGradientHeightTilingUiScaleP(void)
           for(uint32_t tile = 0u; tile < label.GetRendererCount(); ++tile)
           {
             auto renderer = label.GetRendererAt(tile);
-            DALI_TEST_EQUALS(renderer.GetProperty<float>(renderer.GetPropertyIndex("visualTransformUseEffectiveScale")), 0.0f, TEST_LOCATION);
+            DALI_TEST_EQUALS(renderer.GetProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), false, TEST_LOCATION);
           }
         }
         std::vector<WeakHandle<Renderer>> retired;
@@ -1616,10 +1615,9 @@ int UtcDaliLabelGradientHeightTilingPolicyTransitionP(void)
           for(uint32_t tile = 0u; tile < label.GetRendererCount(); ++tile)
           {
             auto       renderer = label.GetRendererAt(tile);
-            const auto index    = renderer.GetPropertyIndex("visualTransformUseEffectiveScale");
-            DALI_TEST_CHECK(index != Property::INVALID_INDEX);
-            DALI_TEST_EQUALS(renderer.GetProperty<float>(index), fitting ? 0.0f : 1.0f, TEST_LOCATION);
-            DALI_TEST_EQUALS(renderer.GetCurrentProperty<float>(index), fitting ? 0.0f : 1.0f, TEST_LOCATION);
+            const auto index    = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
+            DALI_TEST_EQUALS(renderer.GetProperty<bool>(index), !fitting, TEST_LOCATION);
+            DALI_TEST_EQUALS(renderer.GetCurrentProperty<bool>(index), !fitting, TEST_LOCATION);
             if(async)
             {
               DALI_TEST_EQUALS(label.GetRendererCount(), renderers.size(), TEST_LOCATION);
@@ -1659,7 +1657,7 @@ int UtcDaliLabelGradientHeightTilingPolicyTransitionP(void)
           for(uint32_t tile = 0u; tile < label.GetRendererCount(); ++tile)
           {
             auto renderer = label.GetRendererAt(tile);
-            DALI_TEST_EQUALS(renderer.GetCurrentProperty<float>(renderer.GetPropertyIndex("visualTransformUseEffectiveScale")), 0.0f, TEST_LOCATION);
+            DALI_TEST_EQUALS(renderer.GetCurrentProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), false, TEST_LOCATION);
           }
           DALI_TEST_CHECK(Test::AsyncTaskManager::TakeCapturedTasks().empty());
         }
@@ -1796,7 +1794,7 @@ int UtcDaliLabelGradientHeightTilingCallbackLifetimeP(void)
     auto                  extra  = label.GetRendererAt(1u);
     WeakHandle<Renderer>  retired(extra);
     WeakHandle<Ui::Label> owner(label);
-    const auto            policy = extra.GetPropertyIndex("visualTransformUseEffectiveScale");
+    const auto            policy = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
     ConnectionTracker     tracker;
     bool                  fired = false;
     extra.PropertySetSignal().Connect(&tracker, [&](Handle, Property::Index index, const Property::Value&)
@@ -2223,7 +2221,7 @@ int UtcDaliLabelHeightTilingCutoutTransitionsP(void)
         for(uint32_t i = 0u; i < label.GetRendererCount(); ++i)
         {
           auto renderer = label.GetRendererAt(i);
-          DALI_TEST_EQUALS(renderer.GetProperty<float>(renderer.GetPropertyIndex("visualTransformUseEffectiveScale")), 0.0f, TEST_LOCATION);
+          DALI_TEST_EQUALS(renderer.GetProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), false, TEST_LOCATION);
           DALI_TEST_CHECK(renderer.GetTextures().GetTexture(1u) == textures.GetTexture(1u));
           DALI_TEST_CHECK(renderer.GetTextures().GetTexture(2u) == textures.GetTexture(2u));
         }
