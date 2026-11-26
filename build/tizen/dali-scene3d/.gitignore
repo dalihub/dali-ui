@@ -1,0 +1,4 @@
+# Artifacts when building in build/tizen itself.
+/dali-ui-scene3d-shader-generator
+/include/
+/shaders/
