@@ -463,6 +463,68 @@ int UtcDaliVideoViewSceneConnectionP(void)
   END_TEST;
 }
 
+int UtcDaliVideoViewClearUnderlayDuringRegistration(void)
+{
+  UiTestApplication application;
+  GetVideoPlayerCalls()     = {};
+  auto              view    = VideoView::New(CreateUnderlaySource());
+  bool              cleared = false;
+  ConnectionTracker tracker;
+  view.ResourceReadySignal().Connect(&tracker, [&](View)
+  {
+    if(!cleared)
+    {
+      cleared = true;
+      view.ClearSource();
+    }
+  });
+
+  application.GetWindow().Add(view);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(cleared);
+  DALI_TEST_CHECK(!view.GetSource());
+  DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().renderingTarget, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().sceneConnection, 0u, TEST_LOCATION);
+
+  DALI_TEST_CHECK(view.SetSource(CreateUnderlaySource()));
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().renderingTarget, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().sceneConnection, 1u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliVideoViewReplaceUnderlayDuringRegistration(void)
+{
+  UiTestApplication application;
+  GetVideoPlayerCalls()         = {};
+  auto              view        = VideoView::New(CreateUnderlaySource());
+  auto              replacement = CreateUnderlaySource();
+  bool              replaced    = false;
+  ConnectionTracker tracker;
+  view.ResourceReadySignal().Connect(&tracker, [&](View)
+  {
+    if(!replaced)
+    {
+      replaced = true;
+      view.SetSource(replacement);
+    }
+  });
+
+  application.GetWindow().Add(view);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(replaced);
+  DALI_TEST_CHECK(view.GetSource() == replacement);
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().renderingTarget, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetVideoPlayerCalls().sceneConnection, 1u, TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliVideoViewSyncModeBeforeSourceP(void)
 {
   UiTestApplication application;

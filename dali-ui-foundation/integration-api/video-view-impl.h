@@ -78,7 +78,7 @@ private:
   void UpdateDisplayArea();
 
   /**
-   * @brief Ensures the transparent underlay visual exists and is registered on the view.
+   * @brief Enables the transparent underlay visual, registering it on first use.
    *
    * Underlay video is drawn by the platform player on the window surface below the
    * UI scene. A color visual with hole-punch blending punches a transparent hole over

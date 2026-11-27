@@ -17,6 +17,7 @@
 
 // CLASS HEADER
 #include <dali-ui-foundation/public-api/views/media/media-view.h>
+#include <utility>
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/media-view-impl.h>
 namespace DALI_NAMESPACE
@@ -68,7 +69,7 @@ MediaView MediaView::New()
 MediaView MediaView::New(Dali::Any source)
 {
   auto view = New();
-  return view.SetSource(source) ? view : MediaView();
+  return view.SetSource(std::move(source)) ? view : MediaView();
 }
 
 MediaView MediaView::DownCast(BaseHandle handle)
@@ -78,7 +79,7 @@ MediaView MediaView::DownCast(BaseHandle handle)
 
 bool MediaView::SetSource(Dali::Any nativeSource)
 {
-  return MediaViewAccess::GetImplementation(*this).Backend().SetSource(nativeSource);
+  return MediaViewAccess::GetImplementation(*this).SetSource(std::move(nativeSource));
 }
 
 Dali::Any MediaView::GetSource() const
@@ -88,12 +89,12 @@ Dali::Any MediaView::GetSource() const
 
 void MediaView::ClearSource()
 {
-  MediaViewAccess::GetImplementation(*this).Backend().ClearSource();
+  MediaViewAccess::GetImplementation(*this).ClearSource();
 }
 
 bool MediaView::SetSourceCrop(Dali::Rect<float> crop)
 {
-  return MediaViewAccess::GetImplementation(*this).Backend().SetSourceCrop(crop);
+  return MediaViewAccess::GetImplementation(*this).SetSourceCrop(crop);
 }
 
 Dali::Rect<float> MediaView::GetSourceCrop() const
@@ -103,7 +104,7 @@ Dali::Rect<float> MediaView::GetSourceCrop() const
 
 void MediaView::SetHorizontalFlipEnabled(bool enabled)
 {
-  MediaViewAccess::GetImplementation(*this).Backend().SetHorizontalFlipEnabled(enabled);
+  MediaViewAccess::GetImplementation(*this).SetHorizontalFlipEnabled(enabled);
 }
 
 bool MediaView::IsHorizontalFlipEnabled() const
@@ -113,7 +114,7 @@ bool MediaView::IsHorizontalFlipEnabled() const
 
 void MediaView::SetVerticalFlipEnabled(bool enabled)
 {
-  MediaViewAccess::GetImplementation(*this).Backend().SetVerticalFlipEnabled(enabled);
+  MediaViewAccess::GetImplementation(*this).SetVerticalFlipEnabled(enabled);
 }
 
 bool MediaView::IsVerticalFlipEnabled() const

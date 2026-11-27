@@ -25,13 +25,13 @@
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/object/property-conditions.h>
 #include <dali/public-api/object/property-map.h>
-#include <dali/public-api/rendering/renderer.h>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/view-depth-index-ranges.h>
 #include <dali-ui-foundation/integration-api/visual-factory/visual-factory.h>
 #include <dali-ui-foundation/integration-api/visuals/image-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/internal/video/underlay-cutout.h>
 #include <dali-ui-foundation/internal/video/video-source-impl.h>
 #include <dali-ui-foundation/internal/views/view/view-data-impl.h>
 #include <dali-ui-foundation/internal/visuals/visual-base-impl.h>
@@ -63,24 +63,6 @@ constexpr Property::Index UNDERLAY_VISUAL_INDEX = Ui::VIEW_PROPERTY_END_INDEX + 
 // Visual slot for the NativeImage texture (ESPlayer NativeImage mode).
 constexpr Property::Index NATIVEIMAGE_VISUAL_INDEX = Ui::VIEW_PROPERTY_END_INDEX + 2;
 
-// Applies the hole-punch blending used for underlay rendering: the video display area
-// must become transparent so the platform-composited video shows through the UI. This
-// matches the toolkit VideoView WindowSurfaceStrategy blending.
-void ApplyHolePunchBlend(Dali::Renderer renderer)
-{
-  if(!renderer)
-  {
-    return;
-  }
-
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_MODE, Dali::BlendMode::ON);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_FACTOR_SRC_RGB, Dali::BlendFactor::ZERO);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_FACTOR_DEST_RGB, Dali::BlendFactor::ONE_MINUS_SRC_ALPHA);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_FACTOR_SRC_ALPHA, Dali::BlendFactor::ONE);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_FACTOR_DEST_ALPHA, Dali::BlendFactor::ONE);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_EQUATION_RGB, Dali::BlendEquation::ADD);
-  renderer.SetProperty(Dali::Renderer::Property::BLEND_EQUATION_ALPHA, Dali::BlendEquation::REVERSE_SUBTRACT);
-}
 } // namespace
 
 VideoViewImpl::VideoViewImpl()
@@ -263,12 +245,13 @@ void VideoViewImpl::AttachToScene()
       return;
     }
 
+    // Registration can synchronously clear the source or attach a different player.
+    const auto attachingPlayer = mVideoPlayer;
     EnsureUnderlayVisual();
-    if(!mUnderlayVisual)
+    if(!mUnderlayVisual || mVideoPlayer != attachingPlayer || mAttachedToScene || Dali::Window::Get(Self()) != window)
     {
       return;
     }
-    Internal::ViewDataImpl::Get(*this).EnableVisual(UNDERLAY_VISUAL_INDEX, true);
     if(!mRenderingTargetSet)
     {
       Any windowHandle = Adaptor::Get().GetNativeWindowHandle(Self());
@@ -322,31 +305,15 @@ void VideoViewImpl::UpdateDisplayArea()
 
 void VideoViewImpl::EnsureUnderlayVisual()
 {
+  auto& viewData = Internal::ViewDataImpl::Get(*this);
   if(mUnderlayVisual)
   {
+    viewData.EnableVisual(UNDERLAY_VISUAL_INDEX, true);
     return;
   }
 
-  Property::Map properties;
-  properties.Insert(Ui::Integration::Visual::Property::TYPE, Ui::Integration::InternalVisualType::COLOR);
-  properties.Insert(Ui::Integration::Visual::Property::MIX_COLOR, Color::BLACK);
-
-  mUnderlayVisual = Ui::Integration::VisualFactory::Get().CreateVisual(properties);
-  if(!mUnderlayVisual)
-  {
-    DALI_LOG_ERROR("VideoViewImpl: failed to create underlay visual\n");
-    return;
-  }
-
-  auto& viewData = Internal::ViewDataImpl::Get(*this);
-  viewData.RegisterVisual(UNDERLAY_VISUAL_INDEX, mUnderlayVisual, Ui::Integration::DepthIndex::BACKGROUND);
-  Ui::GetImplementation(mUnderlayVisual).CornerRadiusIgnoredAtOffscreenRendering(true);
-  viewData.EnableCornerPropertiesOverridden(mUnderlayVisual, true);
-
-  // The color visual draws the view quad; override its blend so the area is punched
-  // transparent instead of filled. Applied after registration/corner sync so it is
-  // the last writer.
-  ApplyHolePunchBlend(mUnderlayVisual.GetRenderer());
+  mUnderlayVisual = Internal::CreateUnderlayCutout();
+  Internal::RegisterUnderlayCutout(viewData, UNDERLAY_VISUAL_INDEX, DepthIndex::BACKGROUND, mUnderlayVisual);
 }
 
 void VideoViewImpl::RemoveUnderlayVisual()

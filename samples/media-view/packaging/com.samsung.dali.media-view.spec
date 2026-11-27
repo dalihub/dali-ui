@@ -17,13 +17,14 @@ BuildRequires:  pkgconfig(dali3-ui-foundation)
 BuildRequires:  pkgconfig(dali3-ui-components)
 BuildRequires:  pkgconfig(capi-media-player)
 BuildRequires:  pkgconfig(capi-media-camera)
+BuildRequires:  pkgconfig(tizen-core-wl)
 BuildRequires:  coregl
 Requires:       dali3-extension-media-frame-source-plugin
 
 %description
 Interactive player and camera tests using Dali::Ui::MediaView and TextButton.
-The application owns each producer and connects its media_frame_source_h to
-MediaView. Controls exercise playback, crop, flips, size, corners and lifecycle.
+The application owns each producer and selects frame-source or native window
+output. Controls exercise playback, ROI, size, corners and lifecycle.
 
 %define app_root_dir samples/media-view
 %define app_ro_dir   %{_prefix}/apps/%{name}
