@@ -57,7 +57,8 @@ Dali::Ui::Internal::VisualFactoryCache& GetFactoryCache()
 
 Dali::Ui::Internal::TextureManager::TextureId AddUploadedTexture(Dali::Ui::Internal::TextureManager& textureManager,
                                                                  const char*                         url,
-                                                                 int32_t                             referenceCount)
+                                                                 int32_t                             referenceCount,
+                                                                 Dali::Texture                       texture = Dali::Texture())
 {
   auto&      cache     = textureManager.mTextureCacheManager;
   auto       textureId = cache.GenerateTextureId();
@@ -70,6 +71,10 @@ Dali::Ui::Internal::TextureManager::TextureId AddUploadedTexture(Dali::Ui::Inter
     Dali::SamplingMode::BOX_THEN_LINEAR, false, false, hash, true, false, Dali::AnimatedImageLoading(), 0u, false);
   textureInfo.referenceCount = referenceCount;
   textureInfo.loadState      = Dali::Ui::Internal::TextureManager::LoadState::UPLOADED;
+  if(texture)
+  {
+    textureInfo.textures.push_back(texture);
+  }
   cache.AppendCache(textureInfo);
 
   return textureId;
@@ -104,12 +109,12 @@ Dali::TextureSet CreateFlaggedTextureSet(bool preMultiplied)
 class TestFrameReadyObserver : public Dali::Ui::Internal::ImageCache::FrameReadyObserver
 {
 public:
-  void FrameReady(Dali::TextureSet textureSet, uint32_t interval, bool preMultiplied) override
+  void FrameReady(Dali::TextureSet textureSet, uint32_t interval) override
   {
     ++callCount;
-    lastTextureSet   = textureSet;
-    lastInterval     = interval;
-    lastPremultiplied = preMultiplied;
+    lastTextureSet    = textureSet;
+    lastInterval      = interval;
+    lastPremultiplied = Dali::Ui::Internal::TextureManager::IsAlphaPreMultiplied(textureSet);
   }
 
   uint32_t         callCount{0u};
@@ -753,7 +758,8 @@ int UtcDaliFixedImageCacheReadyAndFailedFramesP(void)
 {
   UiTestApplication application;
   auto& textureManager = GetFactoryCache().GetTextureManager();
-  auto textureId = AddUploadedTexture(textureManager, "fixed-first.png", 1);
+  Dali::TextureSet readyTextureSet = CreateFlaggedTextureSet(true);
+  auto textureId = AddUploadedTexture(textureManager, "fixed-first.png", 1, readyTextureSet.GetTexture(0u));
   Dali::Ui::Internal::ImageCache::UrlList urls(1u);
   urls[0].mUrl = Dali::Ui::Internal::VisualUrl("fixed-first.png");
   Dali::Ui::Internal::TextureManager::MaskingDataPointer maskingData;
@@ -777,7 +783,7 @@ int UtcDaliFixedImageCacheReadyAndFailedFramesP(void)
   Dali::Ui::TextureUploadObserver::TextureInformation ready(
     Dali::Ui::TextureUploadObserver::ReturnType::TEXTURE,
     textureId,
-    CreateFlaggedTextureSet(true));
+    readyTextureSet);
   cache.LoadComplete(true, ready);
   DALI_TEST_EQUALS(observer.callCount, 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(observer.lastInterval, 42u, TEST_LOCATION);
@@ -826,7 +832,7 @@ int UtcDaliRollingAnimatedImageCacheCompletionTransitionsP(void)
   cache.SetImageFrameReady(cache.mTextureIds[0]);
   DALI_TEST_CHECK(cache.IsFrontReady());
   cache.mQueue.Front().mReady = false;
-  cache.MakeFrameReady(true, textureSet, 3u, 42u, false);
+  cache.MakeFrameReady(true, textureSet, 3u, 42u);
   DALI_TEST_EQUALS(cache.GetTotalFrameCount(), 3, TEST_LOCATION);
   DALI_TEST_EQUALS(cache.GetCurrentFrameIndex(), 0, TEST_LOCATION);
   DALI_TEST_EQUALS(cache.GetFrameInterval(0u), 42u, TEST_LOCATION);
@@ -838,12 +844,12 @@ int UtcDaliRollingAnimatedImageCacheCompletionTransitionsP(void)
   cache.mTextureIds[1] = AddUploadedTexture(textureManager, "rolling-second.png", 1);
   cache.mQueue.PushBack({1u, false});
   cache.mPendingFrameIndex = 1;
-  cache.MakeFrameReady(true, textureSet, 3u, 55u, true);
+  cache.MakeFrameReady(true, CreateFlaggedTextureSet(true), 3u, 55u);
   DALI_TEST_EQUALS(cache.GetCurrentFrameIndex(), 1, TEST_LOCATION);
   DALI_TEST_EQUALS(cache.GetFrameInterval(1u), 55u, TEST_LOCATION);
   DALI_TEST_EQUALS(observer.callCount, 2u, TEST_LOCATION);
   DALI_TEST_CHECK(observer.lastPremultiplied);
-  cache.MakeFrameReady(false, Dali::TextureSet(), 3u, 0u, false);
+  cache.MakeFrameReady(false, Dali::TextureSet(), 3u, 0u);
   DALI_TEST_EQUALS(observer.callCount, 3u, TEST_LOCATION);
   DALI_TEST_CHECK(!observer.lastTextureSet);
   cache.ClearCache();
@@ -897,7 +903,7 @@ int UtcDaliRollingAnimatedImageCachePendingJumpP(void)
   DALI_TEST_CHECK(!cache.Frame(2u));
   DALI_TEST_EQUALS(cache.mPendingFrameIndex, 2, TEST_LOCATION);
   DALI_TEST_EQUALS(cache.mLoadWaitingQueue.size(), 1u, TEST_LOCATION);
-  cache.MakeFrameReady(true, Dali::TextureSet::New(), 3u, 40u, false);
+  cache.MakeFrameReady(true, Dali::TextureSet::New(), 3u, 40u);
   DALI_TEST_EQUALS(cache.GetCurrentFrameIndex(), -1, TEST_LOCATION);
   DALI_TEST_EQUALS(observer.callCount, 0u, TEST_LOCATION);
   cache.ClearCache();
@@ -1969,7 +1975,9 @@ int UtcDaliImageCachePreMultipliedFollowsTextureP(void)
       cache.ClearCache(true);
     }
     {
-      auto textureId = AddUploadedTexture(textureManager, testCase.fixedUrl, 1);
+      // The fixed cache hands the observer the cached texture, not the one in the notification.
+      Dali::TextureSet textureSet = CreateFlaggedTextureSet(testCase.texturePreMultiplied);
+      auto textureId = AddUploadedTexture(textureManager, testCase.fixedUrl, 1, textureSet.GetTexture(0u));
       Dali::Ui::Internal::ImageCache::UrlList urls(1u);
       urls[0].mUrl = Dali::Ui::Internal::VisualUrl(testCase.fixedUrl);
       TestFrameReadyObserver observer;
@@ -1978,8 +1986,7 @@ int UtcDaliImageCachePreMultipliedFollowsTextureP(void)
                                                  1u, 42u, testCase.requested);
       cache.mReadyFlags.push_back(false);
       cache.mRequestingLoad = true;
-      cache.LoadComplete(true, Information(ReturnType::TEXTURE, textureId,
-                                           CreateFlaggedTextureSet(testCase.texturePreMultiplied)));
+      cache.LoadComplete(true, Information(ReturnType::TEXTURE, textureId, textureSet));
       DALI_TEST_EQUALS(observer.callCount, 1u, TEST_LOCATION);
       DALI_TEST_EQUALS(observer.lastPremultiplied, expected, TEST_LOCATION);
       cache.ClearCache();

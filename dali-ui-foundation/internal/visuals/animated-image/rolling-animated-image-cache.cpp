@@ -140,8 +140,7 @@ TextureSet RollingAnimatedImageCache::Frame(uint32_t frameIndex)
       synchronouslyLoaded = true;
       interval            = mAnimatedImageLoading.GetFrameInterval(mQueue.Back().mFrameNumber);
     }
-    MakeFrameReady(synchronouslyLoaded, textureSet, mAnimatedImageLoading.GetImageCount(), interval,
-                   TextureManager::IsAlphaPreMultiplied(textureSet));
+    MakeFrameReady(synchronouslyLoaded, textureSet, mAnimatedImageLoading.GetImageCount(), interval);
   }
 
   if(popExist || mQueue.IsEmpty() || synchronouslyLoaded)
@@ -339,13 +338,12 @@ void RollingAnimatedImageCache::ClearCache(bool keepUnusedTexture)
 }
 
 void RollingAnimatedImageCache::MakeFrameReady(bool loadSuccess, TextureSet textureSet, uint32_t frameCount,
-                                               uint32_t interval, bool preMultiplied)
+                                               uint32_t interval)
 {
   if(!loadSuccess)
   {
     mLoadState = TextureManager::LoadState::LOAD_FAILED;
-    // preMultiplied should be false because broken image don't premultiply alpha on load
-    mObserver.FrameReady(TextureSet(), 0, false);
+    mObserver.FrameReady(TextureSet(), 0);
   }
   else
   {
@@ -376,14 +374,14 @@ void RollingAnimatedImageCache::MakeFrameReady(bool loadSuccess, TextureSet text
       if(IsFrontReady() && mQueue.Front().mFrameNumber == static_cast<uint32_t>(mPendingFrameIndex))
       {
         mPendingFrameIndex = -1;
-        mObserver.FrameReady(textureSet, interval, preMultiplied);
+        mObserver.FrameReady(textureSet, interval);
       }
     }
     // Check whether currently loaded frame is front of queue or not.
     // If it is, notify frame ready to observer.
     else if(frontFrameReady == false && IsFrontReady())
     {
-      mObserver.FrameReady(textureSet, interval, preMultiplied);
+      mObserver.FrameReady(textureSet, interval);
     }
   }
 }
@@ -401,8 +399,7 @@ void RollingAnimatedImageCache::LoadComplete(bool loadSuccess, TextureInformatio
     textureInformation.textureSet.SetSampler(0u, sampler);
   }
 
-  MakeFrameReady(loadSuccess, textureInformation.textureSet, textureInformation.frameCount, textureInformation.interval,
-                 TextureManager::IsAlphaPreMultiplied(textureInformation.textureSet));
+  MakeFrameReady(loadSuccess, textureInformation.textureSet, textureInformation.frameCount, textureInformation.interval);
 
   // TODO : We need to remove some below logics, since user can remove Visual during ResourceReady callback.
 

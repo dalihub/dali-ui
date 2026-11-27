@@ -164,10 +164,8 @@ private:
    * @param[in] textureSet textureSet for this frame.
    * @param[in] frameCount Total frame count for this image.
    * @param[in] interval interval between this frame and next frame.
-   * @param[in] preMultiplied whether the texture is premultied alpha or not.
    */
-  void MakeFrameReady(bool loadSuccess, TextureSet textureSet, uint32_t frameCount, uint32_t interval,
-                      bool preMultiplied);
+  void MakeFrameReady(bool loadSuccess, TextureSet textureSet, uint32_t frameCount, uint32_t interval);
 
   /**
    * @brief Pop front entity of Cache.

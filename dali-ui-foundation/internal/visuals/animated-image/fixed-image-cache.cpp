@@ -177,11 +177,11 @@ TextureSet FixedImageCache::GetTextureSet(uint32_t frameIndex) const
   return textureSet;
 }
 
-void FixedImageCache::MakeReady(bool wasReady, uint32_t frameIndex, bool preMultiplied)
+void FixedImageCache::MakeReady(bool wasReady, uint32_t frameIndex)
 {
   if(wasReady == false && IsFrameReady(frameIndex))
   {
-    mObserver.FrameReady(GetTextureSet(frameIndex), mInterval, preMultiplied);
+    mObserver.FrameReady(GetTextureSet(frameIndex), mInterval);
   }
 }
 
@@ -233,13 +233,12 @@ void FixedImageCache::LoadComplete(bool loadSuccess, TextureInformation textureI
       mImageUrls[i].mTextureId = textureInformation.textureId;
       mReadyFlags[i]           = true;
     }
-    MakeReady(wasCurrentFrameReady, mCurrentFrameIndex, TextureManager::IsAlphaPreMultiplied(textureInformation.textureSet));
+    MakeReady(wasCurrentFrameReady, mCurrentFrameIndex);
   }
   else
   {
     mLoadState = TextureManager::LoadState::LOAD_FAILED;
-    // preMultiplied should be false because broken image don't premultiply alpha on load
-    mObserver.FrameReady(TextureSet(), 0, false);
+    mObserver.FrameReady(TextureSet(), 0);
   }
 
   LOG_CACHE;

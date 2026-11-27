@@ -38,11 +38,10 @@ public:
   public:
     /**
      * @brief Informs observer when the next texture set is ready to display
-     * @param[in] textureSet The ready texture set
+     * @param[in] textureSet The ready texture set, or empty if the frame failed to load
      * @param[in] interval interval(ms) for the frame
-     * @param[in] preMultiplied whether the texture is premultied alpha or not.
      */
-    virtual void FrameReady(TextureSet textureSet, uint32_t interval, bool preMultiplied) = 0;
+    virtual void FrameReady(TextureSet textureSet, uint32_t interval) = 0;
   };
 
   struct UrlStore

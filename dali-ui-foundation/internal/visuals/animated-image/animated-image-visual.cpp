@@ -1387,8 +1387,7 @@ void AnimatedImageVisual::PrepareTextureSet()
   }
   else
   {
-    // preMultiplied should be false because broken image don't premultiply alpha on load
-    FrameReady(TextureSet(), 0, false);
+    FrameReady(TextureSet(), 0);
   }
 
   // Check whether synchronous loading is true or false for the first frame.
@@ -1434,10 +1433,8 @@ void AnimatedImageVisual::SetImageSize(TextureSet& textureSet)
                 mImageSize.GetHeight());
 }
 
-void AnimatedImageVisual::FrameReady(TextureSet textureSet, uint32_t interval, bool preMultiplied)
+void AnimatedImageVisual::FrameReady(TextureSet textureSet, uint32_t interval)
 {
-  EnablePreMultipliedAlpha(preMultiplied);
-
   // When image visual requested to load new frame to mImageCache and it is failed.
   if(!mImageCache || !textureSet)
   {
@@ -1451,6 +1448,8 @@ void AnimatedImageVisual::FrameReady(TextureSet textureSet, uint32_t interval, b
     return;
   }
 
+  // Blend the way the frame holds its pixels.
+  EnablePreMultipliedAlpha(TextureManager::IsAlphaPreMultiplied(textureSet));
   SetImageSize(textureSet);
 
   if(mStartFirstFrame)
@@ -1578,6 +1577,8 @@ void AnimatedImageVisual::SetLoadingFailed()
       mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize);
       TextureSet textureSet = mImpl->mRenderer.GetTextures();
 
+      // The broken image is pre-multiplied only when its own loading made it so, so follow the texture.
+      EnablePreMultipliedAlpha(TextureManager::IsAlphaPreMultiplied(textureSet));
       SetImageSize(textureSet);
 
       if(!mRendererAdded)

@@ -16,6 +16,8 @@
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali/integration-api/string-utils.h>
+#include <dali/integration-api/texture-integ.h>
 
 #define private public
 #define protected public
@@ -253,7 +255,7 @@ int UtcDaliAnimatedImageVisualFrameTransitionsP(void)
   cache->mFirstFrameTextureSet = frame;
   cache->mFrameTextureSet = frame;
   animated.mStartFirstFrame = true;
-  animated.FrameReady(frame, 60u, true);
+  animated.FrameReady(frame, 60u);
   DALI_TEST_EQUALS(animated.mFrameCount, 3u, TEST_LOCATION);
   DALI_TEST_EQUALS(animated.mImageSize.GetWidth(), 20u, TEST_LOCATION);
   DALI_TEST_CHECK(animated.mFrameDelayTimer);
@@ -453,5 +455,58 @@ int UtcDaliAnimatedImageVisualViewSizeNaturalSizeIsNaturalP(void)
   animated.mImpl->mRenderer.SetTextures(frame);
   animated.GetNaturalSize(naturalSize);
   DALI_TEST_EQUALS(naturalSize, Dali::Vector2(20.0f, 12.0f), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliAnimatedImageVisualBrokenImageBlendFollowsTextureP(void)
+{
+  UiTestApplication application;
+  using TextureManager = UiInternal::TextureManager;
+
+  const std::string source(__FILE__);
+  const std::size_t marker = source.find("/automated-tests/");
+  DALI_TEST_CHECK(marker != std::string::npos);
+  const std::string root       = source.substr(0u, marker);
+  std::string       defaultUrl = root + "/samples/text/res/cursor_handle.png";
+  const std::string patchUrl   = root + "/samples/image-view/res/button-up-1.9.png";
+
+  Dali::Property::Map properties;
+  properties.Add(UiIntegration::Visual::Property::TYPE, UiIntegration::InternalVisualType::ANIMATED_IMAGE);
+  properties.Add(UiIntegration::ImageVisual::Property::URL, "broken-blend.gif");
+  UiIntegration::Visual::Base visual = UiIntegration::VisualFactory::Get().CreateVisual(properties);
+  auto& animated = static_cast<UiInternal::AnimatedImageVisual&>(
+    Dali::Ui::GetImplementation(visual).GetVisualObject());
+  DALI_TEST_CHECK(animated.mImpl->mRenderer);
+  DALI_TEST_CHECK(animated.mFactoryCache.GetPreMultiplyOnLoad());
+
+  tet_infoline("A plain broken image is uploaded as loaded, so the renderer blends straight alpha");
+  animated.mFactoryCache.SetBrokenImageUrl(defaultUrl, {});
+  animated.FrameReady(Dali::TextureSet(), 0u);
+  DALI_TEST_EQUALS(animated.mImpl->mResourceStatus, Dali::Ui::Visual::ResourceStatus::FAILED, TEST_LOCATION);
+  Dali::TextureSet textures = animated.mImpl->mRenderer.GetTextures();
+  DALI_TEST_CHECK(textures && textures.GetTexture(0u));
+  DALI_TEST_CHECK(!TextureManager::IsAlphaPreMultiplied(textures));
+  DALI_TEST_EQUALS(animated.mImpl->mRenderer.GetProperty<bool>(Dali::Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA),
+                   false, TEST_LOCATION);
+  DALI_TEST_CHECK(!animated.IsPreMultipliedAlphaEnabled());
+
+  tet_infoline("An n-patch broken image honours pre-multiply on load, so the renderer follows its texture");
+  animated.mFactoryCache.SetBrokenImageUrl(defaultUrl, {Dali::Integration::ToDaliString(patchUrl)});
+  animated.FrameReady(Dali::TextureSet(), 0u);
+  textures = animated.mImpl->mRenderer.GetTextures();
+  DALI_TEST_CHECK(textures && textures.GetTexture(0u));
+  DALI_TEST_CHECK(TextureManager::IsAlphaPreMultiplied(textures));
+  DALI_TEST_EQUALS(animated.mImpl->mRenderer.GetProperty<bool>(Dali::Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA),
+                   true, TEST_LOCATION);
+  DALI_TEST_CHECK(animated.IsPreMultipliedAlphaEnabled());
+
+  tet_infoline("A frame that arrives after the failure leaves the broken image blending alone");
+  Dali::Texture lateTexture = Dali::Texture::New(Dali::TextureType::TEXTURE_2D, Dali::Pixel::RGBA8888, 2u, 2u);
+  Dali::Integration::SetTextureAlphaPreMultiplied(lateTexture, false);
+  Dali::TextureSet lateFrame = Dali::TextureSet::New();
+  lateFrame.SetTexture(0u, lateTexture);
+  animated.FrameReady(lateFrame, 60u);
+  DALI_TEST_EQUALS(animated.mImpl->mRenderer.GetProperty<bool>(Dali::Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA),
+                   true, TEST_LOCATION);
   END_TEST;
 }

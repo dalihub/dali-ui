@@ -254,14 +254,13 @@ void RollingImageCache::LoadComplete(bool loadSuccess, TextureInformation textur
 
     if(!frontFrameReady && IsFrontReady())
     {
-      mObserver.FrameReady(textureInformation.textureSet, mInterval, TextureManager::IsAlphaPreMultiplied(textureInformation.textureSet));
+      mObserver.FrameReady(textureInformation.textureSet, mInterval);
     }
   }
   else
   {
     mLoadState = TextureManager::LoadState::LOAD_FAILED;
-    // preMultiplied should be false because broken image don't premultiply alpha on load
-    mObserver.FrameReady(TextureSet(), 0, false);
+    mObserver.FrameReady(TextureSet(), 0);
   }
 
   LOG_CACHE;
