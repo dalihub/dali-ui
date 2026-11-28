@@ -24,6 +24,9 @@ TARGET_COMPILE_OPTIONS(dali-ui-components-md4c
   PRIVATE
   $<$<COMPILE_LANGUAGE:C>:-fvisibility=hidden>
 )
+IF(CMAKE_C_COMPILER_ID MATCHES "Clang")
+  TARGET_COMPILE_OPTIONS(dali-ui-components-md4c PRIVATE -Wno-cast-align)
+ENDIF()
 
 # 공유 라이브러리 생성
 ADD_LIBRARY(${PROJECT_LIB_NAME} SHARED ${SOURCES})

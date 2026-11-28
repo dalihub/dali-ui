@@ -90,6 +90,9 @@ public:
      * @brief Invoked when the time to reveal the last character has expired.
      */
     virtual void DisplayTimeExpired() = 0;
+
+  protected:
+    ~Observer() = default; // deliberately non-virtual these are transient objects and we don't want to pay for the vtable.
   };
 
   /**

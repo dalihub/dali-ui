@@ -42,6 +42,9 @@ public:
      * @param[in] interval interval(ms) for the frame
      */
     virtual void FrameReady(TextureSet textureSet, uint32_t interval) = 0;
+
+  protected:
+    ~FrameReadyObserver() = default; // deliberately non-virtual these are transient objects and we don't want to pay for the vtable.
   };
 
   struct UrlStore
