@@ -152,9 +152,15 @@ public:
     float niceMin = std::floor(min / niceStep) * niceStep;
     float niceMax = std::ceil(max / niceStep) * niceStep;
 
-    for(float v = niceMin; v <= niceMax + niceStep * 0.5f; v += niceStep)
+    for(float v = niceMin; v <= niceMax + niceStep * 0.5f;)
     {
       ticks.push_back(v);
+      const float next = v + niceStep;
+      if(!(next > v))
+      {
+        break;
+      }
+      v = next;
     }
 
     return ticks;

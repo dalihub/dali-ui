@@ -131,6 +131,10 @@ int UtcDaliHiddenTextModeAndRevealMatrixP(void)
   hidden.Substitute(source, output, 4u);
   CheckCharacters(output, "####");
 
+  hidden.InitPreviousTextCount();
+  hidden.Substitute(source, output, 0u);
+  CheckCharacters(output, "####");
+
   hidden.ClearHiddenText();
   hidden.Substitute(source, output, 4u);
   CheckCharacters(output, "abcd");

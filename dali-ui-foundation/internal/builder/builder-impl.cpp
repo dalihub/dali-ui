@@ -425,7 +425,7 @@ void Builder::CreateRenderTask(const std::string& name)
     // to setup task zero and onwards. Although this does overwrite
     // the properties of the current task.
     //
-    if(OptionalChild renderTask = IsChild(*tasks, name))
+    if(OptionalChild renderTask = IsChild(*tasks, name); renderTask && (*renderTask).Size() != 0u)
     {
       RenderTaskList list  = sceneHolder.GetRenderTaskList();
       unsigned int   start = list.GetTaskCount();
