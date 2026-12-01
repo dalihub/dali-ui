@@ -70,6 +70,7 @@ StringProperty PROPERTY_NAME_INDEX_TABLE[] = {
   {BORDERLINE_WIDTH, Ui::Integration::Visual::Property::BORDERLINE_WIDTH},
   {BORDERLINE_COLOR, Ui::Integration::Visual::Property::BORDERLINE_COLOR},
   {BORDERLINE_OFFSET, Ui::Integration::Visual::Property::BORDERLINE_OFFSET},
+  {BORDERLINE_TEXTURE_POLICY, Ui::Integration::Visual::Property::BORDERLINE_TEXTURE_POLICY},
   {CORNER_RADIUS, Ui::Integration::Visual::Property::CORNER_RADIUS},
   {CORNER_RADIUS_POLICY, Ui::Integration::Visual::Property::CORNER_RADIUS_POLICY},
   {CORNER_SQUARENESS, Ui::Integration::Visual::Property::CORNER_SQUARENESS},
@@ -301,6 +302,10 @@ void Visual::Base::SetProperties(const Property::Map& propertyMap)
                                          mImpl->GetBorderlineColor());
             mImpl->mRenderer.SetProperty(DecoratedVisualRenderer::Property::BORDERLINE_OFFSET,
                                          mImpl->GetBorderlineOffset());
+            if(mImpl->mBorderlineUsesTexture)
+            {
+              mImpl->mRenderer.RegisterProperty(BORDERLINE_TEXTURE_POLICY, static_cast<float>(Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR));
+            }
 
             // Make Blend mode ON_WITHOUT_CULL for transparent mix color.
             mImpl->mRenderer.SetProperty(Renderer::Property::BLEND_MODE, BlendMode::ON_WITHOUT_CULL);
@@ -348,6 +353,20 @@ void Visual::Base::SetProperties(const Property::Map& propertyMap)
           // Assume that DoAction call UPDATE_PROPERTY.
           mImpl->mRenderer.SetProperty(DecoratedVisualRenderer::Property::BORDERLINE_OFFSET,
                                        mImpl->GetBorderlineOffset());
+        }
+        break;
+      }
+      case Ui::Integration::Visual::Property::BORDERLINE_TEXTURE_POLICY:
+      {
+        int policy;
+        if(value.Get(policy) && (policy == Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_WITH_VISUAL_INTERIOR ||
+                                 policy == Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR))
+        {
+          mImpl->mBorderlineUsesTexture = policy == Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR;
+          if(mImpl->mRenderer && mImpl->IsBorderlineSupported())
+          {
+            mImpl->mRenderer.RegisterProperty(BORDERLINE_TEXTURE_POLICY, static_cast<float>(policy));
+          }
         }
         break;
       }
@@ -748,6 +767,7 @@ void Visual::Base::CreatePropertyMap(Property::Map& map) const
     map.Insert(Ui::Integration::Visual::Property::BORDERLINE_WIDTH, mImpl->GetBorderlineWidth());
     map.Insert(Ui::Integration::Visual::Property::BORDERLINE_COLOR, mImpl->GetBorderlineColor());
     map.Insert(Ui::Integration::Visual::Property::BORDERLINE_OFFSET, mImpl->GetBorderlineOffset());
+    map.Insert(Ui::Integration::Visual::Property::BORDERLINE_TEXTURE_POLICY, static_cast<int>(mImpl->mBorderlineUsesTexture));
   }
 
   if(mImpl->IsCornerRadiusSupported())
@@ -903,6 +923,10 @@ void Visual::Base::RegisterDecoration()
         mImpl->mRenderer.SetProperty(DecoratedVisualRenderer::Property::BORDERLINE_COLOR, mImpl->GetBorderlineColor());
         mImpl->mRenderer.SetProperty(DecoratedVisualRenderer::Property::BORDERLINE_OFFSET,
                                      mImpl->GetBorderlineOffset());
+        if(mImpl->mBorderlineUsesTexture)
+        {
+          mImpl->mRenderer.RegisterProperty(BORDERLINE_TEXTURE_POLICY, static_cast<float>(Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR));
+        }
       }
     }
   }
@@ -1470,6 +1494,10 @@ Dali::Property Visual::Base::GetPropertyObject(Dali::Property::Key key, bool cha
                                          mImpl->GetBorderlineColor());
             mImpl->mRenderer.SetProperty(DecoratedVisualRenderer::Property::BORDERLINE_OFFSET,
                                          mImpl->GetBorderlineOffset());
+            if(mImpl->mBorderlineUsesTexture)
+            {
+              mImpl->mRenderer.RegisterProperty(BORDERLINE_TEXTURE_POLICY, static_cast<float>(Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR));
+            }
 
             // Change shader
             UpdateShader();
