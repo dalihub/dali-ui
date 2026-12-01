@@ -48,7 +48,7 @@ vec4 ComputeVertexPosition()
   vec4 result = vec4((aPosition + vec2(0.5)) * croppedSize + croppedOffset + origin * uSize.xy, 0.0, 1.0);
 #else
   highp float effectiveScale = mix(1.0, viewEffectiveScale, visualTransformUseEffectiveScale);
-  vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw ) + extraSize * effectiveScale;
+  vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw ) + extraSize * viewEffectiveScale;
   vec2 visualOffset = mix(offset * uSize.xy, offset * effectiveScale, offsetSizeMode.xy);
   vec4 result = vec4( (aPosition + pivot) * visualSize + visualOffset + origin * uSize.xy, 0.0, 1.0 );
 #endif

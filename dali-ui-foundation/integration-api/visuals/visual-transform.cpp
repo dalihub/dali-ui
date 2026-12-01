@@ -176,10 +176,11 @@ void Transform::GetPropertyMap(Property::Map& map) const
     .Add(Ui::Integration::Visual::Transform::Property::EXTRA_SIZE, mExtraSize);
 }
 
-Vector2 Transform::GetVisualSize(const Vector2& controlSize, float viewEffectiveScale)
+Vector2 Transform::GetVisualSize(const Vector2& controlSize, float viewEffectiveScale, bool transformUsesEffectiveScale)
 {
-  return Vector2(Lerp(mOffsetSizeMode.z, mSize.x * controlSize.x, mSize.x * viewEffectiveScale),
-                 Lerp(mOffsetSizeMode.w, mSize.y * controlSize.y, mSize.y * viewEffectiveScale)) +
+  const float transformScale = transformUsesEffectiveScale ? viewEffectiveScale : 1.0f;
+  return Vector2(Lerp(mOffsetSizeMode.z, mSize.x * controlSize.x, mSize.x * transformScale),
+                 Lerp(mOffsetSizeMode.w, mSize.y * controlSize.y, mSize.y * transformScale)) +
          mExtraSize * viewEffectiveScale;
 }
 

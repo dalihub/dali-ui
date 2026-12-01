@@ -30,7 +30,7 @@ UNIFORM_BLOCK VisualVertBlock
 vec2 ComputeVertexPosition()
 {
   highp float effectiveScale = mix(1.0, viewEffectiveScale, visualTransformUseEffectiveScale);
-  vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw ) + extraSize * effectiveScale;
+  vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw ) + extraSize * viewEffectiveScale;
   vec2 visualOffset = mix(offset * uSize.xy, offset * effectiveScale, offsetSizeMode.xy);
   return (aPosition + pivot) * visualSize + visualOffset + origin * uSize.xy;
 }

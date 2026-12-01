@@ -148,13 +148,18 @@ struct ForegroundProperties
 };
 
 Renderer CloneForeground(Renderer source, ForegroundProperties& properties, TextureSet textures, const Vector4& rectangle, const Vector2& controlSize,
-                         const Vector2& captureOffset = Vector2::ZERO)
+                         const Vector2& captureOffset = Vector2::ZERO, bool omitExtraSize = false)
 {
   if(!Dali::Adaptor::IsAvailable())
   {
     return {};
   }
   using P = VisualRenderer::Property;
+  if(omitExtraSize)
+  {
+    DALI_ASSERT_ALWAYS(source.GetProperty<Vector2>(P::EXTRA_SIZE) == Vector2::ZERO &&
+                       "Runtime reveal blur requires zero extra size");
+  }
 
   const bool cropped  = rectangle != Vector4(0.0f, 0.0f, 1.0f, 1.0f);
   const bool absolute = cropped || captureOffset != Vector2::ZERO;
@@ -170,6 +175,10 @@ Renderer CloneForeground(Renderer source, ForegroundProperties& properties, Text
   {
     const auto index = property.index;
     if(!property.writable)
+    {
+      continue;
+    }
+    if(omitExtraSize && index >= P::EXTRA_SIZE && index <= P::EXTRA_SIZE_HEIGHT)
     {
       continue;
     }
@@ -244,10 +253,10 @@ Renderer CloneForeground(Renderer source, ForegroundProperties& properties, Text
     // Layout changes rebuild this companion with the new transform policy.
     const auto mode   = source.GetProperty<Vector4>(P::TRANSFORM_OFFSET_SIZE_MODE);
     const auto pivot  = source.GetProperty<Vector2>(P::TRANSFORM_PIVOT);
-    auto       extent = [controlSize, mode](const PropertyInputContainer& inputs)
+    auto       extent = [controlSize, mode, omitExtraSize](const PropertyInputContainer& inputs)
     {
       const auto& size  = inputs[0]->GetVector2();
-      const auto& extra = inputs[1]->GetVector2();
+      const auto  extra = omitExtraSize ? Vector2::ZERO : inputs[1]->GetVector2();
       return Vector2(size.x * (controlSize.x * (1.0f - mode.z) + mode.z) + extra.x,
                      size.y * (controlSize.y * (1.0f - mode.w) + mode.w) + extra.y);
     };
@@ -260,10 +269,10 @@ Renderer CloneForeground(Renderer source, ForegroundProperties& properties, Text
     {
       return {};
     }
-    auto offset = Constraint::New<Vector2>(target, P::TRANSFORM_OFFSET, [rectangle, controlSize, extent, mode, pivot, captureOffset](Vector2& value, const PropertyInputContainer& inputs)
+    auto offset = Constraint::New<Vector2>(target, P::TRANSFORM_OFFSET, [rectangle, controlSize, extent, mode, pivot, captureOffset, omitExtraSize](Vector2& value, const PropertyInputContainer& inputs)
     {
       const auto  original     = extent(inputs);
-      const auto& sourceOffset = inputs[2]->GetVector2();
+      const auto& sourceOffset = inputs[omitExtraSize ? 1 : 2]->GetVector2();
       value                    = Vector2(sourceOffset.x * (controlSize.x * (1.0f - mode.x) + mode.x) + (rectangle.x + pivot.x - 0.5f) * original.x,
                                          sourceOffset.y * (controlSize.y * (1.0f - mode.y) + mode.y) + (rectangle.y + pivot.y - 0.5f) * original.y) +
               captureOffset;
@@ -271,7 +280,10 @@ Renderer CloneForeground(Renderer source, ForegroundProperties& properties, Text
     for(auto* constraint : {&size, &offset})
     {
       constraint->AddSource(Source(source, P::TRANSFORM_SIZE));
-      constraint->AddSource(Source(source, P::EXTRA_SIZE));
+      if(!omitExtraSize)
+      {
+        constraint->AddSource(Source(source, P::EXTRA_SIZE));
+      }
     }
     offset.AddSource(Source(source, P::TRANSFORM_OFFSET));
     size.Apply();
@@ -778,6 +790,8 @@ public:
     {
       return false;
     }
+    DALI_ASSERT_ALWAYS(mForeground.GetProperty<Vector2>(VisualRenderer::Property::EXTRA_SIZE) == Vector2::ZERO &&
+                       "Runtime reveal blur requires zero extra size");
     // Core renderer attachment and shader/texture setters enqueue messages;
     // they do not emit application signals. Claim ownership before transfer.
     mForegroundBorrowed = true;
@@ -931,7 +945,7 @@ public:
           {
             return;
           }
-          auto renderer = CloneForeground(mForeground, properties, textures, Vector4(0.0f, 0.0f, 1.0f, 1.0f), mContentSize);
+          auto renderer = CloneForeground(mForeground, properties, textures, Vector4(0.0f, 0.0f, 1.0f, 1.0f), mContentSize, Vector2::ZERO, true);
           if(!Dali::Adaptor::IsAvailable() || !renderer)
           {
             return;
@@ -1282,7 +1296,7 @@ public:
           return true;
         }
         auto renderer = CloneForeground(mForeground, foregroundProperties, sourceTextures,
-                                        Vector4(0.0f, 0.0f, 1.0f, 1.0f), mContentSize);
+                                        Vector4(0.0f, 0.0f, 1.0f, 1.0f), mContentSize, Vector2::ZERO, true);
         if(!Dali::Adaptor::IsAvailable() || !renderer)
         {
           return false;
@@ -1381,7 +1395,7 @@ public:
               return;
             }
             Renderer renderer = CloneForeground(mForeground, foregroundProperties, timing.textures, timing.textureRect, mContentSize,
-                                                batched ? center - offset : Vector2::ZERO);
+                                                batched ? center - offset : Vector2::ZERO, true);
             if(!Dali::Adaptor::IsAvailable() || !renderer)
             {
               return;
@@ -2034,9 +2048,10 @@ Rect<int32_t> ResolveRuntimeRevealBlurTarget(Renderer foreground, const Vector2&
   {
     return full;
   }
-  using P              = VisualRenderer::Property;
+  using P = VisualRenderer::Property;
+  DALI_ASSERT_ALWAYS(foreground.GetProperty<Vector2>(P::EXTRA_SIZE) == Vector2::ZERO &&
+                     "Runtime reveal blur requires zero extra size");
   const Vector2 size   = foreground.GetProperty<Vector2>(P::TRANSFORM_SIZE);
-  const Vector2 extra  = foreground.GetProperty<Vector2>(P::EXTRA_SIZE);
   const Vector2 offset = foreground.GetProperty<Vector2>(P::TRANSFORM_OFFSET);
   const Vector2 origin = foreground.GetProperty<Vector2>(P::TRANSFORM_ORIGIN);
   const Vector2 pivot  = foreground.GetProperty<Vector2>(P::TRANSFORM_PIVOT);
@@ -2047,8 +2062,8 @@ Rect<int32_t> ResolveRuntimeRevealBlurTarget(Renderer foreground, const Vector2&
   // TextVisual's fitting transform already includes UI scale and disables its
   // shader's extra effective-scale multiplication. Map raster coverage into
   // that displayed extent, including async supersampled render-scale textures.
-  const Vector2 extent(size.x * (controlSize.x * (1.0f - mode.z) + mode.z) + extra.x,
-                       size.y * (controlSize.y * (1.0f - mode.w) + mode.w) + extra.y);
+  const Vector2 extent(size.x * (controlSize.x * (1.0f - mode.z) + mode.z),
+                       size.y * (controlSize.y * (1.0f - mode.w) + mode.w));
   const Vector2 start(offset.x * (controlSize.x * (1.0f - mode.x) + mode.x) + origin.x * controlSize.x + (pivot.x - 0.5f) * extent.x + fullSize.x * 0.5f,
                       offset.y * (controlSize.y * (1.0f - mode.y) + mode.y) + origin.y * controlSize.y + (pivot.y - 0.5f) * extent.y + fullSize.y * 0.5f);
   if(!(extent.x > 0.0f && extent.y > 0.0f) || !std::isfinite(extent.x + extent.y + start.x + start.y))
@@ -2115,6 +2130,8 @@ Actor PrepareRuntimeRevealBlur(Actor owner, Renderer foreground, const Vector2& 
   {
     return {};
   }
+  DALI_ASSERT_ALWAYS(foreground.GetProperty<Vector2>(VisualRenderer::Property::EXTRA_SIZE) == Vector2::ZERO &&
+                     "Runtime reveal blur requires zero extra size");
   const auto maximum = Dali::GetMaxTextureSize();
   const auto halo    = 2.0f * static_cast<float>(radius + 2u);
   if(maximum <= 0 || std::ceil(size.x) + halo >= static_cast<float>(maximum) ||
