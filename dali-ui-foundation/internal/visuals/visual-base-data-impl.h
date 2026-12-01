@@ -386,7 +386,7 @@ struct Base::Impl
   {
     if(!mTransformMapUsingDefault && mTransform)
     {
-      return mTransform->GetVisualSize(controlSize, mTransformMapSetForFittingMode ? 1.0f : mViewEffectiveScale);
+      return mTransform->GetVisualSize(controlSize, mViewEffectiveScale, !mTransformMapSetForFittingMode);
     }
     return controlSize;
   }

@@ -418,6 +418,21 @@ int UtcDaliTextRevealRuntimeGaussianSamplingPathsP(void)
   END_TEST;
 }
 
+int UtcDaliTextRevealRuntimeGaussianRequiresZeroExtraSize(void)
+{
+  UiTestApplication application;
+  Label             label      = MakeLabel(application);
+  Renderer          foreground = label.GetRendererAt(0u);
+  foreground.SetProperty(VisualRenderer::Property::EXTRA_SIZE, Vector2(1.0f, 0.0f));
+
+  DALI_TEST_ASSERTION(Ui::Internal::PrepareRuntimeRevealBlur(label, foreground, Vector2(360.0f, 72.0f),
+                                                             label.GetPropertyIndex("uTextRevealProgress"), 16u, 0.5f,
+                                                             {}, false, {}, {}),
+                      "Runtime reveal blur requires zero extra size");
+
+  END_TEST;
+}
+
 int UtcDaliTextRevealBlurMemoryAdmissionP(void)
 {
   // A normal paragraph remains admitted under the 256 MiB publication ceiling.

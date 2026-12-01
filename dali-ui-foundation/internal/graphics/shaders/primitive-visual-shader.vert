@@ -39,7 +39,7 @@ UNIFORM_BLOCK VisualVertBlock
 vec4 ComputeVertexPosition()
 {
   highp float effectiveScale = mix(1.0, viewEffectiveScale, visualTransformUseEffectiveScale);
-  vec2 visualSize = mix(uSize.xy * size, size * effectiveScale, offsetSizeMode.zw ) + extraSize * effectiveScale;
+  vec2 visualSize = mix(uSize.xy * size, size * effectiveScale, offsetSizeMode.zw ) + extraSize * viewEffectiveScale;
   float scaleFactor = min( visualSize.x / uObjectDimensions.x, visualSize.y / uObjectDimensions.y );
   vec3 originFlipY =vec3(origin.x, -origin.y, 0.0);
   vec3 pivotFlipY = vec3( pivot.x, -pivot.y, 0.0);

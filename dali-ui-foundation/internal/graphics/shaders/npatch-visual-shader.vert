@@ -38,7 +38,7 @@ void main()
   highp vec2 stretchTotal = vec2(uNinePatchFactorsX[FACTOR_SIZE_X - 1].y, uNinePatchFactorsY[FACTOR_SIZE_Y - 1].y);
 
   highp float effectiveScale = mix(1.0, viewEffectiveScale, visualTransformUseEffectiveScale);
-  highp vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw) + extraSize * effectiveScale;
+  highp vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw) + extraSize * viewEffectiveScale;
   highp vec2 visualOffset = mix(offset * uSize.xy, offset * effectiveScale, offsetSizeMode.xy);
 
   // The fixed frame is in source pixels, which are natural units like the natural size, so it is drawn
