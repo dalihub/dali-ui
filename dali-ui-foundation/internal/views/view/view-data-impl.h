@@ -341,6 +341,8 @@ public:
   void               SetBackgroundImage(const Dali::String& url);
   Gradient::Base     GetBackgroundGradient() const;
   void               SetBackgroundGradient(const Gradient::Base& gradient);
+  void               SetBorderlineGradient(const Gradient::Base& gradient);
+  Gradient::Base     GetBorderlineGradient() const;
   UiColor            GetColorMultiplier() const;
   void               SetColorMultiplier(const UiColor& multiplier);
   UiColor            GetCurrentColorMultiplier() const;
@@ -1205,8 +1207,9 @@ public:
    * @brief Sets the borderline with a property map.
    * @param[in] map The borderline property map
    * @param[in] forciblyCreate Create new visual forcibly, False if we only need to update properties.
+   * @param[in] useViewProperties Bind the new visual to the View's borderline properties.
    */
-  void SetBorderline(const Property::Map& map, bool forciblyCreate);
+  void SetBorderline(const Property::Map& map, bool forciblyCreate, bool useViewProperties);
 
   /**
    * @brief Clear the borderline.
@@ -2034,6 +2037,7 @@ private:
   TraitEntries                         mTraits;
   Internal::CoreInteractionObject*     mCoreInteractionObject;
   std::unique_ptr<VisualData>          mVisualData; ///< Visual context, allocated on first use by EnsureVisualData(). Null means EITHER visuals are disabled (DISABLE_VISUALS) OR no visual has been touched yet (a mutation requested before the owner handle existed does not count: CanUseVisuals() drops it, as the pre-lazy code did) -- read paths answer both the same way.
+  Gradient::Base                       mBorderlineGradient;
   std::unique_ptr<AttachmentContainer> mAttachments;
   std::unique_ptr<FocusNavigationData> mFocusNavigationData;
   std::unique_ptr<RenderEffectData>    mRenderEffectData;
@@ -2142,6 +2146,7 @@ private:
   bool         mInitialLayoutDone : 1;                            ///< True after this view has completed at least one arrange pass; used by the dispatcher to suppress ENTER on initial mount
   bool         mInitialEnterSettled : 1;                          ///< True once LayoutTransitionDispatcher::SettleInitialEnter has actually BAKED an ENTER spec onto this view. The fresh-child settle branch is re-entered on every pass for a child no producer ever arranges (freshChild stays true forever), and each entry would otherwise allocate a 0-duration Animation and re-bake. Cleared by OnChildAdded, the only path that can change which transition governs this view.
   bool         mIsFocusGroup : 1;                                 ///< Stores whether the view is a focus group.
+  bool         mBorderlineUsesGradient : 1;                       ///< Whether the View's borderline uses mBorderlineGradient.
   bool         mDispatchKeyEvents : 1;                            ///< Whether the actor emits key event signals
   bool         mAccessibleCreatable : 1;                          ///< Whether we can create new accessible or not.
   bool         mProcessorRegistered : 1;                          ///< Whether the processor is registered.
