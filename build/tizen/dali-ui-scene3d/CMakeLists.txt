@@ -1,0 +1,68 @@
+cmake_minimum_required(VERSION 3.14)
+project(dali-ui-scene3d LANGUAGES CXX)
+set(PROJECT_LIB_NAME dali${DALI_API_MAJOR}-ui-scene3d)
+
+get_filename_component(SCENE3D_REPO_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../.." ABSOLUTE)
+set(CMAKE_CXX_STANDARD 17)
+include(GNUInstallDirs)
+# ---------------------------------------------------------
+# 1. Find and configure dependencies
+# ---------------------------------------------------------
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(SCENE3D_PLATFORM REQUIRED IMPORTED_TARGET ${core_name} ${adaptor_name})
+if(TARGET dali${DALI_API_MAJOR}-ui-foundation)
+  set(SCENE3D_FOUNDATION_TARGET dali${DALI_API_MAJOR}-ui-foundation)
+else()
+  pkg_check_modules(SCENE3D_FOUNDATION REQUIRED IMPORTED_TARGET dali${DALI_API_MAJOR}-ui-foundation)
+  set(SCENE3D_FOUNDATION_TARGET PkgConfig::SCENE3D_FOUNDATION)
+endif()
+set(foundation_name "dali${DALI_API_MAJOR}-ui-foundation")
+set(scene3d_dir "${SCENE3D_REPO_ROOT}/dali-ui-scene3d")
+
+# ---------------------------------------------------------
+# 2. Collect and filter source files
+# ---------------------------------------------------------
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/include/dali-ui")
+file(CREATE_LINK "${scene3d_dir}" "${CMAKE_CURRENT_BINARY_DIR}/include/dali-ui/dali-ui-scene3d" SYMBOLIC COPY_ON_ERROR)
+file(GLOB_RECURSE SCENE3D_SOURCES CONFIGURE_DEPENDS "${scene3d_dir}/*.cpp")
+list(FILTER SCENE3D_SOURCES EXCLUDE REGEX "/generated/")
+
+# ---------------------------------------------------------
+# 3. Create shared library
+# ---------------------------------------------------------
+add_library(${PROJECT_LIB_NAME} SHARED ${SCENE3D_SOURCES})
+
+# ---------------------------------------------------------
+# 4. Include directory and compile options configuration
+# ---------------------------------------------------------
+target_include_directories(${PROJECT_LIB_NAME}
+  PUBLIC
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
+    $<INSTALL_INTERFACE:include>
+  PRIVATE
+    "${SCENE3D_REPO_ROOT}"
+)
+target_compile_definitions(${PROJECT_LIB_NAME} PRIVATE
+  DALI_SCENE3D_IMAGE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/dali/ui/images"
+  BUILDING_DALI_UI_SCENE3D
+  $<$<CONFIG:Debug>:DEBUG_ENABLED>
+)
+
+# ---------------------------------------------------------
+# 5. Link dependencies and target properties
+# ---------------------------------------------------------
+target_link_libraries(${PROJECT_LIB_NAME}
+  PUBLIC ${SCENE3D_FOUNDATION_TARGET} PkgConfig::SCENE3D_PLATFORM
+  PRIVATE ${CMAKE_DL_LIBS}
+)
+set_target_properties(${PROJECT_LIB_NAME} PROPERTIES VERSION ${DALI_UI_VERSION} SOVERSION ${DALI_UI_VERSION_MAJOR} CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+target_link_options(${PROJECT_LIB_NAME} PRIVATE -Wl,--no-undefined)
+
+# ---------------------------------------------------------
+# 6. Install configuration and pkg-config generation
+# ---------------------------------------------------------
+install(TARGETS ${PROJECT_LIB_NAME} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(DIRECTORY "${scene3d_dir}/public-api" DESTINATION include/dali-ui/dali-ui-scene3d FILES_MATCHING PATTERN "*.h")
+install(FILES "${scene3d_dir}/dali-ui-scene3d.h" DESTINATION include/dali-ui/dali-ui-scene3d)
+configure_file("${CMAKE_CURRENT_LIST_DIR}/dali-ui-scene3d.pc.in" "${PROJECT_LIB_NAME}.pc" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_LIB_NAME}.pc" DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

@@ -1,9 +1,0 @@
-prefix=@CMAKE_INSTALL_PREFIX@
-libdir=@CMAKE_INSTALL_FULL_LIBDIR@
-includedir=@CMAKE_INSTALL_FULL_INCLUDEDIR@
-Name: dali3-ui-scene3d
-Description: DALi UI Scene3D
-Version: 3.0.2
-Requires: dali3-ui-foundation dali3-core dali3-adaptor
-Libs: -L${libdir} -ldali3-ui-scene3d
-Cflags: -I${includedir}
