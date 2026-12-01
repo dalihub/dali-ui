@@ -383,6 +383,7 @@ end
 %endif
 %defattr(-,root,root,-)
 %{_libdir}/libdali3-ui-foundation.so*
+%{_libdir}/libdali3-ui-scene3d.so*
 %license LICENSE
 
 %{_datadir}/locale/*/LC_MESSAGES/dali3-ui-foundation.mo
@@ -396,6 +397,10 @@ end
 %{_includedir}/dali3/dali-ui-foundation/extension-api/*
 %{_includedir}/dali3/dali-ui-foundation/public-api/*
 %{_bindir}/dali3-ui-shader-generator
+
+%{_libdir}/pkgconfig/dali3-ui-scene3d.pc
+%{_includedir}/dali3/dali-ui-scene3d/dali-ui-scene3d.h
+%{_includedir}/dali3/dali-ui-scene3d/public-api/*
 
 %files integration-devel
 %defattr(-,root,root,-)

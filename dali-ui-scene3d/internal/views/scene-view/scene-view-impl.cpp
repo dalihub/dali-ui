@@ -16,7 +16,7 @@
  */
 
 // CLASS HEADER
-#include <dali-ui/dali-scene3d/internal/views/scene-view/scene-view-impl.h>
+#include <dali-ui/dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
 
 // EXTERNAL INCLUDES
 #include <dali-ui-foundation/public-api/image-loader/image-url-utils.h>
@@ -39,7 +39,7 @@
 #include <algorithm>
 
 // INTERNAL INCLUDES
-#include <dali-ui/dali-scene3d/internal/views/camera3d/camera3d-impl.h>
+#include <dali-ui/dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
 
 using Dali::Integration::ToStdString;
 

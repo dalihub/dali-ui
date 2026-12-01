@@ -1,5 +1,4 @@
-#ifndef DALI_UI_SCENE3D_INTERNAL_SCENE_VIEW_H
-#define DALI_UI_SCENE3D_INTERNAL_SCENE_VIEW_H
+#pragma once
 
 /*
  * Copyright (c) 2026 Samsung Electronics Co., Ltd.
@@ -39,7 +38,7 @@
 #include <vector>
 
 // INTERNAL INCLUDES
-#include <dali-ui/dali-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui/dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
 namespace DALI_NAMESPACE::Ui
 {
@@ -67,7 +66,7 @@ private:
     int32_t             mCaptureId;                        // Unique Key to distinguish requested Captures.
     float               mCaptureCameraOriginalAspectRatio; // Original AspectRatio of the input cameras
     Dali::Ui::ImageUrl  mCaptureUrl;                       // URL for first captured buffer, but it is Y-inverted.
-    Dali::Ui::ImageView mCaptureImageView;                 // ImageView to draw first capture buffer to be transfered as input for invert.
+    Dali::Ui::ImageView mCaptureImageView;                 // ImageView to draw first capture buffer to be transferred as input for invert.
     Dali::CameraActor   mCaptureCamera;                    // CameraActor to draw first capture buffer
     Dali::RenderTask    mCaptureTask;                      // RenderTask that is used to capture first buffer.
     Dali::Texture       mCaptureTexture;                   // First Captured texture, but it is Y-inverted.
@@ -360,5 +359,3 @@ inline const Dali::Ui::Scene3D::Internal::SceneView& GetImpl(const Dali::Ui::Sce
 } // namespace Scene3D
 
 } //namespace DALI_NAMESPACE::Ui
-
-#endif // DALI_UI_SCENE3D_INTERNAL_SCENE_VIEW_H

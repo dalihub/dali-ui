@@ -1,5 +1,5 @@
-#ifndef DALI_UI_SCENE3D_SCENE_VIEW_H
-#define DALI_UI_SCENE3D_SCENE_VIEW_H
+#pragma once
+
 /*
  * Copyright (c) 2026 Samsung Electronics Co., Ltd.
  *
@@ -17,7 +17,7 @@
  *
  */
 #include <dali-ui-foundation/public-api/views/view.h>
-#include <dali-ui/dali-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui/dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali/public-api/animation/alpha-function.h>
 
 namespace Dali::Ui::Scene3D
@@ -56,5 +56,3 @@ public:
   DALI_INTERNAL     SceneView(Dali::Internal::CustomActor* internal);
 };
 } //namespace Dali::Ui::Scene3D
-
-#endif // DALI_UI_SCENE3D_SCENE_VIEW_H

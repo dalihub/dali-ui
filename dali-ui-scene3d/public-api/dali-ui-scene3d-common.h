@@ -1,6 +1,5 @@
-#ifndef DALI_UI_SCENE3D_H
-#define DALI_UI_SCENE3D_H
-
+#ifndef DALI_UI_SCENE3D_API_H
+#define DALI_UI_SCENE3D_API_H
 /*
  * Copyright (c) 2026 Samsung Electronics Co., Ltd.
  *
@@ -18,10 +17,16 @@
  *
  */
 
-#include <dali-ui/dali-scene3d/public-api/views/camera3d/camera3d.h>
-#include <dali-ui/dali-scene3d/public-api/views/view3d/view3d.h>
-#include <dali/dali.h>
+#if __GNUC__ >= 4
+#define DALI_UI_SCENE3D_API __attribute__((visibility("default")))
 
-#include <dali-ui/dali-scene3d/public-api/views/scene-view/scene-view.h>
+#elif defined(WIN32)
+#ifdef BUILDING_DALI_UI_SCENE3D
+#define DALI_UI_SCENE3D_API __declspec(dllexport)
+#else
+#define DALI_UI_SCENE3D_API __declspec(dllimport)
+#endif // BUILDING_DALI_UI_SCENE3D
 
-#endif // DALI_UI_SCENE3D_H
+#endif
+
+#endif //DALI_UI_SCENE3D_API_H

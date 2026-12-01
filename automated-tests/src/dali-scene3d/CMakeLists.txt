@@ -1,9 +1,9 @@
-SET(PKG_NAME "dali-scene3d")
+SET(PKG_NAME "dali-ui-scene3d")
 SET(EXEC_NAME "tct-${PKG_NAME}-core")
-SET(CAPI_LIB "dali-scene3d")
+SET(CAPI_LIB "dali-ui-scene3d")
 
 SET(TC_SOURCES
-    utc-Dali-Scene3D.cpp
+    utc-dali-ui-scene3d.cpp
 )
 
 SET(TC_SOURCE_LIST ${TC_SOURCES})

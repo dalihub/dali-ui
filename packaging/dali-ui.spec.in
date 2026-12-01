@@ -398,8 +398,8 @@ end
 %{_bindir}/dali3-ui-shader-generator
 
 %{_libdir}/pkgconfig/dali3-ui-scene3d.pc
-%{_includedir}/dali3/dali-scene3d/dali-scene3d.h
-%{_includedir}/dali3/dali-scene3d/public-api/*
+%{_includedir}/dali3/dali-ui-scene3d/dali-ui-scene3d.h
+%{_includedir}/dali3/dali-ui-scene3d/public-api/*
 
 %files integration-devel
 %defattr(-,root,root,-)

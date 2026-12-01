@@ -16,14 +16,14 @@
  */
 
 // CLASS HEADER
-#include <dali-ui/dali-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui/dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
 // EXTERNAL INCLUDES
 #include <dali/integration-api/string-utils.h>
 
 // INTERNAL INCLUDES
-#include <dali-ui/dali-scene3d/internal/views/camera3d/camera3d-impl.h>
-#include <dali-ui/dali-scene3d/internal/views/scene-view/scene-view-impl.h>
+#include <dali-ui/dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
+#include <dali-ui/dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
 
 using Dali::Integration::ToStdString;
 
