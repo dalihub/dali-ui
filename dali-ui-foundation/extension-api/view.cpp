@@ -21,8 +21,12 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/adaptor-framework/accessibility-events.h>
 #include <dali/public-api/actors/actor.h>
+#include <dali/public-api/animation/time-period.h>
 
 // INTERNAL INCLUDES
+#include <dali-ui-foundation/integration-api/view-integ.h>
+#include <dali-ui-foundation/integration-api/visuals/gradient-visual-properties-integ.h>
+#include <dali-ui-foundation/internal/animation/view-animation-spec-impl.autogen.h>
 #include <dali-ui-foundation/internal/views/view/view-data-impl.h>
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 
@@ -34,6 +38,29 @@ namespace Extension
 {
 namespace View
 {
+namespace
+{
+using Entry = Ui::Internal::ViewAnimationSpecImpl::Entry;
+
+void ApplyBorderlineGradientStartOffsetTo(Animation& animation, Ui::View view, const Entry& entry)
+{
+  Dali::Property property = Ui::Integration::View::GetVisualProperty(view, Ui::Integration::View::Property::BORDERLINE, Ui::Integration::GradientVisual::Property::START_OFFSET);
+  if(property.propertyIndex != Dali::Property::INVALID_INDEX)
+  {
+    animation.AnimateTo(property, entry.value, entry.alpha, TimePeriod(entry.delay.InSeconds(), entry.duration.InSeconds()));
+  }
+}
+
+void ApplyBorderlineGradientStartOffsetBy(Animation& animation, Ui::View view, const Entry& entry)
+{
+  Dali::Property property = Ui::Integration::View::GetVisualProperty(view, Ui::Integration::View::Property::BORDERLINE, Ui::Integration::GradientVisual::Property::START_OFFSET);
+  if(property.propertyIndex != Dali::Property::INVALID_INDEX)
+  {
+    animation.AnimateBy(property, entry.value, entry.alpha, TimePeriod(entry.delay.InSeconds(), entry.duration.InSeconds()));
+  }
+}
+} // namespace
+
 namespace Internal
 {
 void SetNamedStateObserver(ViewImpl& viewImpl, const Dali::String& id, Dali::ConnectionTrackerInterface* tracker, CallbackBase* callback)
@@ -226,6 +253,26 @@ void RaiseAbovePreservingLayout(Ui::View view, Ui::View target)
 void LowerBelowPreservingLayout(Ui::View view, Ui::View target)
 {
   Ui::Internal::ViewDataImpl::Get(Ui::GetImpl(view)).LowerBelowPreservingLayout(target);
+}
+
+void SetBorderlineGradient(Ui::View view, const Gradient::Base& gradient)
+{
+  Ui::Internal::ViewDataImpl::Get(Ui::GetImpl(view)).SetBorderlineGradient(gradient);
+}
+
+Gradient::Base GetBorderlineGradient(const Ui::View& view)
+{
+  return Ui::Internal::ViewDataImpl::Get(Ui::GetImpl(view)).GetBorderlineGradient();
+}
+
+void BorderlineGradientStartOffset(Ui::ViewAnimationSpec spec, float target, Duration duration, AlphaFunction alpha, Duration delay)
+{
+  Ui::Internal::GetImpl(spec).AddAnimateToEntry(Dali::Property::INVALID_INDEX, target, duration, alpha, delay, &ApplyBorderlineGradientStartOffsetTo);
+}
+
+void BorderlineGradientStartOffsetBy(Ui::ViewAnimationSpec spec, float relative, Duration duration, AlphaFunction alpha, Duration delay)
+{
+  Ui::Internal::GetImpl(spec).AddAnimateByEntry(Dali::Property::INVALID_INDEX, relative, duration, alpha, delay, &ApplyBorderlineGradientStartOffsetBy);
 }
 
 } // namespace View

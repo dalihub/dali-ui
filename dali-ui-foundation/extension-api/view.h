@@ -19,6 +19,7 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/extension-api/ui-scale-policy.h>
+#include <dali-ui-foundation/public-api/animation/view-animation-spec.autogen.h>
 #include <dali-ui-foundation/public-api/views/view.h>
 
 // EXTERNAL INCLUDES
@@ -622,6 +623,55 @@ DALI_UI_API void RaiseAbovePreservingLayout(Ui::View view, Ui::View target);
  * @see Dali::Actor::LowerBelow()
  */
 DALI_UI_API void LowerBelowPreservingLayout(Ui::View view, Ui::View target);
+
+/**
+ * @brief Sets a gradient on the view's borderline.
+ *
+ * The gradient uses the view's borderline width, offset, and corner shape.
+ * Invalid gradients restore the view's color borderline.
+ *
+ * @SINCE_3_0.4
+ * @param[in] view The view to modify
+ * @param[in] gradient The gradient to draw on the borderline
+ */
+DALI_UI_API void SetBorderlineGradient(Ui::View view, const Gradient::Base& gradient);
+
+/**
+ * @brief Gets a gradient on the view's borderline.
+ *
+ * @SINCE_3_0.4
+ * @param[in] view The view to get
+ * @return gradient The gradient to draw on the borderline
+ */
+DALI_UI_API Gradient::Base GetBorderlineGradient(const Ui::View& view);
+
+/**
+ * @brief Adds a borderline gradient start offset animation to a View animation specification.
+ *
+ * The entry is skipped when the view has no gradient borderline at application time.
+ *
+ * @SINCE_3_0.4
+ * @param[in] spec The animation specification to update
+ * @param[in] target The target start offset
+ * @param[in] duration The animation duration
+ * @param[in] alpha The alpha function
+ * @param[in] delay The delay before starting
+ */
+DALI_UI_API void BorderlineGradientStartOffset(Ui::ViewAnimationSpec spec, float target, Duration duration, AlphaFunction alpha = AlphaFunction(), Duration delay = Duration());
+
+/**
+ * @brief Adds a relative borderline gradient start offset animation to a View animation specification.
+ *
+ * The entry is skipped when the view has no gradient borderline at application time.
+ *
+ * @SINCE_3_0.4
+ * @param[in] spec The animation specification to update
+ * @param[in] relative The relative start offset
+ * @param[in] duration The animation duration
+ * @param[in] alpha The alpha function
+ * @param[in] delay The delay before starting
+ */
+DALI_UI_API void BorderlineGradientStartOffsetBy(Ui::ViewAnimationSpec spec, float relative, Duration duration, AlphaFunction alpha = AlphaFunction(), Duration delay = Duration());
 
 } // namespace View
 } // namespace Extension

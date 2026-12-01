@@ -108,6 +108,7 @@ Internal::Visual::Base::Impl::Impl(Ui::Integration::InternalVisualType type, Dec
   mType(type),
   mDecorationCapabilities(decorationCapabilities),
   mAlwaysUsingBorderline(false),
+  mBorderlineUsesTexture(false),
   mAlwaysUsingCornerRadius(false),
   mAlwaysUsingCornerSquareness(false),
   mFittingModeRequired(false),
