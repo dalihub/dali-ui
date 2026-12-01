@@ -18,6 +18,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali-ui/dali-ui-foundation/dali-ui-foundation.h>
 #include <dali/dali.h>
 
 // INTERNAL INCLUDES
