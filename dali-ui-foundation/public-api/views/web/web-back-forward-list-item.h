@@ -32,6 +32,7 @@ namespace Ui
  * An item does not change when the WebView navigates after the item has been
  * retrieved.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
  */
 class DALI_UI_API WebBackForwardListItem
 {
@@ -39,60 +40,70 @@ public:
   /**
    * @brief Creates an invalid item.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem();
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   ~WebBackForwardListItem();
 
   /**
    * @brief Copy constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem(const WebBackForwardListItem& item);
 
   /**
    * @brief Move constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem(WebBackForwardListItem&& item) noexcept;
 
   /**
    * @brief Copy assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem& operator=(const WebBackForwardListItem& item);
 
   /**
    * @brief Move assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem& operator=(WebBackForwardListItem&& item) noexcept;
 
   /**
    * @brief Returns whether this item contains a history entry.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   bool IsValid() const;
 
   /**
    * @brief Gets the final URL of the history entry.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   Dali::String GetUrl() const;
 
   /**
    * @brief Gets the title of the history entry.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   Dali::String GetTitle() const;
 
   /**
    * @brief Gets the URL originally requested for the history entry.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   Dali::String GetOriginalUrl() const;
 

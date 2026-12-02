@@ -38,6 +38,7 @@ class WebBackForwardListImpl;
  * Each query reads the latest history state from the associated web engine.
  * Items returned by a query are independent snapshots.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
  */
 class DALI_UI_API WebBackForwardList : public BaseHandle
 {
@@ -45,42 +46,49 @@ public:
   /**
    * @brief Creates an uninitialized handle.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList();
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   ~WebBackForwardList();
 
   /**
    * @brief Copy constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList(const WebBackForwardList& list);
 
   /**
    * @brief Move constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList(WebBackForwardList&& list) noexcept;
 
   /**
    * @brief Copy assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList& operator=(const WebBackForwardList& list);
 
   /**
    * @brief Move assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList& operator=(WebBackForwardList&& list) noexcept;
 
   /**
    * @brief Downcasts a handle to WebBackForwardList.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   static WebBackForwardList DownCast(BaseHandle handle);
 
@@ -88,6 +96,7 @@ public:
    * @brief Gets the current history item.
    * @SINCE_3_0.0
    * @return A snapshot of the item, or an invalid item when unavailable
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem GetCurrentItem() const;
 
@@ -95,6 +104,7 @@ public:
    * @brief Gets the item immediately preceding the current item.
    * @SINCE_3_0.0
    * @return A snapshot of the item, or an invalid item when unavailable
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem GetPreviousItem() const;
 
@@ -102,6 +112,7 @@ public:
    * @brief Gets the item immediately following the current item.
    * @SINCE_3_0.0
    * @return A snapshot of the item, or an invalid item when unavailable
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem GetNextItem() const;
 
@@ -110,12 +121,14 @@ public:
    * @SINCE_3_0.0
    * @param[in] index The item index
    * @return A snapshot of the item, or an invalid item when unavailable
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardListItem GetItemAtIndex(uint32_t index) const;
 
   /**
    * @brief Gets the number of history items, including the current item.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   uint32_t GetItemCount() const;
 
@@ -123,6 +136,7 @@ public:
    * @brief Gets items preceding the current item, oldest first.
    * @SINCE_3_0.0
    * @param[in] limit Maximum number of items, or -1 for all items
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Vector<WebBackForwardListItem> GetBackwardItems(int32_t limit = -1) const;
 
@@ -130,6 +144,7 @@ public:
    * @brief Gets items following the current item, oldest first.
    * @SINCE_3_0.0
    * @param[in] limit Maximum number of items, or -1 for all items
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Vector<WebBackForwardListItem> GetForwardItems(int32_t limit = -1) const;
 

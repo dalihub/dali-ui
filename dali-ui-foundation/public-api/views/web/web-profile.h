@@ -37,6 +37,9 @@ class WebProfileImpl;
  * A profile can be shared by multiple WebViews. Cache and cookie operations
  * therefore affect every WebView associated with the same profile.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
  */
 class DALI_UI_API WebProfile : public BaseHandle
 {
@@ -44,48 +47,72 @@ public:
   /**
    * @brief Creates an uninitialized WebProfile handle.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile();
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   ~WebProfile();
 
   /**
    * @brief Copy constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile(const WebProfile& profile);
 
   /**
    * @brief Move constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile(WebProfile&& profile) noexcept;
 
   /**
    * @brief Copy assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile& operator=(const WebProfile& profile);
 
   /**
    * @brief Move assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile& operator=(WebProfile&& profile) noexcept;
 
   /**
    * @brief Compares the underlying browsing profile identity.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool operator==(const WebProfile& rhs) const;
 
   /**
    * @brief Compares the underlying browsing profile identity.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool operator!=(const WebProfile& rhs) const;
 
@@ -95,6 +122,9 @@ public:
    * @SINCE_3_0.0
    * @param[in] handle The handle to downcast
    * @return An initialized WebProfile on success, otherwise an empty handle
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebProfile DownCast(BaseHandle handle);
 
@@ -104,6 +134,9 @@ public:
    * This method does nothing when the web engine does not provide a browsing
    * context.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void ClearCache();
 
@@ -118,6 +151,9 @@ public:
    *
    * @SINCE_3_0.0
    * @return The cookie manager associated with this profile
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager GetCookieManager() const;
 
@@ -133,6 +169,8 @@ public:
    * @param[in] name The lookup key, not a native storage path
    * @param[in] incognito Whether browsing data is private
    * @return The new profile, or an empty handle on backend failure/unsupported profiles
+   * @note Independent named and incognito profiles are not supported by the LWE backends.
+   * @supported TIZEN_CHROMIUM
    */
   static WebProfile New(const Dali::String& name, bool incognito = false);
 
@@ -146,6 +184,8 @@ public:
    * @deprecated Use Dali::Ui::Extension::WebProfile::New()
    * from `dali-ui-foundation/extension-api/web-profile.h`.
    * @see New(const Dali::String&, bool)
+   * @note Independent named and incognito profiles are not supported by the LWE backends.
+   * @supported TIZEN_CHROMIUM
    */
   static WebProfile New(const Dali::String& name, bool incognito, const Dali::String& injectedBundlePath);
 
@@ -154,6 +194,9 @@ public:
    * @SINCE_3_0.1
    * @param[in] name The case-sensitive lookup key (Default for an existing default profile)
    * @return The existing profile, or an empty handle when absent
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebProfile GetProfile(const Dali::String& name);
 
@@ -161,6 +204,9 @@ public:
    * @brief Gets the lookup key.
    * @SINCE_3_0.1
    * @return The case-sensitive name used to look up this profile
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetName() const;
 
@@ -168,6 +214,9 @@ public:
    * @brief Gets the private browsing mode fixed at creation.
    * @SINCE_3_0.1
    * @return True if browsing data is private, false otherwise
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool IsIncognito() const;
 

@@ -32,12 +32,28 @@ class WebCookieManagerImpl;
 /**
  * @brief Cookie acceptance policy for the represented profile.
  * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
  */
 enum class WebCookieAcceptPolicy
 {
-  ALWAYS,            ///< Accept cookies from any page. @SINCE_3_0.3
-  NEVER,             ///< Reject all cookies. @SINCE_3_0.3
-  BLOCK_THIRD_PARTY, ///< Block third-party cookies. @SINCE_3_0.3
+  /**
+   * @brief Accept cookies from any page.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  ALWAYS,
+  /**
+   * @brief Reject all cookies.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  NEVER,
+  /**
+   * @brief Block third-party cookies.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  BLOCK_THIRD_PARTY,
 };
 
 /**
@@ -47,6 +63,9 @@ enum class WebCookieAcceptPolicy
  * can outlive the profile. Cookie operations then log an error and have
  * no effect.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
  */
 class DALI_UI_API WebCookieManager : public BaseHandle
 {
@@ -54,48 +73,72 @@ public:
   /**
    * @brief Creates an uninitialized WebCookieManager handle.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager();
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   ~WebCookieManager();
 
   /**
    * @brief Copy constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager(const WebCookieManager& manager);
 
   /**
    * @brief Move constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager(WebCookieManager&& manager) noexcept;
 
   /**
    * @brief Copy assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager& operator=(const WebCookieManager& manager);
 
   /**
    * @brief Move assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebCookieManager& operator=(WebCookieManager&& manager) noexcept;
 
   /**
    * @brief Compares the underlying cookie store identity.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool operator==(const WebCookieManager& rhs) const;
 
   /**
    * @brief Compares the underlying cookie store identity.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool operator!=(const WebCookieManager& rhs) const;
 
@@ -105,6 +148,9 @@ public:
    * @SINCE_3_0.0
    * @param[in] handle The handle to downcast
    * @return An initialized WebCookieManager on success, otherwise an empty handle
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebCookieManager DownCast(BaseHandle handle);
 
@@ -114,6 +160,8 @@ public:
    * Call on the DALi event thread. Logs an error and does nothing when the
    * profile has been destroyed or the cookie store is unavailable.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported WINDOWS_LWE
    */
   void ClearAllCookies();
 
