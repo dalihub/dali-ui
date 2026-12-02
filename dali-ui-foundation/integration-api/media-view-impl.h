@@ -35,12 +35,37 @@ namespace Integration
 class DALI_UI_API MediaViewImpl : public ViewImpl
 {
 public:
-  static Ui::MediaView                 New();
-  Dali::Integration::MediaViewBackend& Backend()
-  {
-    return *mBackend;
-  }
+  static Ui::MediaView New();
 
+  /**
+   * @copydoc Ui::MediaView::SetSource
+   */
+  bool SetSource(Dali::Any source);
+
+  /**
+   * @copydoc Ui::MediaView::ClearSource
+   */
+  void ClearSource();
+
+  /**
+   * @copydoc Ui::MediaView::SetSourceCrop
+   */
+  bool SetSourceCrop(Dali::Rect<float> crop);
+
+  /**
+   * @copydoc Ui::MediaView::SetHorizontalFlipEnabled
+   */
+  void SetHorizontalFlipEnabled(bool enabled);
+
+  /**
+   * @copydoc Ui::MediaView::SetVerticalFlipEnabled
+   */
+  void SetVerticalFlipEnabled(bool enabled);
+
+  /**
+   * @brief Returns the backend for querying the source and its presentation.
+   * @return The read-only backend
+   */
   const Dali::Integration::MediaViewBackend& Backend() const
   {
     return *mBackend;
@@ -83,6 +108,7 @@ private:
    * @brief Stores the property index allocated for this view's content visual.
    */
   Dali::Property::Index mContentVisualIndex{Dali::Property::INVALID_INDEX};
+  bool                  mUseWindowUnderlay{true};
 };
 } // namespace Integration
 } // namespace Ui

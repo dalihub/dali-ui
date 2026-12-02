@@ -15,6 +15,7 @@
  */
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali-ui-foundation/internal/graphics/builtin-shader-extern-gen.h>
 #include <dali-ui-test-suite-utils.h>
 
 #define private public
@@ -227,5 +228,37 @@ int UtcDaliWireframeVisualConstGetVisualObjectProxyP(void)
   DALI_TEST_CHECK(&actual == arc.Get());
   DALI_TEST_CHECK(&actual != proxy.Get());
   DALI_TEST_CHECK(dynamic_cast<const ArcVisual*>(&actual));
+  END_TEST;
+}
+
+int UtcDaliArcVisualThicknessFollowsEffectiveScaleP(void)
+{
+  UiTestApplication application;
+  Property::Map properties;
+  properties.Insert(Ui::Integration::ArcVisual::Property::THICKNESS, 8.0f);
+  ArcVisualPtr visual = ArcVisual::New(GetArcWireframeFactoryCache(), properties);
+
+  // The control size is in pixels at scale 2: the ring of thickness 8 is 16 pixels wide, so its centre
+  // line sits 8 pixels inside the 100-pixel short side.
+  visual->SetTransformAndSize(Property::Map(), Vector2(200.0f, 100.0f), 2.0f);
+  DALI_TEST_EQUALS(visual->mRadius, 42.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(visual->mImpl->mRenderer.GetProperty<float>(visual->mThicknessIndex), 8.0f, TEST_LOCATION);
+
+  // The cap shaders draw THICKNESS times the view's effective scale. They read the scale from SharedBlock,
+  // which has to be declared with the same text in the vertex shader and in each cap shader.
+  const auto sharedBlock = [](std::string_view shader)
+  {
+    const std::size_t begin = shader.find("UNIFORM_BLOCK SharedBlock");
+    return begin == std::string_view::npos ? std::string_view() : shader.substr(begin, shader.find("};", begin) - begin);
+  };
+  const std::string_view vertexSharedBlock = sharedBlock(SHADER_ARC_VISUAL_SHADER_VERT);
+  DALI_TEST_CHECK(vertexSharedBlock.find("viewEffectiveScale;") != std::string_view::npos);
+  for(const std::string_view fragment : {SHADER_ARC_VISUAL_BUTT_CAP_SHADER_FRAG, SHADER_ARC_VISUAL_ROUND_CAP_SHADER_FRAG})
+  {
+    DALI_TEST_CHECK(sharedBlock(fragment) == vertexSharedBlock);
+    DALI_TEST_CHECK(fragment.find("highp float currentThickness = thickness * viewEffectiveScale;") != std::string_view::npos);
+    // A block of the fragment shader alone must not take the name of the vertex shader's block.
+    DALI_TEST_CHECK(fragment.find("UNIFORM_BLOCK VertBlock") == std::string_view::npos);
+  }
   END_TEST;
 }

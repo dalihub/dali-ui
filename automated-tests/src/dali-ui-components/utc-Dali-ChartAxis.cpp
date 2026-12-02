@@ -15,6 +15,7 @@
  *
  */
 
+#include <dali-ui-components/integration-api/chart/chart-scale-engine.h>
 #include <dali-ui-components/public-api/chart/chart-axis.h>
 #include <dali-ui-components/public-api/components-ui-config.h>
 #include <dali-ui-foundation/dali-ui-foundation.h>
@@ -36,6 +37,17 @@ void utc_dali_chartaxis_startup(void)
 void utc_dali_chartaxis_cleanup(void)
 {
   test_return_value = TET_PASS;
+}
+
+int UtcDaliChartAxisTicksRespectMinimumStep(void)
+{
+  const auto ticks = Dali::Ui::Integration::ScaleEngine::ComputeNiceTicks(-3.0f, 3.0f, 10, 2.0f);
+  DALI_TEST_EQUALS(ticks.size(), 5u, TEST_LOCATION);
+  for(std::size_t i = 0; i < ticks.size(); ++i)
+  {
+    DALI_TEST_EQUALS(ticks[i], -4.0f + 2.0f * static_cast<float>(i), TEST_LOCATION);
+  }
+  END_TEST;
 }
 
 int UtcDaliChartAxisConstructorP(void)

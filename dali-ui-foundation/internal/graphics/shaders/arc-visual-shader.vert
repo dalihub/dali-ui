@@ -11,8 +11,12 @@ UNIFORM_BLOCK VertBlock
 {
   UNIFORM highp mat4 uMvpMatrix;
   UNIFORM highp vec3 uSize;
-  UNIFORM highp float viewEffectiveScale;
   UNIFORM lowp  float visualTransformUseEffectiveScale;
+};
+
+UNIFORM_BLOCK SharedBlock
+{
+  UNIFORM highp float viewEffectiveScale;
 };
 
 UNIFORM_BLOCK VisualVertBlock

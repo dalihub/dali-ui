@@ -19,6 +19,7 @@
 #include <dali-ui-foundation/internal/text/color-segmentation.h>
 
 // EXTERNAL INCLUDES
+#include <algorithm>
 
 // INTERNAL INCLUDES
 
@@ -90,7 +91,8 @@ void SetColorSegmentationInfo(const Vector<ColorRun>& colorRuns, const Vector<Gl
   {
     const ColorRun& colorRun = *it;
 
-    if((startCharacterIndex < colorRun.characterRun.characterIndex + colorRun.characterRun.numberOfCharacters) &&
+    if((colorRun.characterRun.characterIndex < charactersToGlyph.Count()) &&
+       (startCharacterIndex < colorRun.characterRun.characterIndex + colorRun.characterRun.numberOfCharacters) &&
        (colorRun.characterRun.characterIndex < startCharacterIndex + numberOfCharacters))
     {
       if(0u < colorRun.characterRun.numberOfCharacters)
@@ -100,7 +102,7 @@ void SetColorSegmentationInfo(const Vector<ColorRun>& colorRuns, const Vector<Gl
 
         // Get the index to the last character of the run.
         const CharacterIndex lastIndex =
-          colorRun.characterRun.characterIndex + colorRun.characterRun.numberOfCharacters - 1u;
+          std::min(colorRun.characterRun.GetEndCharacterIndex(), static_cast<CharacterIndex>(charactersToGlyph.Count() - 1u));
 
         const GlyphIndex glyphIndex =
           std::max(startGlyphIndex, *(charactersToGlyphBuffer + colorRun.characterRun.characterIndex)) -

@@ -210,6 +210,25 @@ int UtcDaliTextGradientBaselineColorSegmentationExplicitIndicesP(void)
   END_TEST;
 }
 
+int UtcDaliColorSegmentationFinalGlyphCluster(void)
+{
+  Vector<UiText::ColorRun> colorRuns;
+  colorRuns.PushBack(MakeColorRun(1u, 2u, Color::RED));
+
+  Vector<Vector4>            colors;
+  Vector<UiText::ColorIndex> indices;
+  // The final two characters share one glyph.
+  UiText::SetColorSegmentationInfo(colorRuns, MakeGlyphMap({0u, 1u, 1u}),
+                                   MakeGlyphsPerCharacter({1u, 0u, 1u}),
+                                   0u, 0u, 3u, colors, indices);
+  DALI_TEST_EQUALS(indices.Count(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(indices[0], 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(indices[1], 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(colors.Count(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(colors[0], Color::RED, TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliTextGradientBaselineColorSegmentationReusesColorIndicesP(void)
 {
   Vector<UiText::ColorRun> colorRuns;

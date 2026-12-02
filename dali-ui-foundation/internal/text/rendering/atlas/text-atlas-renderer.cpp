@@ -1670,11 +1670,15 @@ struct AtlasRenderer::Impl
       if(underlineType == Text::Underline::Type::DASHED)
       {
         float dashTlx = tlx;
-        float dashBrx = tlx;
 
-        while((dashTlx >= tlx) && (dashTlx < brx) && ((dashTlx + dashedUnderlineWidth) <= brx))
+        while((dashTlx >= tlx) && (dashTlx < brx))
         {
-          dashBrx = dashTlx + dashedUnderlineWidth;
+          const float dashBrx     = dashTlx + dashedUnderlineWidth;
+          const float nextDashTlx = dashBrx + dashedUnderlineGap;
+          if(!(dashBrx <= brx && nextDashTlx > dashTlx))
+          {
+            break;
+          }
 
           // The top left edge of the underline
           vert.mPosition.x  = dashTlx;
@@ -1706,8 +1710,7 @@ struct AtlasRenderer::Impl
           vert.mColor       = underlineColor;
           newMesh.mVertices.PushBack(vert);
 
-          dashTlx =
-            dashBrx + dashedUnderlineGap; // The next dash will start at the right of the current dash plus the gap
+          dashTlx = nextDashTlx;
 
           // Six indices in counter clockwise winding
           newMesh.mIndices.PushBack(faceIndex + 1u);

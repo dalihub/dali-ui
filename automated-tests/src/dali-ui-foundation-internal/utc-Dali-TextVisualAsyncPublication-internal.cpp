@@ -4439,9 +4439,8 @@ int UtcDaliTextVisualGradientTilingTransformIsolationP(void)
       for(uint32_t tile = 1u; tile < count; ++tile)
       {
         auto       renderer = rendered.view.GetRendererAt(tile);
-        const auto policy   = renderer.GetPropertyIndex("visualTransformUseEffectiveScale");
-        DALI_TEST_CHECK(policy != Property::INVALID_INDEX);
-        DALI_TEST_EQUALS(renderer.GetProperty<float>(policy), 0.0f, TEST_LOCATION);
+        const auto policy   = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
+        DALI_TEST_EQUALS(renderer.GetProperty<bool>(policy), false, TEST_LOCATION);
         if(feature == 0u)
         {
           DALI_TEST_EQUALS(renderer.GetTextures().GetTextureCount(), 1u, TEST_LOCATION);
@@ -4471,7 +4470,7 @@ int UtcDaliTextVisualGradientTilingPolicyReentryP(void)
   DALI_TEST_EQUALS(rendered.view.GetRendererCount(), 3u, TEST_LOCATION);
   auto&             impl     = Dali::Ui::GetImplementation(rendered.visual).GetVisualObject();
   auto              renderer = rendered.view.GetRendererAt(1u);
-  const auto        policy   = renderer.GetPropertyIndex("visualTransformUseEffectiveScale");
+  const auto        policy   = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
   ConnectionTracker tracker;
   bool              fired = false;
   renderer.PropertySetSignal().Connect(&tracker, [&](Handle, Property::Index index, const Property::Value&)
@@ -4497,9 +4496,9 @@ int UtcDaliTextVisualGradientTilingPolicyReentryP(void)
   for(uint32_t tile = 0u; tile < 3u; ++tile)
   {
     auto       current = rendered.view.GetRendererAt(tile);
-    const auto index   = current.GetPropertyIndex("visualTransformUseEffectiveScale");
-    DALI_TEST_EQUALS(current.GetProperty<float>(index), 0.0f, TEST_LOCATION);
-    DALI_TEST_EQUALS(current.GetCurrentProperty<float>(index), 0.0f, TEST_LOCATION);
+    const auto index   = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
+    DALI_TEST_EQUALS(current.GetProperty<bool>(index), false, TEST_LOCATION);
+    DALI_TEST_EQUALS(current.GetCurrentProperty<bool>(index), false, TEST_LOCATION);
   }
   END_TEST;
 }
@@ -4514,7 +4513,7 @@ int UtcDaliTextVisualGradientTilingCallbackRetirementP(void)
     PublishDirect(rendered, MakeTilingParameters(height), MakeTilingRenderInfo(height));
     auto&             impl     = Ui::GetImplementation(rendered.visual).GetVisualObject();
     auto              renderer = rendered.view.GetRendererAt(1u);
-    const auto        policy   = renderer.GetPropertyIndex("visualTransformUseEffectiveScale");
+    const auto        policy   = VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED;
     ConnectionTracker tracker;
     bool              fired = false;
     renderer.PropertySetSignal().Connect(&tracker, [&](Handle, Property::Index index, const Property::Value&)
@@ -4563,7 +4562,7 @@ int UtcDaliTextVisualGradientTilingCallbackRetirementP(void)
       for(uint32_t tile = 0u; tile < expected; ++tile)
       {
         auto current = rendered.view.GetRendererAt(tile);
-        DALI_TEST_EQUALS(current.GetCurrentProperty<float>(current.GetPropertyIndex("visualTransformUseEffectiveScale")), action == 0u ? 1.0f : 0.0f, TEST_LOCATION);
+        DALI_TEST_EQUALS(current.GetCurrentProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), action == 0u, TEST_LOCATION);
       }
     }
     else if(action == 3u)

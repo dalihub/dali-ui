@@ -189,6 +189,20 @@ int UtcDaliBuilderReplacementMapArrayAndPartialStringsP(void)
   END_TEST;
 }
 
+int UtcDaliBuilderReplacementPreservesLiteralSuffix(void)
+{
+  Dali::Ui::Integration::JsonParser parser = Dali::Ui::Integration::JsonParser::New();
+  const TreeNode& root = ParseRoot(parser, R"({"path":"{DIR}/file\\}.txt"})");
+
+  Property::Map defaults;
+  defaults.Insert("DIR", "images");
+  Replacement    replacement(defaults);
+  OptionalString value = replacement.IsString(*root.GetChild("path"));
+  DALI_TEST_CHECK(value);
+  DALI_TEST_EQUALS(*value, R"(images/file\}.txt)", TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliBuilderReplacementDirectNodesAndMissingChildrenP(void)
 {
   Dali::Ui::Integration::JsonParser parser = Dali::Ui::Integration::JsonParser::New();

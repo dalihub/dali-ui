@@ -135,7 +135,7 @@ void Visual::Base::Initialize()
 
     if(mImpl->mTransformMapSetForFittingMode)
     {
-      mImpl->mRenderer.RegisterUniqueProperty("visualTransformUseEffectiveScale", 0.0f);
+      mImpl->mRenderer.SetProperty(Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, false);
     }
   }
 }
@@ -1026,7 +1026,7 @@ void Visual::Base::SetTransformMapUsageForFittingMode(bool used)
 {
   mImpl->mTransformMapSetForFittingMode = used;
 
-  mImpl->mRenderer.RegisterProperty("visualTransformUseEffectiveScale", mImpl->mTransformMapSetForFittingMode ? 0.0f : 1.0f);
+  mImpl->mRenderer.SetProperty(Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, !mImpl->mTransformMapSetForFittingMode);
 }
 
 void Visual::Base::ApplyFittingMode(const Vector2& controlSize, const Insets& padding, float effectiveScale)

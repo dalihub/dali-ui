@@ -927,7 +927,6 @@ public:
         if(textures)
         {
           Actor planes = NewPassActor(overlay ? "RevealGaussianOverlay" : "RevealGaussianBackground", mContentSize);
-          planes.RegisterProperty("viewEffectiveScale", 1.0f);
           if(!Dali::Adaptor::IsAvailable())
           {
             return;
@@ -994,7 +993,6 @@ public:
     }
 
     mForegroundActor = NewPassActor("RevealGaussianForeground", mContentSize);
-    mForegroundActor.RegisterProperty("viewEffectiveScale", 1.0f);
     if(!Dali::Adaptor::IsAvailable())
     {
       return;
@@ -1268,7 +1266,6 @@ public:
         // page placement moves into each renderer; textures and timing remain
         // line-local. The source task and its camera keep the page dimensions.
         sharedForeground = NewPassActor("RevealGaussianLineForeground", mContentSize);
-        sharedForeground.RegisterProperty("viewEffectiveScale", 1.0f);
         if(!Dali::Adaptor::IsAvailable())
         {
           return;

@@ -40,7 +40,7 @@
 
 Name:       dali3-ui-foundation
 Summary:    DALi UI Library
-Version:    3.0.1.11801
+Version:    3.0.2.11830
 Release:    1
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
@@ -51,7 +51,7 @@ Requires(post): /sbin/ldconfig
 Requires(postun): /sbin/ldconfig
 BuildRequires:  cmake
 BuildRequires:  pkgconfig
-BuildRequires:  gawk
+BuildRequires:  awk
 BuildRequires:  pkgconfig(dali3-core)
 BuildRequires:  pkgconfig(dali3-adaptor)
 BuildRequires:  dali3-integration-devel

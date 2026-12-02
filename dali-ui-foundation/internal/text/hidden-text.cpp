@@ -184,7 +184,7 @@ void HiddenText::Substitute(const Vector<Character>& source, Vector<Character>& 
 
     for(; begin < end; ++begin)
     {
-      if(begin >= hideStart && begin < hideEnd && cursorPos > 0u && currentPos != cursorPos - 1u)
+      if(begin >= hideStart && begin < hideEnd && (cursorPos == 0u || currentPos != cursorPos - 1u))
       {
         *begin = mPasswordMaskCharacter;
       }

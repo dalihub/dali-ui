@@ -16,8 +16,9 @@ ENDIF()
 
 PKG_CHECK_MODULES(CAPI_MEDIA_PLAYER QUIET IMPORTED_TARGET capi-media-player)
 PKG_CHECK_MODULES(CAPI_MEDIA_CAMERA QUIET IMPORTED_TARGET capi-media-camera)
-IF(NOT CAPI_MEDIA_PLAYER_FOUND OR NOT CAPI_MEDIA_CAMERA_FOUND)
-  MESSAGE(STATUS "media-view sample: Tizen player/camera APIs not found, skipping")
+PKG_CHECK_MODULES(TIZEN_CORE_WL QUIET IMPORTED_TARGET tizen-core-wl)
+IF(NOT CAPI_MEDIA_PLAYER_FOUND OR NOT CAPI_MEDIA_CAMERA_FOUND OR NOT TIZEN_CORE_WL_FOUND)
+  MESSAGE(STATUS "media-view sample: Tizen player/camera/Wayland APIs not found, skipping")
   RETURN()
 ENDIF()
 
@@ -25,4 +26,5 @@ DALI_ADD_SAMPLE(media-view.example media-view-example.cpp)
 TARGET_LINK_LIBRARIES(media-view.example PRIVATE
   PkgConfig::CAPI_MEDIA_PLAYER
   PkgConfig::CAPI_MEDIA_CAMERA
+  PkgConfig::TIZEN_CORE_WL
 )

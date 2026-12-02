@@ -475,6 +475,7 @@ int UtcDaliBuilderRenderTaskCreationP(void)
   Dali::Ui::Integration::Builder builder = Dali::Ui::Integration::Builder::New();
   builder.LoadFromString(R"JSON({
     "renderTasks": {
+      "empty": [],
       "main": {
         "sourceActor": "source",
         "cameraActor": "camera"
@@ -493,6 +494,8 @@ int UtcDaliBuilderRenderTaskCreationP(void)
 
   RenderTaskList tasks = application.GetScene().GetRenderTaskList();
   const uint32_t before = tasks.GetTaskCount();
+  builder.CreateRenderTask("empty");
+  DALI_TEST_EQUALS(tasks.GetTaskCount(), before, TEST_LOCATION);
   builder.CreateRenderTask("main");
   DALI_TEST_CHECK(tasks.GetTaskCount() > before);
   builder.CreateRenderTask("unknown");

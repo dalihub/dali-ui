@@ -21,12 +21,14 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/object/type-registry-helper.h>
 #include <algorithm>
+#include <utility>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/integration-api/view-depth-index-ranges.h>
 #include <dali-ui-foundation/integration-api/visual-factory/visual-factory.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/internal/video/underlay-cutout.h>
 #include <dali-ui-foundation/internal/views/view/view-data-impl.h>
 #include <dali-ui-foundation/internal/visuals/streamed-image/streamed-image-visual.h>
 #include <dali-ui-foundation/internal/visuals/visual-factory-impl.h>
@@ -134,6 +136,37 @@ Ui::MediaView MediaViewImpl::New()
   Ui::MediaView view(*impl);
   impl->Initialize();
   return view;
+}
+
+bool MediaViewImpl::SetSource(Dali::Any source)
+{
+  if(mUseWindowUnderlay)
+  {
+    // An attempted frame connection selects image output for the rest of this view's lifetime.
+    mUseWindowUnderlay = false;
+    Ui::Internal::ViewDataImpl::Get(*this).UnregisterVisual(mContentVisualIndex);
+  }
+  return mBackend->SetSource(std::move(source));
+}
+
+void MediaViewImpl::ClearSource()
+{
+  mBackend->ClearSource();
+}
+
+bool MediaViewImpl::SetSourceCrop(Dali::Rect<float> crop)
+{
+  return mBackend->SetSourceCrop(crop);
+}
+
+void MediaViewImpl::SetHorizontalFlipEnabled(bool enabled)
+{
+  mBackend->SetHorizontalFlipEnabled(enabled);
+}
+
+void MediaViewImpl::SetVerticalFlipEnabled(bool enabled)
+{
+  mBackend->SetVerticalFlipEnabled(enabled);
 }
 
 void MediaViewImpl::OnInitialize()
@@ -256,6 +289,14 @@ void MediaViewImpl::ClearVisual()
 void MediaViewImpl::OnSceneConnection(int depth)
 {
   ViewImpl::OnSceneConnection(depth);
+  if(mUseWindowUnderlay)
+  {
+    auto& view = Ui::Internal::ViewDataImpl::Get(*this);
+    if(!view.GetVisual(mContentVisualIndex))
+    {
+      Ui::Internal::RegisterUnderlayCutout(view, mContentVisualIndex, Ui::Integration::DepthIndex::CONTENT, Ui::Internal::CreateUnderlayCutout());
+    }
+  }
   mBackend->SetSceneConnected(true);
 }
 

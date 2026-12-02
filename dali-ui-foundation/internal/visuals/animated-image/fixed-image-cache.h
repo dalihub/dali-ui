@@ -109,9 +109,8 @@ private:
    *
    * @param[in] wasReady Readiness before call.
    * @param[in] frameIndex The frame index for this frame
-   * @param[in] preMultiplied whether the texture is premultied alpha or not.
    */
-  void MakeReady(bool wasReady, uint32_t frameIndex, bool preMultiplied);
+  void MakeReady(bool wasReady, uint32_t frameIndex);
 
 protected:
   /**

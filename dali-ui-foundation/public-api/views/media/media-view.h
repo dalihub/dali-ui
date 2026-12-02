@@ -31,7 +31,7 @@ namespace Integration DALI_INTERNAL
 class MediaViewImpl;
 }
 /**
- * @brief Displays a borrowed native frame source without controlling its producer.
+ * @brief Displays an external window underlay or a borrowed native frame source.
  * @note Use on the DALi event thread. One MediaView per source. Gapless is unsupported.
  * @addtogroup dali_ui_view
  * @{
@@ -46,7 +46,8 @@ public:
   MediaView();
 
   /**
-   * @brief Creates a view without a source.
+   * @brief Creates a view with a transparent cutout for an application-managed window underlay.
+   * @note The cutout follows the view bounds and corner radius. The application binds the external output and updates its display area and visibility.
    * @SINCE_3_0.0
    * @return An initialized view
    */
@@ -99,10 +100,11 @@ public:
   MediaView& operator=(MediaView&&) noexcept;
 
   /**
-   * @brief Connects an opaque native frame source; failure leaves this view disconnected.
+   * @brief Selects image output and connects a borrowed native frame source.
    * @SINCE_3_0.0
    * @param[in] nativeSource A borrowed native frame source wrapped in Any
    * @return True if connected; false if unsupported, unavailable, or already used
+   * @note The first call removes the window cutout, including on connection failure. The view stays in image mode after ClearSource().
    * @note The producer owns the source. ClearSource() before destroying the producer.
    */
   bool SetSource(Dali::Any nativeSource);
@@ -115,7 +117,7 @@ public:
   Dali::Any GetSource() const;
 
   /**
-   * @brief Disconnects and returns all retained producer packets.
+   * @brief Disconnects and returns all retained producer packets. A view in image mode displays no media until another source supplies a frame.
    * @SINCE_3_0.0
    */
   void ClearSource();

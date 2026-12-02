@@ -55,26 +55,16 @@ const Property::Value* FindReplacement(const std::string& str, const Property::M
   return ret;
 }
 
-std::size_t FirstUnescapedChar(const std::string& initialValue, const std::size_t& startPos, const char c)
+std::size_t FirstUnescapedChar(const std::string& text, std::size_t start, char delimiter)
 {
-  std::size_t pos = initialValue.find(c, startPos);
-
-  if(pos > 0)
+  for(std::size_t pos = text.find(delimiter, start); pos != std::string::npos; pos = text.find(delimiter, pos + 1u))
   {
-    while(pos != std::string::npos)
+    if(pos == 0u || text[pos - 1u] != '\\')
     {
-      if('\\' == initialValue.at(pos - 1))
-      {
-        pos = initialValue.find(c, pos);
-      }
-      else
-      {
-        break;
-      }
+      return pos;
     }
   }
-
-  return pos;
+  return std::string::npos;
 }
 
 bool GetSubstitutionPosition(const std::string& initialValue, std::size_t& startPos, std::size_t& size)

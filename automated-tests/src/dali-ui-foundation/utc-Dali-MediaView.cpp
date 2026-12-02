@@ -15,6 +15,7 @@
  *
  */
 
+#include <dali-ui-foundation/integration-api/media-view-impl.h>
 #include <dali-ui-foundation/public-api/views/media/media-view.h>
 #include <dali-ui-foundation/public-api/visuals/color-visual.h>
 #include <dali-ui-test-suite-utils.h>
@@ -26,6 +27,7 @@
 #include <dlfcn.h>
 #include <algorithm>
 #include <limits>
+#include <type_traits>
 #include "../dali-test-suite-utils/test-media-frame-source.h"
 
 using namespace Dali;
@@ -143,6 +145,102 @@ int UtcDaliMediaViewEmptyRenderer(void)
   auto              view = MediaView::New();
   DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
   view.ClearSource();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliMediaViewWindowUnderlay(void)
+{
+  UiTestApplication app;
+  auto              view = MediaView::New();
+  view.SetCornerRadius(32.0f);
+  view.SetRequestedWidth(200.0f);
+  view.SetRequestedHeight(100.0f);
+  app.GetScene().Add(view);
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  auto cutout = view.GetRendererAt(0);
+  DALI_TEST_EQUALS(cutout.GetProperty<int>(Renderer::Property::BLEND_EQUATION_ALPHA), static_cast<int>(BlendEquation::REVERSE_SUBTRACT), TEST_LOCATION);
+  DALI_TEST_EQUALS(cutout.GetProperty<int>(Renderer::Property::BLEND_FACTOR_DEST_RGB), static_cast<int>(BlendFactor::ONE_MINUS_SRC_ALPHA), TEST_LOCATION);
+
+  view.Unparent();
+  app.GetScene().Add(view);
+  view.SetHorizontalFlipEnabled(true);
+  view.ClearSource(); // No image source has been requested.
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(view.GetRendererAt(0) == cutout);
+
+  DALI_TEST_CHECK(!view.SetSource(Any()));
+  view.ClearSource();
+  view.Unparent();
+  app.GetScene().Add(view);
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliMediaViewInvalidSourceEntryPoints(void)
+{
+  UiTestApplication app;
+  auto              publicView      = MediaView::New();
+  auto              integrationView = MediaView::New();
+  app.GetScene().Add(publicView);
+  app.GetScene().Add(integrationView);
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(publicView.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(integrationView.GetRendererCount(), 1u, TEST_LOCATION);
+
+  auto& implementation = static_cast<Ui::Integration::MediaViewImpl&>(integrationView.GetImplementation());
+  DALI_TEST_CHECK(!publicView.SetSource(Any()));
+  static_assert(std::is_const_v<std::remove_reference_t<decltype(implementation.Backend())>>);
+  DALI_TEST_CHECK(!implementation.SetSource(Any()));
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(publicView.GetRendererCount(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(integrationView.GetRendererCount(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliMediaViewWindowToImage(void)
+{
+  UiTestApplication    app;
+  SourcePluginLibrary  library;
+  TestMediaFrameSource source;
+  int                  returns = 0;
+  auto                 view    = MediaView::New();
+  app.GetScene().Add(view);
+  DALI_TEST_CHECK(view.SetSource(Any(&source)));
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
+  source.consumer->OnFrame(Dali::Integration::MediaFrame(Any(1), Vector2(32, 32), Dali::Integration::MediaFrameTransform::IDENTITY, Release, &returns));
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(!view.SetSource(Any()));
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(returns, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
+
+  auto& implementation = static_cast<Ui::Integration::MediaViewImpl&>(view.GetImplementation());
+  DALI_TEST_CHECK(implementation.SetSource(Any(&source)));
+  DALI_TEST_CHECK(source.consumer);
+  source.consumer->OnFrame(Dali::Integration::MediaFrame(Any(2), Vector2(32, 32), Dali::Integration::MediaFrameTransform::IDENTITY, Release, &returns));
+  app.SendNotification();
+  app.Render();
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  implementation.ClearSource();
+  DALI_TEST_EQUALS(returns, 2, TEST_LOCATION);
+  view.Unparent();
+  app.GetScene().Add(view);
+  app.SendNotification();
+  app.Render();
   DALI_TEST_EQUALS(view.GetRendererCount(), 0u, TEST_LOCATION);
   END_TEST;
 }
