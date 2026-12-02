@@ -72,6 +72,7 @@ struct RuntimeState
   bool failInitialization = false;
   bool failProfile = false;
   bool legacyContext = false;
+  bool nativeHandles = false;
   bool failView = false;
   bool backendUnavailable = false;
   bool lastIncognito = false;
@@ -88,6 +89,8 @@ struct RuntimeState
 };
 RuntimeState& GetRuntimeState();
 void TerminateRuntime();
+void SetNativeHandle(Dali::WebEngine engine, Dali::Any handle);
+void SetNativeContextHandle(Dali::WebEngineContext* context, Dali::Any handle);
 
 struct ResponsePolicyState
 {

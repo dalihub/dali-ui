@@ -35,6 +35,7 @@
 #include <dali-ui-foundation/public-api/views/web/web-view.h>
 #include <dali-ui-foundation/internal/web-profile-registry.h>
 #include <dali-ui-foundation/integration-api/web-profile-impl.h>
+#include <dali-ui-foundation/integration-api/web-integ.h>
 #include <ui-web-engine.h>
 
 #define private public
@@ -2749,6 +2750,99 @@ int UtcDaliWebProfileAsyncRequestSnapshotsP(void)
   DALI_TEST_EQUALS(saved.GetWebViewId(), 123u, TEST_LOCATION);
   DALI_TEST_EQUALS(saved.GetMethod(), Dali::String("GET"), TEST_LOCATION);
   DALI_TEST_EQUALS(saved.GetHeaders().Count(), 1u, TEST_LOCATION);
+  END_TEST;
+}
+
+namespace
+{
+struct NativeViewForTest
+{
+};
+struct NativeContextForTest
+{
+};
+}
+
+int UtcDaliWebNativeHandlesEmptyP(void)
+{
+  UiTestApplication application;
+  const auto& state = Test::WebEngine::GetRuntimeState();
+  const int initializationCalls = state.initializationCalls;
+  const int profileCreates = state.profileCreates;
+  const int viewCreates = state.viewCreates;
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(WebView{}).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(WebProfile{}).Empty());
+  DALI_TEST_EQUALS(state.initializationCalls, initializationCalls, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.profileCreates, profileCreates, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.viewCreates, viewCreates, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesProfileIdentityP(void)
+{
+  UiTestApplication application;
+  auto normal = WebProfile::New("Native normal");
+  auto privateProfile = WebProfile::New("Native private", true);
+  NativeContextForTest first;
+  NativeContextForTest second;
+  auto* firstContext = Dali::Ui::Integration::GetImpl(normal).GetEngineProfile()->GetContext();
+  auto* secondContext = Dali::Ui::Integration::GetImpl(privateProfile).GetEngineProfile()->GetContext();
+  Test::WebEngine::SetNativeContextHandle(firstContext, &first);
+  Test::WebEngine::SetNativeContextHandle(secondContext, &second);
+  const int viewCreates = Test::WebEngine::GetRuntimeState().viewCreates;
+  auto firstHandle = Dali::Ui::Integration::GetNativeHandle(normal);
+  auto secondHandle = Dali::Ui::Integration::GetNativeHandle(privateProfile);
+  DALI_TEST_CHECK(firstHandle.IsType<NativeContextForTest*>());
+  DALI_TEST_CHECK(!firstHandle.IsType<void*>());
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(firstHandle) == &first);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(secondHandle) == &second);
+  DALI_TEST_EQUALS(Test::WebEngine::GetRuntimeState().viewCreates, viewCreates, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesViewsAndTerminationP(void)
+{
+  UiTestApplication application;
+  Test::WebEngine::GetRuntimeState().nativeHandles = true;
+  Test::WebEngine::SetDirectRenderingSupported(true);
+  auto profile = WebProfile::New("Shared native");
+  auto imageView = WebView::New(profile, WebView::RenderingMode::NATIVE_IMAGE);
+  auto directView = WebView::New(profile, WebView::RenderingMode::DIRECT_RENDERING);
+  NativeViewForTest first;
+  NativeViewForTest second;
+  NativeContextForTest context;
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(imageView).mWebEngine, &first);
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(directView).mWebEngine, &second);
+  Test::WebEngine::SetNativeContextHandle(Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext(), &context);
+  auto firstHandle = Dali::Ui::Integration::GetNativeHandle(imageView);
+  auto secondHandle = Dali::Ui::Integration::GetNativeHandle(directView);
+  DALI_TEST_CHECK(firstHandle.IsType<NativeViewForTest*>());
+  DALI_TEST_CHECK(!firstHandle.IsType<void*>());
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(firstHandle) == &first);
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(secondHandle) == &second);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(Dali::Ui::Integration::GetNativeHandle(imageView.GetProfile())) == &context);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(Dali::Ui::Integration::GetNativeHandle(directView.GetProfile())) == &context);
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(imageView).mWebEngine, {});
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(imageView).Empty());
+  Test::WebEngine::TerminateRuntime();
+  DALI_TEST_CHECK(imageView && directView && profile);
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(imageView).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(directView).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(profile).Empty());
+  // Previously returned Any values retain only the pointer value, not the native lifetime.
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(secondHandle) == &second);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesLegacyBackendP(void)
+{
+  UiTestApplication application;
+  Test::WebEngine::GetRuntimeState().legacyContext = true;
+  auto profile = WebProfile::New("Legacy native");
+  auto view = WebView::New(profile);
+  DALI_TEST_CHECK(view && profile);
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(view).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(profile).Empty());
   END_TEST;
 }
 

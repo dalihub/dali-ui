@@ -588,6 +588,10 @@ private: // From ViewImpl
    */
   void OnFocusChanged(bool focused) override;
 
+public:
+  /** @brief Returns a borrowed native web view pointer, or an empty Any if unavailable. */
+  Dali::Any GetNativeHandle() const;
+
 private: // From CustomActorImpl
   /**
    * @copydoc Dali::CustomActorImpl::HasIntrinsicTouchHandling()

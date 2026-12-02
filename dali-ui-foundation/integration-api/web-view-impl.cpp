@@ -19,6 +19,7 @@
 #include "web-view-impl.h"
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-async-request.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-context.h>
+#include <dali/integration-api/adaptor-framework/web-engine-native-handle-provider.h>
 #include <dali/integration-api/scene.h>
 
 // EXTERNAL INCLUDES
@@ -1291,6 +1292,12 @@ float WebViewImpl::GetScaleFactor() const
 bool WebViewImpl::IsWebEngineAvailable() const
 {
   return mWebEngine && mWebProfile && GetImpl(mWebProfile).GetEngineProfile()->GetContext();
+}
+
+Dali::Any WebViewImpl::GetNativeHandle() const
+{
+  auto* provider = IsWebEngineAvailable() ? dynamic_cast<Dali::Integration::WebEngineNativeHandleProvider*>(mWebEngine.GetPlugin()) : nullptr;
+  return provider ? provider->GetNativeHandle() : Dali::Any{};
 }
 
 WebProfile WebViewImpl::GetProfile() const

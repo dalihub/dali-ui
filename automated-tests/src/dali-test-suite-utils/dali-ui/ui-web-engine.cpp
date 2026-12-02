@@ -1,3 +1,4 @@
+#include <dali/integration-api/adaptor-framework/web-engine-native-handle-provider.h>
 /*
  * Copyright (c) 2026 Samsung Electronics Co., Ltd.
  *
@@ -386,9 +387,14 @@ private:
   float                              mockZoomFactor;
 };
 
-class MockConfiguredWebEngineContext : public MockWebEngineContext, public Dali::WebEngineContextConfiguration, public Dali::WebEngineAsyncRequestContext
+class MockConfiguredWebEngineContext : public MockWebEngineContext, public Dali::WebEngineContextConfiguration, public Dali::WebEngineAsyncRequestContext, public Dali::Integration::WebEngineNativeHandleProvider
 {
 public:
+  Dali::Any nativeHandle;
+  Dali::Any GetNativeHandle() const override
+  {
+    return nativeHandle;
+  }
   Test::WebEngine::ContextConfigurationState configuration;
   Test::WebEngine::AsyncRequestCallbacks asyncRequests;
 
@@ -1799,6 +1805,16 @@ private:
   float textZoomFactor = 1.0f;
 };
 
+class MockNativeWebEnginePlugin : public MockWebEnginePlugin, public Dali::Integration::WebEngineNativeHandleProvider
+{
+public:
+  Dali::Any nativeHandle;
+  Dali::Any GetNativeHandle() const override
+  {
+    return nativeHandle;
+  }
+};
+
 Dali::WebEnginePlugin* GetWebEnginePlugin()
 {
   static MockWebEnginePlugin plugin;
@@ -1922,6 +1938,7 @@ public:
 class WebEngine : public Dali::BaseObject
 {
 public:
+  mutable MockNativeWebEnginePlugin mNativePlugin;
   Dali::WebEngineProfilePtr mRuntimeProfile;
   bool mIncognito = false;
   WebEngine()
@@ -3030,6 +3047,10 @@ std::string WebEngine::GetUrl() const
 
 Dali::WebEnginePlugin* WebEngine::GetPlugin() const
 {
+  if(Test::WebEngine::GetRuntimeState().nativeHandles)
+  {
+    return &Internal::Adaptor::GetImplementation(*this).mNativePlugin;
+  }
   return Internal::Adaptor::GetWebEnginePlugin();
 }
 
@@ -3773,6 +3794,16 @@ AsyncRequestCallbacks& GetAsyncRequestCallbacks(Dali::WebEngineContext* context)
 ContextConfigurationState& GetContextConfigurationState(Dali::WebEngineContext* context)
 {
   return dynamic_cast<Dali::Internal::Adaptor::MockConfiguredWebEngineContext&>(*context).configuration;
+}
+
+void SetNativeHandle(Dali::WebEngine engine, Dali::Any handle)
+{
+  Dali::Internal::Adaptor::GetImplementation(engine).mNativePlugin.nativeHandle = std::move(handle);
+}
+
+void SetNativeContextHandle(Dali::WebEngineContext* context, Dali::Any handle)
+{
+  dynamic_cast<Dali::Internal::Adaptor::MockConfiguredWebEngineContext&>(*context).nativeHandle = std::move(handle);
 }
 
 void TerminateRuntime()
