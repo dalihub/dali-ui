@@ -15,10 +15,11 @@
  *
  */
 
+// CLASS HEADER
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+
+// INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
-#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
-#include <dali/devel-api/actors/actor-devel.h>
-#include <dali/devel-api/object/type-registry-helper.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
@@ -28,7 +29,7 @@ Internal::View3D& Impl(const View3D& actor)
 {
   return static_cast<Internal::View3D&>(const_cast<View3D&>(actor).GetImplementation());
 }
-} //namespace
+} // namespace
 
 View3D::View3D()                             = default;
 View3D::~View3D()                            = default;
@@ -71,51 +72,4 @@ View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
 {
   return Impl(*this).ResourceReadySignal();
 }
-
-namespace Internal
-{
-void View3D::Initialize()
-{
-  DevelActor::SetRelayoutEnabled(Self(), false);
-  OnInitialize();
-}
-
-void View3D::OnSceneConnection(int32_t)
-{
-  auto ancestor = Self().GetParent();
-  while(ancestor && !Scene3D::SceneView::DownCast(ancestor))
-  {
-    ancestor = ancestor.GetParent();
-  }
-  DALI_ASSERT_ALWAYS(ancestor && "View3D must be displayed inside SceneView");
-}
-
-void View3D::SetResourceReady()
-{
-  if(IsResourceReady() && !mResourceReadySignal.Empty())
-  {
-    Scene3D::View3D handle(GetOwner());
-    mResourceReadySignal.Emit(handle);
-  }
-}
-
-Scene3D::View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
-{
-  return mResourceReadySignal;
-}
-} // namespace Internal
 } // namespace DALI_NAMESPACE::Ui::Scene3D
-
-namespace DALI_NAMESPACE::Ui::Scene3D::Internal
-{
-namespace
-{
-BaseHandle CreateView3D()
-{
-  return {};
-}
-
-DALI_TYPE_REGISTRATION_BEGIN(Scene3D::View3D, Dali::CustomActor, CreateView3D);
-DALI_TYPE_REGISTRATION_END()
-} // namespace
-} // namespace DALI_NAMESPACE::Ui::Scene3D::Internal
