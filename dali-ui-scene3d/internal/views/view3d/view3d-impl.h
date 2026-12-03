@@ -17,55 +17,104 @@
  *
  */
 
-#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/signals/connection-tracker.h>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
+/**
+ * @brief Internal implementation base class for View3D.
+ */
 class View3D : public CustomActorImpl, public ConnectionTracker
 {
 public:
+  /**
+   * @brief Performs second-phase initialization after the CustomActor handle is created.
+   */
   void Initialize();
 
+  /**
+   * @brief Hook called during Initialize() for derived 3D views to set up internal state.
+   */
   virtual void OnInitialize()
   {
   }
 
+  /**
+   * @copydoc CustomActorImpl::OnSceneConnection()
+   */
   void OnSceneConnection(int32_t depth) override;
 
+  /**
+   * @copydoc CustomActorImpl::OnSceneDisconnection()
+   */
   void OnSceneDisconnection() override
   {
   }
 
+  /**
+   * @copydoc CustomActorImpl::OnChildAdd()
+   */
   void OnChildAdd(Actor& child) override;
 
+  /**
+   * @copydoc CustomActorImpl::OnChildRemove()
+   */
   void OnChildRemove(Actor& child) override
   {
   }
 
+  /**
+   * @copydoc CustomActorImpl::OnSizeSet()
+   */
   void OnSizeSet(const Vector3& size) override
   {
   }
 
+  /**
+   * @copydoc CustomActorImpl::OnSizeAnimation()
+   */
   void OnSizeAnimation(Animation& animation, const Vector3& size) override
   {
   }
 
+  /**
+   * @copydoc CustomActorImpl::GetOffScreenRenderTasks()
+   */
   void GetOffScreenRenderTasks(Dali::Vector<RenderTask>& tasks, bool forward) override
   {
   }
 
+  /**
+   * @copydoc Scene3D::View3D::IsResourceReady()
+   */
   virtual bool IsResourceReady() const
   {
     return true;
   }
 
+  /**
+   * @brief Emits ResourceReadySignal if all resources are ready and listeners are connected.
+   */
   void SetResourceReady();
 
+  /**
+   * @copydoc Scene3D::View3D::ResourceReadySignal()
+   */
   Scene3D::View3D::ResourceReadySignalType& ResourceReadySignal();
 
 protected:
-  View3D()           = default;
+  /**
+   * @brief Constructs a new View3D implementation.
+   */
+  View3D() = default;
+
+  /**
+   * @brief Destructor. A reference-counted object may only be deleted via Unreference().
+   */
   ~View3D() override = default;
 
 private:

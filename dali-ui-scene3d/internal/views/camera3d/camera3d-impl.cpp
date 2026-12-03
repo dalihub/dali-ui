@@ -137,6 +137,7 @@ void Camera3D::OnInitialize()
 
 void Camera3D::OnChildAdd(Actor& child)
 {
+  // Allow the internal Dali::CameraActor attached in OnInitialize() to bypass View3D's View3D-only child check.
   if(child == mNative)
   {
     return;
