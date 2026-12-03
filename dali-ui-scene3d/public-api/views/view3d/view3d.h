@@ -38,20 +38,20 @@ class View3D;
  *
  * @note Actor upcasts cannot be prohibited; the SceneView ancestor requirement
  *       is validated when the View3D is connected to the scene.
- * @SINCE_3_0.0
+ * @SINCE_3_0.4
  */
 class DALI_UI_SCENE3D_API View3D : public Dali::CustomActor
 {
 public:
   /**
    * @brief Signal type emitted when the View3D's resources are ready.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   using ResourceReadySignalType = Signal<void(View3D)>;
 
   /**
    * @brief End index for View3D property registration range.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   static constexpr Dali::Property::Index SCENE_ACTOR_PROPERTY_END_INDEX = Dali::PROPERTY_REGISTRATION_START_INDEX + 1000;
 
@@ -60,7 +60,7 @@ public: // Creation & Destruction
    * @brief Creates an uninitialized View3D handle.
    *
    * Calling member functions with an uninitialized handle is not allowed.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   View3D();
 
@@ -68,7 +68,7 @@ public: // Creation & Destruction
    * @brief Non-virtual destructor.
    *
    * View3D is a handle type and must not contain data or virtual methods.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   ~View3D();
 
@@ -77,7 +77,7 @@ public: // Creation & Destruction
    *
    * Creates another handle that points to the same real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] view3d Handle to copy
    */
   View3D(const View3D& view3d);
@@ -85,7 +85,7 @@ public: // Creation & Destruction
   /**
    * @brief Move constructor.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Handle to move
    */
   View3D(View3D&& rhs) noexcept;
@@ -96,7 +96,7 @@ public: // Operators
    *
    * Changes this handle to point to another real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] view3d Object to assign this to
    * @return Reference to this
    */
@@ -105,7 +105,7 @@ public: // Operators
   /**
    * @brief Move assignment operator.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Object to assign this to
    * @return Reference to this
    */
@@ -118,7 +118,7 @@ public: // Static Methods
    * If @p handle points to a View3D, the downcast produces a valid handle.
    * If not, the returned handle is left uninitialized.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] handle Handle to an object
    * @return A handle to a View3D or an uninitialized handle
    */
@@ -128,7 +128,7 @@ public: // Hierarchy & Resources
   /**
    * @brief Adds a child View3D to this View3D.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] child The child View3D to add
    */
   void Add(View3D child);
@@ -136,7 +136,7 @@ public: // Hierarchy & Resources
   /**
    * @brief Removes a child View3D from this View3D.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] child The child View3D to remove
    */
   void Remove(View3D child);
@@ -144,7 +144,7 @@ public: // Hierarchy & Resources
   /**
    * @brief Queries whether all resources required by this View3D are ready.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return True if resources are ready, false otherwise
    */
   bool IsResourceReady() const;
@@ -152,7 +152,7 @@ public: // Hierarchy & Resources
   /**
    * @brief Returns the signal emitted when this View3D's resources are ready.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return A reference to the ResourceReady signal
    */
   ResourceReadySignalType& ResourceReadySignal();

@@ -33,26 +33,26 @@ class Camera3D;
  * Position and orientation belong to this View3D handle, while lens and
  * projection settings are delegated to an internal rendering camera.
  * Field of view is specified in radians.
- * @SINCE_3_0.0
+ * @SINCE_3_0.4
  */
 class DALI_UI_SCENE3D_API Camera3D : public View3D
 {
 public:
   /**
    * @brief Enumeration for camera projection modes.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   enum class ProjectionMode
   {
-    PERSPECTIVE, ///< Perspective projection @SINCE_3_0.0
-    ORTHOGRAPHIC ///< Orthographic projection @SINCE_3_0.0
+    PERSPECTIVE, ///< Perspective projection @SINCE_3_0.4
+    ORTHOGRAPHIC ///< Orthographic projection @SINCE_3_0.4
   };
 
 public: // Creation & Destruction
   /**
    * @brief Creates an initialized Camera3D.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return A handle to a newly allocated Camera3D
    */
   static Camera3D New();
@@ -61,7 +61,7 @@ public: // Creation & Destruction
    * @brief Creates an uninitialized Camera3D handle.
    *
    * Calling member functions with an uninitialized handle is not allowed.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   Camera3D();
 
@@ -69,7 +69,7 @@ public: // Creation & Destruction
    * @brief Non-virtual destructor.
    *
    * Camera3D is a handle type and must not contain data or virtual methods.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   ~Camera3D();
 
@@ -78,7 +78,7 @@ public: // Creation & Destruction
    *
    * Creates another handle that points to the same real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] camera Handle to copy
    */
   Camera3D(const Camera3D& camera);
@@ -86,7 +86,7 @@ public: // Creation & Destruction
   /**
    * @brief Move constructor.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Handle to move
    */
   Camera3D(Camera3D&& rhs) noexcept;
@@ -97,7 +97,7 @@ public: // Operators
    *
    * Changes this handle to point to another real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] camera Object to assign this to
    * @return Reference to this
    */
@@ -106,7 +106,7 @@ public: // Operators
   /**
    * @brief Move assignment operator.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Object to assign this to
    * @return Reference to this
    */
@@ -119,7 +119,7 @@ public: // Static Methods
    * If @p handle points to a Camera3D, the downcast produces a valid handle.
    * If not, the returned handle is left uninitialized.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] handle Handle to an object
    * @return A handle to a Camera3D or an uninitialized handle
    */
@@ -129,7 +129,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the camera projection mode.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] mode The projection mode (PERSPECTIVE or ORTHOGRAPHIC)
    */
   void SetProjectionMode(ProjectionMode mode);
@@ -137,7 +137,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the camera projection mode.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The current projection mode
    */
   ProjectionMode GetProjectionMode() const;
@@ -145,7 +145,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the camera's field of view in radians.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] radians The field of view angle in radians
    */
   void SetFieldOfView(Radian radians);
@@ -153,7 +153,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the camera's field of view in radians.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The field of view angle in radians
    */
   Radian GetFieldOfView() const;
@@ -161,7 +161,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the orthographic size used when in orthographic projection mode.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] size The orthographic view size
    */
   void SetOrthographicSize(float size);
@@ -169,7 +169,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the orthographic size.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The current orthographic view size
    */
   float GetOrthographicSize() const;
@@ -177,7 +177,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the camera's aspect ratio.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] ratio The aspect ratio (width divided by height)
    */
   void SetAspectRatio(float ratio);
@@ -185,7 +185,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the camera's aspect ratio.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The current aspect ratio
    */
   float GetAspectRatio() const;
@@ -193,7 +193,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the distance to the near clipping plane.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] distance The near clipping plane distance
    */
   void SetNearClippingPlane(float distance);
@@ -201,7 +201,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the distance to the near clipping plane.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The near clipping plane distance
    */
   float GetNearClippingPlane() const;
@@ -209,7 +209,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the distance to the far clipping plane.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] distance The far clipping plane distance
    */
   void SetFarClippingPlane(float distance);
@@ -217,7 +217,7 @@ public: // Projection & Lens
   /**
    * @brief Gets the distance to the far clipping plane.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The far clipping plane distance
    */
   float GetFarClippingPlane() const;
@@ -228,7 +228,7 @@ public: // Target & Orientation
    *
    * Switches the camera to look-at-target mode and orients it toward @p position.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] position The target position in 3D space
    * @see UseOrientation()
    */
@@ -237,7 +237,7 @@ public: // Target & Orientation
   /**
    * @brief Gets the camera's target position.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The target position in 3D space
    */
   Vector3 GetTargetPosition() const;
@@ -245,7 +245,7 @@ public: // Target & Orientation
   /**
    * @brief Switches the camera to free-look mode using its orientation property.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @see SetTargetPosition()
    */
   void UseOrientation();

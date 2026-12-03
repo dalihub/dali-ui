@@ -33,7 +33,7 @@ class SceneView;
  * centered 3D coordinates. SceneView manages a list of Camera3D instances
  * (each wrapping a DALi Core CameraActor) and renders the scene through the
  * currently selected camera.
- * @SINCE_3_0.0
+ * @SINCE_3_0.4
  */
 class DALI_UI_SCENE3D_API SceneView : public Dali::Ui::View
 {
@@ -41,7 +41,7 @@ public: // Creation & Destruction
   /**
    * @brief Creates an initialized SceneView.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return A handle to a newly allocated SceneView
    */
   static SceneView New();
@@ -50,7 +50,7 @@ public: // Creation & Destruction
    * @brief Creates an uninitialized SceneView handle.
    *
    * Calling member functions with an uninitialized handle is not allowed.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   SceneView();
 
@@ -58,7 +58,7 @@ public: // Creation & Destruction
    * @brief Non-virtual destructor.
    *
    * SceneView is a handle type and must not contain data or virtual methods.
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    */
   ~SceneView();
 
@@ -67,7 +67,7 @@ public: // Creation & Destruction
    *
    * Creates another handle that points to the same real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] sceneView Handle to copy
    */
   SceneView(const SceneView& sceneView);
@@ -75,7 +75,7 @@ public: // Creation & Destruction
   /**
    * @brief Move constructor.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Handle to move
    */
   SceneView(SceneView&& rhs) noexcept;
@@ -86,7 +86,7 @@ public: // Operators
    *
    * Changes this handle to point to another real object.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] sceneView Object to assign this to
    * @return Reference to this
    */
@@ -95,7 +95,7 @@ public: // Operators
   /**
    * @brief Move assignment operator.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] rhs Object to assign this to
    * @return Reference to this
    */
@@ -108,7 +108,7 @@ public: // Static Methods
    * If @p handle points to a SceneView, the downcast produces a valid handle.
    * If not, the returned handle is left uninitialized.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] handle Handle to an object
    * @return A handle to a SceneView or an uninitialized handle
    */
@@ -121,7 +121,7 @@ public: // Camera Management
    * If @p camera is not already a descendant of this SceneView, it is added to
    * the SceneView's hierarchy.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] camera The Camera3D to add
    * @return True if the camera was added, false if it is already registered or invalid
    */
@@ -133,7 +133,7 @@ public: // Camera Management
    * The default camera (index 0) cannot be removed. If the removed camera was
    * currently selected, the SceneView falls back to another registered camera.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] camera The Camera3D to remove
    */
   void RemoveCamera(Scene3D::Camera3D camera);
@@ -141,7 +141,7 @@ public: // Camera Management
   /**
    * @brief Gets the number of cameras registered in this SceneView.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The number of registered cameras
    */
   uint32_t GetCameraCount() const;
@@ -151,7 +151,7 @@ public: // Camera Management
    *
    * During a camera transition, this returns the destination camera.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @return The selected Camera3D handle, or an uninitialized handle if none
    */
   Scene3D::Camera3D GetSelectedCamera() const;
@@ -159,7 +159,7 @@ public: // Camera Management
   /**
    * @brief Gets the Camera3D at the given index.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] index The zero-based index of the camera
    * @return The Camera3D at @p index, or an uninitialized handle if out of range
    */
@@ -168,7 +168,7 @@ public: // Camera Management
   /**
    * @brief Gets the Camera3D matching the given name.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] name The name of the camera to look up
    * @return The matching Camera3D handle, or an uninitialized handle if not found
    */
@@ -179,7 +179,7 @@ public: // Camera Management
    *
    * Has no effect while a camera transition is in progress.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] index The zero-based index of the camera to select
    * @return True if the camera was selected, false if a transition is in progress or @p index is out of range
    */
@@ -190,7 +190,7 @@ public: // Camera Management
    *
    * Has no effect while a camera transition is in progress.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] name The name of the camera to select
    * @return True if the camera was selected, false if a transition is in progress or no camera matches @p name
    */
@@ -199,7 +199,7 @@ public: // Camera Management
   /**
    * @brief Starts an animated transition from the current camera to the camera at @p index.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] index The zero-based index of the destination camera
    * @param[in] durationSeconds The transition duration in seconds
    * @param[in] alphaFunction The easing alpha function for the transition animation
@@ -209,7 +209,7 @@ public: // Camera Management
   /**
    * @brief Starts an animated transition from the current camera to the camera named @p name.
    *
-   * @SINCE_3_0.0
+   * @SINCE_3_0.4
    * @param[in] name The name of the destination camera
    * @param[in] durationSeconds The transition duration in seconds
    * @param[in] alphaFunction The easing alpha function for the transition animation
