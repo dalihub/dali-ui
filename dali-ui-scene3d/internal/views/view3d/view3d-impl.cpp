@@ -54,6 +54,11 @@ void View3D::OnSceneConnection(int32_t)
   DALI_ASSERT_ALWAYS(ancestor && "View3D must be displayed inside SceneView");
 }
 
+void View3D::OnChildAdd(Actor& child)
+{
+  DALI_ASSERT_ALWAYS(Scene3D::View3D::DownCast(child) && "View3D can only have View3D children");
+}
+
 void View3D::SetResourceReady()
 {
   if(IsResourceReady() && !mResourceReadySignal.Empty())

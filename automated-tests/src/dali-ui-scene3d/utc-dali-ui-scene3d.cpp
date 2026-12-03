@@ -174,3 +174,22 @@ int UtcDaliCamera3DProjectionProperties(void)
   DALI_TEST_EQUALS(camera.GetFarClippingPlane(), 100.0f, TEST_LOCATION);
   END_TEST;
 }
+
+int UtcDaliView3DAddNonView3DChildN(void)
+{
+  UiTestApplication application;
+  Camera3D          camera = Camera3D::New();
+  View3D            view   = View3D::DownCast(camera);
+  Actor             actor  = Actor::New();
+
+  try
+  {
+    view.Add(actor);
+    DALI_TEST_CHECK(false);
+  }
+  catch(Dali::DaliException&)
+  {
+    DALI_TEST_CHECK(true);
+  }
+  END_TEST;
+}

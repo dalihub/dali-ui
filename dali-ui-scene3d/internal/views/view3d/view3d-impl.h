@@ -37,9 +37,7 @@ public:
   {
   }
 
-  void OnChildAdd(Actor& child) override
-  {
-  }
+  void OnChildAdd(Actor& child) override;
 
   void OnChildRemove(Actor& child) override
   {

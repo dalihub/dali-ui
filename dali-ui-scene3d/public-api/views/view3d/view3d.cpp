@@ -53,16 +53,6 @@ View3D View3D::DownCast(BaseHandle handle)
   return DownCast<View3D, Internal::View3D>(handle);
 }
 
-void View3D::Add(View3D child)
-{
-  Actor::Add(child);
-}
-
-void View3D::Remove(View3D child)
-{
-  Actor::Remove(child);
-}
-
 bool View3D::IsResourceReady() const
 {
   return Impl(*this).IsResourceReady();

@@ -124,23 +124,7 @@ public: // Static Methods
    */
   static View3D DownCast(BaseHandle handle);
 
-public: // Hierarchy & Resources
-  /**
-   * @brief Adds a child View3D to this View3D.
-   *
-   * @SINCE_3_0.4
-   * @param[in] child The child View3D to add
-   */
-  void Add(View3D child);
-
-  /**
-   * @brief Removes a child View3D from this View3D.
-   *
-   * @SINCE_3_0.4
-   * @param[in] child The child View3D to remove
-   */
-  void Remove(View3D child);
-
+public: // Resources
   /**
    * @brief Queries whether all resources required by this View3D are ready.
    *

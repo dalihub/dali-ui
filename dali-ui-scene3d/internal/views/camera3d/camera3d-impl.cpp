@@ -151,6 +151,15 @@ void Camera3D::OnInitialize()
   Self().Add(mNative);
 }
 
+void Camera3D::OnChildAdd(Actor& child)
+{
+  if(child == mNative)
+  {
+    return;
+  }
+  View3D::OnChildAdd(child);
+}
+
 void Camera3D::OnSceneConnection(int32_t depth)
 {
   View3D::OnSceneConnection(depth);

@@ -48,6 +48,7 @@ public:
   Dali::CameraActor GetNativeCamera() const;
 
   void OnInitialize() override;
+  void OnChildAdd(Actor& child) override;
   void OnSceneConnection(int32_t depth) override;
   void OnSceneDisconnection() override;
   void OnPropertySet(Property::Index index, const Property::Value& value) override;
