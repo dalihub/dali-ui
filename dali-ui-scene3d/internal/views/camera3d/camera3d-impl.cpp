@@ -37,7 +37,12 @@ DALI_TYPE_REGISTRATION_BEGIN(Scene3D::Camera3D, Scene3D::View3D, CreateCamera3D)
 DALI_TYPE_REGISTRATION_END()
 } // namespace
 
-Scene3D::Camera3D Camera3D::Wrap(CameraActor native)
+Scene3D::Camera3D Camera3D::New()
+{
+  return New(CameraActor::New3DCamera());
+}
+
+Scene3D::Camera3D Camera3D::New(CameraActor native)
 {
   if(!native)
   {

@@ -542,7 +542,7 @@ void SceneView::OnInitialize()
   mDefaultCamera = Dali::CameraActor::New3DCamera();
   mDefaultCamera.SetProperty(Dali::Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
   mDefaultCamera.SetProperty(Dali::Actor::Property::PIVOT, Pivot::CENTER);
-  auto publicCamera = Internal::Camera3D::Wrap(mDefaultCamera);
+  auto publicCamera = Internal::Camera3D::New(mDefaultCamera);
   mRootLayer.Add(publicCamera);
   AddCamera(mDefaultCamera);
   UpdateCamera(mDefaultCamera);

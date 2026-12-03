@@ -43,7 +43,7 @@ Camera3D::Camera3D(Dali::Internal::CustomActor* impl)
 
 Camera3D Camera3D::New()
 {
-  return Internal::Camera3D::Wrap(CameraActor::New3DCamera());
+  return Internal::Camera3D::New();
 }
 
 Camera3D Camera3D::DownCast(BaseHandle handle)

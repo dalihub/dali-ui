@@ -34,12 +34,19 @@ class Camera3D : public View3D
 {
 public:
   /**
-   * @brief Wraps a DALi CameraActor inside a new public Camera3D handle.
+   * @brief Creates a new public Camera3D handle with a default 3D DALi CameraActor.
+   *
+   * @return A public Camera3D handle
+   */
+  static Scene3D::Camera3D New();
+
+  /**
+   * @brief Creates a new public Camera3D handle wrapping the given DALi CameraActor.
    *
    * @param[in] native The underlying DALi CameraActor to wrap
    * @return A public Camera3D handle, or an uninitialized handle if @p native is empty
    */
-  static Scene3D::Camera3D Wrap(Dali::CameraActor native);
+  static Scene3D::Camera3D New(Dali::CameraActor native);
 
   /**
    * @copydoc Scene3D::Camera3D::SetProjectionMode()
