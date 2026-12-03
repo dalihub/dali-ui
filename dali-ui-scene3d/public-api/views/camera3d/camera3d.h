@@ -159,22 +159,6 @@ public: // Projection & Lens
   Radian GetFieldOfView() const;
 
   /**
-   * @brief Sets the orthographic size used when in orthographic projection mode.
-   *
-   * @SINCE_3_0.4
-   * @param[in] size The orthographic view size
-   */
-  void SetOrthographicSize(float size);
-
-  /**
-   * @brief Gets the orthographic size.
-   *
-   * @SINCE_3_0.4
-   * @return The current orthographic view size
-   */
-  float GetOrthographicSize() const;
-
-  /**
    * @brief Sets the camera's aspect ratio.
    *
    * @SINCE_3_0.4
@@ -222,7 +206,7 @@ public: // Projection & Lens
    */
   float GetFarClippingPlane() const;
 
-public: // Target & Orientation
+public: // Target
   /**
    * @brief Sets the world-space target position for the camera to look at.
    *
@@ -230,7 +214,6 @@ public: // Target & Orientation
    *
    * @SINCE_3_0.4
    * @param[in] position The target position in 3D space
-   * @see UseOrientation()
    */
   void SetTargetPosition(const Vector3& position);
 
@@ -241,14 +224,6 @@ public: // Target & Orientation
    * @return The target position in 3D space
    */
   Vector3 GetTargetPosition() const;
-
-  /**
-   * @brief Switches the camera to free-look mode using its orientation property.
-   *
-   * @SINCE_3_0.4
-   * @see SetTargetPosition()
-   */
-  void UseOrientation();
 
 public: // Not intended for application developers
   /// @cond internal

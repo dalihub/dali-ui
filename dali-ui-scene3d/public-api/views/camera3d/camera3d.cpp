@@ -71,16 +71,6 @@ Radian Camera3D::GetFieldOfView() const
   return Internal::GetImpl(*this).GetFieldOfView();
 }
 
-void Camera3D::SetOrthographicSize(float size)
-{
-  Internal::GetImpl(*this).SetOrthographicSize(size);
-}
-
-float Camera3D::GetOrthographicSize() const
-{
-  return Internal::GetImpl(*this).GetOrthographicSize();
-}
-
 void Camera3D::SetAspectRatio(float ratio)
 {
   Internal::GetImpl(*this).SetAspectRatio(ratio);
@@ -119,10 +109,5 @@ void Camera3D::SetTargetPosition(const Vector3& position)
 Vector3 Camera3D::GetTargetPosition() const
 {
   return Internal::GetImpl(*this).GetTargetPosition();
-}
-
-void Camera3D::UseOrientation()
-{
-  Internal::GetImpl(*this).UseOrientation();
 }
 } // namespace DALI_NAMESPACE::Ui::Scene3D

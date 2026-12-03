@@ -160,9 +160,7 @@ int UtcDaliCamera3DProjectionProperties(void)
   DALI_TEST_CHECK(!Camera3D::DownCast(Actor::New()));
 
   camera.SetProjectionMode(Camera3D::ProjectionMode::ORTHOGRAPHIC);
-  camera.SetOrthographicSize(12.0f);
   DALI_TEST_CHECK(camera.GetProjectionMode() == Camera3D::ProjectionMode::ORTHOGRAPHIC);
-  DALI_TEST_EQUALS(camera.GetOrthographicSize(), 12.0f, TEST_LOCATION);
 
   camera.SetProjectionMode(Camera3D::ProjectionMode::PERSPECTIVE);
   camera.SetFieldOfView(Radian(0.75f));

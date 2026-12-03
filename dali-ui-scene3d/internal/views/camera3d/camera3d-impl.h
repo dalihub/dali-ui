@@ -33,8 +33,6 @@ public:
   Scene3D::Camera3D::ProjectionMode GetProjectionMode() const;
   void                              SetFieldOfView(Radian radians);
   Radian                            GetFieldOfView() const;
-  void                              SetOrthographicSize(float size);
-  float                             GetOrthographicSize() const;
   void                              SetAspectRatio(float ratio);
   float                             GetAspectRatio() const;
   void                              SetNearClippingPlane(float distance);
@@ -43,7 +41,6 @@ public:
   float                             GetFarClippingPlane() const;
   void                              SetTargetPosition(const Vector3& position);
   Vector3                           GetTargetPosition() const;
-  void                              UseOrientation();
 
   Dali::CameraActor GetNativeCamera() const;
 

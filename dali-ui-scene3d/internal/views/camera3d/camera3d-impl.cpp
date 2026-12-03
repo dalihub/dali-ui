@@ -19,7 +19,6 @@
 #include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
 
 // EXTERNAL INCLUDES
-#include <dali/devel-api/actors/camera-actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
 
 // INTERNAL INCLUDES
@@ -75,16 +74,6 @@ Radian Camera3D::GetFieldOfView() const
   return Radian(camera.GetFieldOfView());
 }
 
-void Camera3D::SetOrthographicSize(float size)
-{
-  mNative.SetProperty(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE, size);
-}
-
-float Camera3D::GetOrthographicSize() const
-{
-  return mNative.GetProperty<float>(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE);
-}
-
 void Camera3D::SetAspectRatio(float ratio)
 {
   mNative.SetAspectRatio(ratio);
@@ -127,11 +116,6 @@ void Camera3D::SetTargetPosition(const Vector3& position)
 Vector3 Camera3D::GetTargetPosition() const
 {
   return mNative.GetTargetPosition();
-}
-
-void Camera3D::UseOrientation()
-{
-  mNative.SetType(Dali::Camera::FREE_LOOK);
 }
 
 Dali::CameraActor Camera3D::GetNativeCamera() const
