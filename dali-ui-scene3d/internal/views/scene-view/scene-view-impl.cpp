@@ -19,6 +19,7 @@
 #include <dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
 
 // EXTERNAL INCLUDES
+#include <dali-ui-foundation/integration-api/view-integ.h>
 #include <dali-ui-foundation/public-api/image-loader/image-url-utils.h>
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/camera-actor-devel.h>
@@ -135,37 +136,36 @@ Dali::Ui::Scene3D::SceneView SceneView::New()
   return handle;
 }
 
-void SceneView::AddCamera(Scene3D::Camera3D camera)
+bool SceneView::AddCamera(Scene3D::Camera3D camera)
 {
   DALI_ASSERT_ALWAYS(camera);
-  Actor self     = Self();
-  Actor ancestor = camera.GetParent();
-  while(ancestor && ancestor != self)
+  if(!AddCamera(Internal::GetNativeCamera(camera)))
   {
-    ancestor = ancestor.GetParent();
+    return false;
   }
-  if(!ancestor)
+  if(!CheckInside(mRootLayer, camera))
   {
-    self.Add(camera);
+    mRootLayer.Add(camera);
   }
-  AddCamera(Internal::GetNativeCamera(camera));
+  return true;
 }
 
 bool SceneView::AddCamera(CameraActor camera)
 {
-  if(camera)
+  if(!camera)
   {
-    if(std::find(mCameras.begin(), mCameras.end(), camera) != mCameras.end())
-    {
-      DALI_LOG_ERROR("Camera [%s] already exists.\n", ToStdString(camera.GetProperty(Actor::Property::NAME)).c_str());
-      return false;
-    }
-    if(mCameras.empty())
-    {
-      UpdateCamera(camera);
-    }
-    mCameras.push_back(camera);
+    return false;
   }
+  if(std::find(mCameras.begin(), mCameras.end(), camera) != mCameras.end())
+  {
+    DALI_LOG_ERROR("Camera [%s] already exists.\n", ToStdString(camera.GetProperty(Actor::Property::NAME)).c_str());
+    return false;
+  }
+  if(mCameras.empty())
+  {
+    UpdateCamera(camera);
+  }
+  mCameras.push_back(camera);
   return true;
 }
 
@@ -248,24 +248,36 @@ CameraActor SceneView::GetCamera(const std::string& name) const
   return returnCamera;
 }
 
-void SceneView::SelectCamera(uint32_t index)
+bool SceneView::SelectCamera(uint32_t index)
 {
   if(mInCameraTransition)
   {
     DALI_LOG_ERROR("Cannot change camera during Camera Transition.\n");
-    return;
+    return false;
   }
-  UpdateCamera(GetCamera(index));
+  CameraActor camera = GetCamera(index);
+  if(!camera)
+  {
+    return false;
+  }
+  UpdateCamera(camera);
+  return true;
 }
 
-void SceneView::SelectCamera(const std::string& name)
+bool SceneView::SelectCamera(const std::string& name)
 {
   if(mInCameraTransition)
   {
     DALI_LOG_ERROR("Cannot change camera during Camera Transition.\n");
-    return;
+    return false;
   }
-  UpdateCamera(GetCamera(name));
+  CameraActor camera = GetCamera(name);
+  if(!camera)
+  {
+    return false;
+  }
+  UpdateCamera(camera);
+  return true;
 }
 
 void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction)
@@ -509,6 +521,8 @@ void SceneView::GetOffScreenRenderTasks(Dali::Vector<Dali::RenderTask>& tasks, b
 
 void SceneView::OnInitialize()
 {
+  ViewImpl::OnInitialize();
+
   Actor self = Self();
   mRootLayer = DevelLayer::New();
   mRootLayer.SetProperty(Layer::Property::BEHAVIOR, Layer::LAYER_3D);
@@ -517,16 +531,19 @@ void SceneView::OnInitialize()
   mRootLayer.SetProperty(Dali::Actor::Property::INHERIT_POSITION, false);
   mRootLayer.SetProperty(Dali::Actor::Property::INHERIT_ORIENTATION, false);
   mRootLayer.SetProperty(Dali::Actor::Property::INHERIT_SCALE, false);
+  Ui::View selfView = Ui::View::DownCast(self);
+  Dali::Ui::Integration::View::AllowToAddActorToChildBegin(selfView);
   DevelActor::Add(self, mRootLayer);
+  Dali::Ui::Integration::View::AllowToAddActorToChildEnd(selfView);
 
-  Ui::View::DownCast(self).AppendAccessibilityAttribute("forceChildSearch", "1");
-  Ui::View::DownCast(self).SetAccessibilityRole(Dali::Ui::Accessibility::Role::SCENE_3D);
+  selfView.AppendAccessibilityAttribute("forceChildSearch", "1");
+  selfView.SetAccessibilityRole(Dali::Ui::Accessibility::Role::SCENE_3D);
 
   mDefaultCamera = Dali::CameraActor::New3DCamera();
   mDefaultCamera.SetProperty(Dali::Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
   mDefaultCamera.SetProperty(Dali::Actor::Property::PIVOT, Pivot::CENTER);
   auto publicCamera = Internal::Camera3D::Wrap(mDefaultCamera);
-  Self().Add(publicCamera);
+  mRootLayer.Add(publicCamera);
   AddCamera(mDefaultCamera);
   UpdateCamera(mDefaultCamera);
 }
@@ -537,13 +554,13 @@ void SceneView::OnChildAdd(Actor& child)
   {
     mRootLayer.Add(child);
   }
-  // The 3D layer owns scene children; they are not 2D layout children.
+  ViewImpl::OnChildAdd(child);
 }
 
 void SceneView::OnChildRemove(Actor& child)
 {
   mRootLayer.Remove(child);
-  // The 3D layer owns scene children.
+  ViewImpl::OnChildRemove(child);
 }
 
 void SceneView::UpdateCamera(CameraActor camera)

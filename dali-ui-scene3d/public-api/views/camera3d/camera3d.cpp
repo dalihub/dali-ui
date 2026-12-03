@@ -230,6 +230,7 @@ Dali::CameraActor Camera3D::GetNativeCamera() const
 
 void Camera3D::OnInitialize()
 {
+  View3D::OnInitialize();
   mNative.SetPosition(Vector3::ZERO);
   mNative.SetOrientation(Quaternion());
   mNative.SetParentOrigin(ParentOrigin::CENTER);
@@ -272,6 +273,7 @@ void Camera3D::OnSceneDisconnection()
   {
     Scene3D::GetImpl(scene).RemoveCamera(mNative);
   }
+  View3D::OnSceneDisconnection();
 }
 
 void Camera3D::OnPropertySet(Property::Index index, const Property::Value& value)

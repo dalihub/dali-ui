@@ -123,8 +123,9 @@ public: // Camera Management
    *
    * @SINCE_3_0.0
    * @param[in] camera The Camera3D to add
+   * @return True if the camera was added, false if it is already registered or invalid
    */
-  void AddCamera(Scene3D::Camera3D camera);
+  bool AddCamera(Scene3D::Camera3D camera);
 
   /**
    * @brief Removes a Camera3D from this SceneView.
@@ -180,8 +181,9 @@ public: // Camera Management
    *
    * @SINCE_3_0.0
    * @param[in] index The zero-based index of the camera to select
+   * @return True if the camera was selected, false if a transition is in progress or @p index is out of range
    */
-  void SelectCamera(uint32_t index);
+  bool SelectCamera(uint32_t index);
 
   /**
    * @brief Selects the Camera3D with the given name as the active camera.
@@ -190,8 +192,9 @@ public: // Camera Management
    *
    * @SINCE_3_0.0
    * @param[in] name The name of the camera to select
+   * @return True if the camera was selected, false if a transition is in progress or no camera matches @p name
    */
-  void SelectCamera(const Dali::String& name);
+  bool SelectCamera(const Dali::String& name);
 
   /**
    * @brief Starts an animated transition from the current camera to the camera at @p index.

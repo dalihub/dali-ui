@@ -68,9 +68,9 @@ SceneView::SceneView(Dali::Internal::CustomActor* internal)
   VerifyCustomActorPointer<Internal::SceneView>(internal);
 }
 
-void SceneView::AddCamera(Scene3D::Camera3D camera)
+bool SceneView::AddCamera(Scene3D::Camera3D camera)
 {
-  GetImpl(*this).AddCamera(camera);
+  return GetImpl(*this).AddCamera(camera);
 }
 
 void SceneView::RemoveCamera(Scene3D::Camera3D camera)
@@ -98,14 +98,14 @@ Scene3D::Camera3D SceneView::GetCamera(const Dali::String& name) const
   return Internal::GetPublicCamera(GetImpl(*this).GetCamera(ToStdString(name)));
 }
 
-void SceneView::SelectCamera(uint32_t index)
+bool SceneView::SelectCamera(uint32_t index)
 {
-  GetImpl(*this).SelectCamera(index);
+  return GetImpl(*this).SelectCamera(index);
 }
 
-void SceneView::SelectCamera(const Dali::String& name)
+bool SceneView::SelectCamera(const Dali::String& name)
 {
-  GetImpl(*this).SelectCamera(ToStdString(name));
+  return GetImpl(*this).SelectCamera(ToStdString(name));
 }
 
 void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction)

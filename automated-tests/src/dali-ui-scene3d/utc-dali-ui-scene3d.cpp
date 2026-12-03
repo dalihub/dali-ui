@@ -70,13 +70,15 @@ int UtcDaliSceneViewSelectAndRemoveCamera(void)
   RenderTask     renderTask = taskList.GetTask(taskList.GetTaskCount() - 1u);
   Camera3D       camera     = Camera3D::New();
   camera.SetName("secondCamera");
-  sceneView.AddCamera(camera);
-  sceneView.AddCamera(camera);
+  DALI_TEST_CHECK(sceneView.AddCamera(camera));
+  DALI_TEST_CHECK(!sceneView.AddCamera(camera));
 
   DALI_TEST_EQUALS(sceneView.GetCameraCount(), 2u, TEST_LOCATION);
   DALI_TEST_CHECK(sceneView.GetCamera("secondCamera") == camera);
 
-  sceneView.SelectCamera(1u);
+  DALI_TEST_CHECK(sceneView.SelectCamera(1u));
+  DALI_TEST_CHECK(!sceneView.SelectCamera(99u));
+  DALI_TEST_CHECK(!sceneView.SelectCamera("missingCamera"));
   DALI_TEST_CHECK(sceneView.GetSelectedCamera() == camera);
   DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == camera);
 
@@ -105,7 +107,7 @@ int UtcDaliSceneViewRegistersNestedCamera(void)
   DALI_TEST_CHECK(child.GetParent() == view);
   DALI_TEST_EQUALS(sceneView.GetCameraCount(), 3u, TEST_LOCATION);
   DALI_TEST_CHECK(sceneView.GetCamera("nestedCamera") == child);
-  sceneView.SelectCamera("nestedCamera");
+  DALI_TEST_CHECK(sceneView.SelectCamera("nestedCamera"));
   DALI_TEST_CHECK(sceneView.GetSelectedCamera() == child);
 
   view.Remove(child);

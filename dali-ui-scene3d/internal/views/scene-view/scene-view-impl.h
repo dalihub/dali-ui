@@ -67,7 +67,7 @@ public:
   /**
    * @copydoc SceneView::AddCamera()
    */
-  void AddCamera(Scene3D::Camera3D camera);
+  bool AddCamera(Scene3D::Camera3D camera);
 
   /**
    * @copydoc SceneView::AddCamera()
@@ -107,12 +107,12 @@ public:
   /**
    * @copydoc SceneView::SelectCamera()
    */
-  void SelectCamera(uint32_t index);
+  bool SelectCamera(uint32_t index);
 
   /**
    * @copydoc SceneView::SelectCamera()
    */
-  void SelectCamera(const std::string& name);
+  bool SelectCamera(const std::string& name);
 
   /**
    * @copydoc SceneView::StartCameraTransition()
@@ -206,6 +206,10 @@ private:
    * @copydoc Ui::View::OnInitialize()
    */
   void OnInitialize() override;
+
+  /**
+   * @copydoc Ui::ViewImpl::OnSizeSet()
+   */
   void OnSizeSet(const Vector3& size) override;
 
   /**
