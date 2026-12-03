@@ -408,10 +408,9 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     // Handle the InputMethodContext (predicitive text) state changes
     if(COMMIT == type)
     {
-      // InputMethodContext is no longer handling key-events
       impl.ClearPreEditFlag();
     }
-    else // PRE_EDIT
+    else if(PRE_EDIT == type)
     {
       if(!eventData->mPreEditFlag)
       {
@@ -568,6 +567,12 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     DALI_LOG_INFO(gLogFilter, Debug::Verbose, "Inserted %d characters, new size %d new cursor %d\n", maxSizeOfNewText,
                   logicalModel->mText.Count(), eventData->mPrimaryCursorPosition);
   }
+  else if(COMMIT == type)
+  {
+    // Empty or fully filtered commits still end composition. The previous
+    // preedit must be removed before its origin and length are cleared.
+    impl.ClearPreEditFlag();
+  }
 
   if((0u == logicalModel->mText.Count()) && impl.IsPlaceholderAvailable())
   {
@@ -681,7 +686,7 @@ bool Controller::TextUpdater::RemoveText(Controller& controller, int cursorOffse
     //   - After: when use backspace key and cursor is after Emoji (cursorOffset = 0)
 
     const Script script = logicalModel->GetScript(cursorIndex);
-    if(!replacementNormalized && (numberOfCharacters == 1u) && (IsOneOfEmojiScripts(script)))
+    if(!replacementNormalized && !visualModel->mGlyphs.Empty() && (numberOfCharacters == 1u) && (IsOneOfEmojiScripts(script)))
     {
       // TODO: Use this clustering for Emoji cases only. This needs more testing to generalize to all scripts.
       CharacterRun emojiClusteredCharacters =
@@ -694,7 +699,7 @@ bool Controller::TextUpdater::RemoveText(Controller& controller, int cursorOffse
       numberOfCharacters = actualNumberOfCharacters;
     }
 
-    if(!replacementNormalized && HasLigatureMustBreak(script) && cursorOffset == 0) // delete key.
+    if(!replacementNormalized && !visualModel->mGlyphs.Empty() && HasLigatureMustBreak(script) && cursorOffset == 0) // delete key.
     {
       GlyphIndex glyphIndex               = *(visualModel->mCharactersToGlyph.Begin() + cursorIndex);
       Length     actualNumberOfCharacters = *(visualModel->mCharactersPerGlyph.Begin() + glyphIndex);

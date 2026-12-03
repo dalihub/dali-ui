@@ -70,6 +70,11 @@ void AsyncTextLoader::RequestAddCustomFont(const std::string& path)
   GetImplementation(*this).RequestAddCustomFont(path);
 }
 
+void AsyncTextLoader::RequestFontConfigurationUpdate()
+{
+  GetImplementation(*this).RequestFontConfigurationUpdate();
+}
+
 void AsyncTextLoader::SetModuleClearNeeded(bool clear)
 {
   GetImplementation(*this).SetModuleClearNeeded(clear);

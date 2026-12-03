@@ -79,7 +79,10 @@ void GetTextGeometry(ModelPtr textModel, CharacterIndex startIndex, CharacterInd
   sizesList.Clear();
   positionsList.Clear();
 
-  if(charactersToGlyphBuffer == nullptr || glyphsPerCharacterBuffer == nullptr ||
+  // Cleared vectors can retain non-null storage after a failed update.
+  // Geometry is only available when the visual model has laid-out glyphs.
+  if(visualModel->mGlyphs.Empty() || visualModel->mLines.Empty() ||
+     charactersToGlyphBuffer == nullptr || glyphsPerCharacterBuffer == nullptr ||
      charactersPerGlyphBuffer == nullptr || glyphToCharacterBuffer == nullptr)
   {
     return;

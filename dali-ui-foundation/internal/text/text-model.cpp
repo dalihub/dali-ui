@@ -369,6 +369,11 @@ const Vector<CharacterDirection>& Model::GetCharacterDirections() const
   return mLogicalModel->mCharacterDirections;
 }
 
+const std::string& Model::GetLanguage() const
+{
+  return mLogicalModel->GetLanguage();
+}
+
 Model::Model()
 : mLogicalModel(),
   mVisualModel(),

@@ -260,6 +260,11 @@ public:
   static void CancelAsyncRender(Ui::Integration::Visual::Base visual);
 
   /**
+   * @brief Cancels render and measurement requests while retaining the published renderer.
+   */
+  static void CancelAsyncRequests(Ui::Integration::Visual::Base visual);
+
+  /**
    * @brief Instantly requests the async size computation.
    * @param[in] visual The text visual.
    * @param[in] parameters The async text parameters.

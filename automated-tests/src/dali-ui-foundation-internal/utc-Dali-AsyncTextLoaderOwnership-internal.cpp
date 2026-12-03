@@ -16,6 +16,7 @@
  */
 
 #include <dali-ui-test-suite-utils.h>
+#include <dali-ui/ui-text-abstraction.h>
 #include <dali-ui-foundation/internal/text/async-text/async-text-loader.h>
 #include <dali-ui-foundation/internal/text/async-text/async-text-manager.h>
 #include <map>
@@ -45,14 +46,38 @@ int UtcDaliAsyncTextCustomFontRequestOrderP(void)
   auto              running = impl.GetAvailableLoader();
   DALI_TEST_CHECK(running);
 
+  std::vector<UiText::AsyncTextLoader> loaders = impl.mAvailableLoaders;
+  loaders.push_back(running);
+  // Style updates are deferred and coalesced for both idle and busy loaders.
+  impl.OnStyleChanged(StyleMonitor(), StyleChange::DEFAULT_FONT_CHANGE);
+  impl.OnStyleChanged(StyleMonitor(), StyleChange::DEFAULT_FONT_CHANGE);
+  for(auto& loader : loaders)
+  {
+    auto& state  = UiText::GetImplementation(loader);
+    auto& client = state.mModule.GetFontClient();
+    DALI_TEST_CHECK(state.mFontConfigurationUpdateNeeded);
+    DALI_TEST_EQUALS(TextAbstraction::GetTestSystemDefaultsResetCount(client), 0u, TEST_LOCATION);
+    UiText::AsyncTextParameters parameters;
+    parameters.text     = "Worker configuration";
+    parameters.language = "sr-rs";
+    const auto first    = loader.GetNaturalSize(parameters);
+    DALI_TEST_CHECK(first.renderedSize.width > 0.0f && first.renderedSize.height > 0.0f);
+    DALI_TEST_CHECK(!state.mFontConfigurationUpdateNeeded);
+    DALI_TEST_EQUALS(TextAbstraction::GetTestSystemDefaultsResetCount(client), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(TextAbstraction::GetTestShapingLanguage(state.mModule.GetShaping()), parameters.language, TEST_LOCATION);
+    parameters.language = "ru-ru";
+    const auto second   = loader.GetNaturalSize(parameters);
+    DALI_TEST_EQUALS(second.renderedSize, first.renderedSize, TEST_LOCATION);
+    DALI_TEST_EQUALS(TextAbstraction::GetTestShapingLanguage(state.mModule.GetShaping()), parameters.language, TEST_LOCATION);
+    DALI_TEST_EQUALS(TextAbstraction::GetTestSystemDefaultsResetCount(client), 1u, TEST_LOCATION);
+  }
+
   // The same font path may be added repeatedly; keep the existing ordering
   // and duplicate semantics for both available and running loaders.
   impl.OnCustomFontAdded("first/font/path");
   impl.OnCustomFontAdded("second/font/path");
   impl.OnCustomFontAdded("first/font/path");
 
-  std::vector<UiText::AsyncTextLoader> loaders = impl.mAvailableLoaders;
-  loaders.push_back(running);
   for(auto& loader : loaders)
   {
     auto& state = UiText::GetImplementation(loader);
@@ -93,6 +118,9 @@ int UtcDaliAsyncTextLocalePendingCustomFontP(void)
   auto& state = UiText::GetImplementation(loader);
   DALI_TEST_EQUALS(state.mCustomFonts.size(), 2u, TEST_LOCATION);
 
+  impl.OnStyleChanged(StyleMonitor(), StyleChange::DEFAULT_FONT_CHANGE);
+  DALI_TEST_CHECK(state.mFontConfigurationUpdateNeeded);
+
   // ClearModule and SetLocale must retain the queue for the next Initialize.
   impl.OnLocaleChanged("he_IL.UTF-8");
   impl.OnLocaleChanged("en_US.UTF-8");
@@ -104,5 +132,24 @@ int UtcDaliAsyncTextLocalePendingCustomFontP(void)
   DALI_TEST_EQUALS(state.mCustomFonts.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(state.mCustomFonts[0], std::string("first/font/path"), TEST_LOCATION);
   DALI_TEST_EQUALS(state.mCustomFonts[1], std::string("second/font/path"), TEST_LOCATION);
+  DALI_TEST_CHECK(state.mFontConfigurationUpdateNeeded);
+  END_TEST;
+}
+
+int UtcDaliAsyncTextShapingFailureRecoveryP(void)
+{
+  UiTestApplication           application;
+  auto                        loader = UiText::AsyncTextLoader::New();
+  auto&                       state  = UiText::GetImplementation(loader);
+  UiText::AsyncTextParameters parameters;
+  parameters.text     = "Recoverable text";
+  parameters.language = "sr-rs";
+  TextAbstraction::SetTestShapingFailures(state.mModule.GetShaping(), 2u);
+  const auto failed = loader.GetNaturalSize(parameters);
+  DALI_TEST_EQUALS(failed.renderedSize, Size::ZERO, TEST_LOCATION);
+  DALI_TEST_EQUALS(parameters.text, std::string("Recoverable text"), TEST_LOCATION);
+  const auto recovered = loader.GetNaturalSize(parameters);
+  DALI_TEST_CHECK(recovered.renderedSize.width > 0.0f && recovered.renderedSize.height > 0.0f);
+  DALI_TEST_EQUALS(TextAbstraction::GetTestShapingLanguage(state.mModule.GetShaping()), parameters.language, TEST_LOCATION);
   END_TEST;
 }

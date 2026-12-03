@@ -21,6 +21,7 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/text-abstraction/hyphenation.h>
 #include <dali/public-api/common/dali-vector.h>
+#include <string>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/text/font-run.h>
@@ -32,6 +33,16 @@ namespace Ui
 {
 namespace Text
 {
+/**
+ * @brief Converts an explicit canonical text language to an installed dictionary locale.
+ * @param[in] hyphenation Dictionary provider for the current text worker.
+ * @param[in] language Nonempty canonical language from the Text Integration boundary.
+ * @return An installed dictionary locale, or empty when none is available.
+ * @note SystemDefault callers pass nullptr directly to GetWordHyphens(), preserving
+ * the backend's legacy default dictionary policy. This function does not validate input.
+ */
+std::string GetHyphenationLocale(TextAbstraction::Hyphenation& hyphenation, const std::string& language);
+
 /**
  * Gets a vector booleans that indicates possible hyphen locations.
  *

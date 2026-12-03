@@ -408,6 +408,13 @@ public:
   void ClearCaches();
 
   /**
+   * @brief Discards glyphs and derived visual data after text shaping fails.
+   *
+   * Preserves authored visual properties. The logical model is unchanged.
+   */
+  void ClearGlyphData();
+
+  /**
    * @brief Set the override used for underline height, 0 indicates height will be come from font metrics
    *
    * @param[in] height The height in pixels of the underline

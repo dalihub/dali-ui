@@ -1277,7 +1277,7 @@ std::string BuildRunDiagnosticText(Text::MultilanguageSupport&  multilanguageSup
                                        1.f,
                                        0u,
                                        text.Count(),
-                                       fonts);
+                                       fonts, nullptr, {});
 
     std::stringstream stream;
     stream << "scriptRuns: " << ScriptRunsToString(scripts) << '\n'
@@ -1304,7 +1304,7 @@ std::string BuildRunDiagnosticText(Text::MultilanguageSupport&  multilanguageSup
                     glyphs,
                     glyphToCharacterMap,
                     charactersPerGlyph,
-                    newParagraphGlyphs);
+                    newParagraphGlyphs, {}, {});
 
     const bool needsCompositionDiagnostics = IsExpectedComposedEmojiSequence(item);
     if(glyphToCharacterMap.Count() == glyphs.Count() && charactersPerGlyph.Count() == glyphs.Count())

@@ -21,6 +21,7 @@
 // EXTERNAL INCLUDES
 #include <memory.h>
 #include <algorithm>
+#include <memory>
 
 namespace DALI_NAMESPACE
 {
@@ -182,6 +183,7 @@ void ReorderLine(TextAbstraction::BidirectionalSupport&       bidirectionalSuppo
   lineInfoRun.visualToLogicalMap =
     numberOfCharacters ? reinterpret_cast<CharacterIndex*>(malloc(numberOfCharacters * sizeof(CharacterIndex)))
                        : nullptr;
+  std::unique_ptr<CharacterIndex, decltype(&free)> visualToLogicalMap(lineInfoRun.visualToLogicalMap, &free);
 
   if(nullptr != lineInfoRun.visualToLogicalMap)
   {
@@ -237,6 +239,7 @@ void ReorderLine(TextAbstraction::BidirectionalSupport&       bidirectionalSuppo
 
   // Push the run into the vector.
   lineInfoRuns.Insert(lineInfoRuns.Begin() + bidiLineIndex, lineInfoRun);
+  visualToLogicalMap.release();
 }
 
 bool GetMirroredText(TextAbstraction::BidirectionalSupport& bidirectionalSupport, const Vector<Character>& text,

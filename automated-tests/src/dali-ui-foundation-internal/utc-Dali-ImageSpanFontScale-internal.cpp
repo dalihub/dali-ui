@@ -224,6 +224,28 @@ void CheckRequested(Ui::Integration::Visual::Base visual, int size)
 }
 } // namespace
 
+int UtcDaliImageSpanTextFitPreservesDefaultFontLineHeightP(void)
+{
+  UiTestApplication   application;
+  Text::ControllerPtr controller = Text::Controller::New();
+  controller->SetDefaultFontFamily("Sans");
+  controller->SetDefaultFontSize(18.0f, Text::Controller::POINT_SIZE);
+  controller->SetTextFitEnabled(true);
+  controller->SetTextFitPointSize(10.0f);
+  controller->SetStyledText(ImageText("ABC ", Vector2(18.0f, 18.0f), false));
+
+  const float defaultLineHeight = controller->GetDefaultFontLineHeight();
+  auto&       impl              = Text::Controller::Impl::GetImplementation(*controller.Get());
+  impl.ClearFontData();
+  controller->Relayout(Size(260.0f, 100.0f));
+  DALI_TEST_CHECK(impl.GetReplacementRenderState().processingModel);
+
+  // Replacement layout uses the fitted 10pt font; the normal default remains 18pt.
+  DALI_TEST_EQUALS(controller->GetDefaultFontLineHeight(), defaultLineHeight, EPSILON, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetFontClient().GetPointSize(impl.mFontDefaults->mFontId), 18u * 64u, TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliImageSpanSystemFontScaleMatrixP(void)
 {
   UiTestApplication application;

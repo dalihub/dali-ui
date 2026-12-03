@@ -58,17 +58,22 @@ void MultilanguageSupport::SetScripts(const Vector<Character>& text, CharacterIn
   GetImplementation(*this).SetScripts(text, startIndex, numberOfCharacters, scripts);
 }
 
-void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient, const Vector<Character>& text,
+void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient&            fontClient,
+                                         const Vector<Character>&                text,
                                          const Vector<ScriptRun>&                scripts,
                                          const Vector<FontDescriptionRun>&       fontDescriptions,
                                          const TextAbstraction::FontDescription& defaultFontDescription,
-                                         TextAbstraction::PointSize26Dot6 defaultFontPointSize, float fontSizeScale,
-                                         CharacterIndex startIndex, Length numberOfCharacters, Vector<FontRun>& fonts,
-                                         Property::Map* variationsMapPtr)
+                                         TextAbstraction::PointSize26Dot6        defaultFontPointSize,
+                                         float                                   fontSizeScale,
+                                         CharacterIndex                          startIndex,
+                                         Length                                  numberOfCharacters,
+                                         Vector<FontRun>&                        fonts,
+                                         Property::Map*                          variationsMapPtr,
+                                         const std::string&                      language)
 {
   GetImplementation(*this).ValidateFonts(fontClient, text, scripts, fontDescriptions, defaultFontDescription,
                                          defaultFontPointSize, fontSizeScale, startIndex, numberOfCharacters, fonts,
-                                         variationsMapPtr);
+                                         variationsMapPtr, language);
 }
 
 const std::string& MultilanguageSupport::GetLocale()
@@ -86,15 +91,17 @@ void MultilanguageSupport::ClearCache()
   GetImplementation(*this).ClearCache();
 }
 
-bool MultilanguageSupport::IsICULineBreakNeeded()
+bool MultilanguageSupport::IsICULineBreakNeeded(const std::string& language)
 {
-  return GetImplementation(*this).IsICULineBreakNeeded();
+  return GetImplementation(*this).IsICULineBreakNeeded(language);
 }
 
-void MultilanguageSupport::UpdateICULineBreak(const std::string& text, TextAbstraction::Length numberOfCharacters,
-                                              TextAbstraction::LineBreakInfo* breakInfo)
+void MultilanguageSupport::UpdateICULineBreak(const std::string&              text,
+                                              TextAbstraction::Length         numberOfCharacters,
+                                              TextAbstraction::LineBreakInfo* breakInfo,
+                                              const std::string&              language)
 {
-  GetImplementation(*this).UpdateICULineBreak(text, numberOfCharacters, breakInfo);
+  GetImplementation(*this).UpdateICULineBreak(text, numberOfCharacters, breakInfo, language);
 }
 
 } // namespace Text

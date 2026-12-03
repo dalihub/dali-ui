@@ -91,6 +91,11 @@ public:
   void RequestAddCustomFont(const std::string& path);
 
   /**
+   * @copydoc Dali::Ui::Text::AsyncTextLoader::RequestFontConfigurationUpdate()
+   */
+  void RequestFontConfigurationUpdate();
+
+  /**
    * @copydoc Dali::AsyncTextLoader::SetModuleClearNeeded()
    */
   void SetModuleClearNeeded(bool clear);
@@ -316,6 +321,7 @@ private:
   std::unique_ptr<ReplacementData>    mReplacementData;
   std::unique_ptr<FinalElisionResult> mEndEllipsisResult;
   std::string                         mLocale;
+  std::string                         mShapingLanguage; ///< System language code captured before publishing a worker task.
 
   TextAbstraction::FontPathList mCustomFonts;
 
@@ -329,6 +335,7 @@ private:
   // Accessed under the manager's pool mutex or while the UI owns the loader
   // exclusively. Keep separate storage from the worker-owned bitfields above.
   bool mModuleClearNeeded;
+  bool mFontConfigurationUpdateNeeded{false}; ///< Consumed under mMutex before the next task.
   bool mLocaleUpdateNeeded;
 
   Mutex mMutex;

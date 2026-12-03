@@ -211,13 +211,15 @@ EndEllipsisPlan ResolveEndEllipsisPlan(const EndEllipsisInputView&  input,
   float removedGlyphsWidth = 0.0f;
   bool  firstPenSet        = false;
 
-  GlyphIndex         glyphIndex                        = input.startIndex;
-  GlyphIndex         overriddenGlyphIndex              = std::numeric_limits<GlyphIndex>::max();
-  GlyphIndex         firstRemovedReplacementGlyphIndex = EndEllipsisPlan::INVALID_GLYPH_INDEX;
-  GlyphIndex         lastRemovedReplacementGlyphIndex  = EndEllipsisPlan::INVALID_GLYPH_INDEX;
-  FontId             overriddenFontId                  = 0u;
-  float              overriddenPositionX               = 0.0f;
-  EllipsisFontSearch fontSearch(input);
+  GlyphIndex               glyphIndex                        = input.startIndex;
+  GlyphIndex               overriddenGlyphIndex              = std::numeric_limits<GlyphIndex>::max();
+  GlyphIndex               firstRemovedReplacementGlyphIndex = EndEllipsisPlan::INVALID_GLYPH_INDEX;
+  GlyphIndex               lastRemovedReplacementGlyphIndex  = EndEllipsisPlan::INVALID_GLYPH_INDEX;
+  FontId                   overriddenFontId                  = 0u;
+  float                    overriddenPositionX               = 0.0f;
+  EllipsisFontSearch       fontSearch(input);
+  static const std::string EMPTY_LANGUAGE;
+  const std::string&       language = input.language ? *input.language : EMPTY_LANGUAGE;
 
   while(true)
   {
@@ -256,11 +258,9 @@ EndEllipsisPlan ResolveEndEllipsisPlan(const EndEllipsisInputView&  input,
                                                      overriddenGlyphIndex,
                                                      overriddenFontId);
     GlyphInfo    ellipsisGlyph;
-    const bool   hasEllipsisMetrics = ResolveFontClientEllipsisMetrics(fontClient,
-                                                                       ellipsisFontId,
-                                                                       ellipsisFontId == 0u &&
-                                                                         IsSyntheticReplacementGlyph(glyphToRemove),
-                                                                       ellipsisGlyph);
+    const bool   hasEllipsisMetrics = ResolveFontClientEllipsisMetrics(
+      fontClient, ellipsisFontId, ellipsisFontId == 0u && IsSyntheticReplacementGlyph(glyphToRemove), ellipsisGlyph,
+      language);
     if(hasEllipsisMetrics)
     {
       if(!firstPenSet)

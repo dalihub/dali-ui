@@ -115,6 +115,14 @@ namespace Integration
 namespace
 {
 
+void ApplyTextPaddingDirection(Insets& padding, Dali::LayoutDirection::Type layoutDirection)
+{
+  if(Dali::LayoutDirection::RIGHT_TO_LEFT == layoutDirection)
+  {
+    std::swap(padding.start, padding.end);
+  }
+}
+
 float ClampTextRevealProgress(float value)
 {
   return std::isnan(value) ? 0.0f : std::max(0.0f, std::min(1.0f, value));
@@ -530,6 +538,31 @@ void LabelImpl::OnInlineReplacementResourcesReady(Ui::View)
   }
 }
 
+void LabelImpl::SynchronizeTextLanguage()
+{
+  Actor self = Self();
+  if(mController->SetTextLanguage(ToStdString(DevelActor::GetInheritedLanguage(self))))
+  {
+    // Measurements can run before the next relayout, including off scene.
+    mController->SetLayoutDirection(mController->GetLayoutDirection(self));
+    InvalidateMarqueeStartGeometry();
+    // Cancel by task ID to reject stale A -> B -> A completions before relayout.
+    if(mVisual)
+    {
+      Internal::TextVisual::CancelAsyncRequests(mVisual);
+    }
+    if(mController->IsAsyncRendering())
+    {
+      RequestAsyncRender();
+    }
+  }
+}
+
+Dali::String LabelImpl::GetTextLanguage() const
+{
+  return ToDaliString(mController->GetTextLanguage());
+}
+
 void LabelImpl::SetFontFamily(const Dali::String& fontFamily)
 {
   // InvalidateMeasure() may be called if needed.
@@ -538,7 +571,7 @@ void LabelImpl::SetFontFamily(const Dali::String& fontFamily)
 
 Dali::String LabelImpl::GetFontFamily() const
 {
-  return ToDaliString(mController->GetDefaultFontFamily());
+  return ToDaliString(mController->GetDefaultFontFamilyForUser());
 }
 
 void LabelImpl::SetFontSize(float fontSize)
@@ -1052,6 +1085,13 @@ void LabelImpl::SetLayoutDirectionMode(Ui::Text::LayoutDirectionMode mode)
   if(mController->GetLayoutDirectionMode() != mode)
   {
     mController->SetLayoutDirectionMode(mode);
+    Actor self = Self();
+    mController->SetLayoutDirection(mController->GetLayoutDirection(self));
+    InvalidateMarqueeStartGeometry();
+    if(mVisual)
+    {
+      Internal::TextVisual::CancelAsyncRequests(mVisual);
+    }
   }
 }
 
@@ -1772,6 +1812,10 @@ void LabelImpl::SetAsyncRendering(bool asyncRendering)
   DALI_LOG_INFO(gLogFilter, Debug::General, "[%p] Async rendering:%d\n", mController.Get(), asyncRendering);
   const bool changed = mController->IsAsyncRendering() != asyncRendering;
   mController->SetAsyncRendering(asyncRendering);
+  if(changed && mVisual)
+  {
+    Internal::TextVisual::CancelAsyncRender(mVisual);
+  }
   auto* revealData = Internal::Text::GetTextRevealData(mTextRevealData);
   if(changed && revealData && revealData->enabled)
   {
@@ -2140,6 +2184,8 @@ Insets LabelImpl::GetEffectiveTextPadding() const
   padding.end *= textUiScale;
   padding.top *= textUiScale;
   padding.bottom *= textUiScale;
+  // Resolve logical insets independently of the text language and direction.
+  ApplyTextPaddingDirection(padding, Self().GetEffectiveLayoutDirection());
   return padding;
 }
 
@@ -2200,6 +2246,8 @@ void LabelImpl::OnInitialize()
 
   self.OnSceneVisibilityChangedSignal().Connect(this, &LabelImpl::OnViewEffectiveVisibilityChanged);
   self.LayoutDirectionChangedSignal().Connect(this, &LabelImpl::OnLayoutDirectionChanged);
+  self.LanguageChangedSignal().Connect(this, &LabelImpl::OnLanguageChanged);
+  SynchronizeTextLanguage();
 
   if(Dali::Adaptor::IsAvailable())
   {
@@ -2270,12 +2318,6 @@ void LabelImpl::OnRelayout(const Vector2& size, RelayoutContainer& container)
 
   // Support Right-To-Left
   Dali::LayoutDirection::Type layoutDirection = mController->GetLayoutDirection(self);
-
-  // Support Right-To-Left of padding
-  if(Dali::LayoutDirection::RIGHT_TO_LEFT == layoutDirection)
-  {
-    std::swap(padding.start, padding.end);
-  }
 
   if(mController->IsAsyncRendering())
   {
@@ -3092,11 +3134,6 @@ void LabelImpl::AsyncRenderFinished(Ui::Text::AsyncTextRenderInfo&& renderInfo)
          renderInfo.replacementLayoutGeneration == data->lastRenderGeneration)
       {
         Insets replacementPadding = GetEffectiveTextPadding();
-        Actor  self               = Self();
-        if(Dali::LayoutDirection::RIGHT_TO_LEFT == mController->GetLayoutDirection(self))
-        {
-          std::swap(replacementPadding.start, replacementPadding.end);
-        }
         UpdateInlineReplacementData({replacementSource, renderInfo.replacementPlacements, renderInfo.replacementSourceRevision}, mSize, replacementPadding);
       }
     }
@@ -3372,14 +3409,58 @@ void LabelImpl::UpdateLineHeight()
 
 void LabelImpl::OnLayoutDirectionChanged(Actor actor, LayoutDirection::Type type)
 {
+  if(mController->GetLayoutDirectionMode() == Ui::Text::LayoutDirectionMode::LOCALE)
+  {
+    // Resolve LOCALE direction without treating an Actor event as a locale
+    // notification. Explicit language keeps its own direction.
+    Actor self = Self();
+    if(!mController->SetLayoutDirection(mController->GetLayoutDirection(self)))
+    {
+      // The text direction can stay unchanged while the content origin moves.
+      const Insets padding = GetEffectiveTextPadding();
+      if(!Equals(padding.start, padding.end, Math::MACHINE_EPSILON_1000))
+      {
+        if(mVisual)
+        {
+          Internal::TextVisual::CancelAsyncRender(mVisual);
+        }
+        RequestRendererUpdate();
+        RequestTextRelayout();
+        RequestAsyncRender();
+      }
+      return;
+    }
+    mController->InvalidateMeasure();
+  }
+  else
+  {
+    mController->SetLayoutDirection(type);
+  }
+  if(mVisual)
+  {
+    Internal::TextVisual::CancelAsyncRequests(mVisual);
+  }
   InvalidateMarqueeStartGeometry();
   mController->ChangedLayoutDirection();
 }
 
+void LabelImpl::OnLanguageChanged(Actor, StringView)
+{
+  SynchronizeTextLanguage();
+}
+
 void LabelImpl::OnLocaleChanged(std::string locale)
 {
-  InvalidateMarqueeStartGeometry();
-  mController->InvalidateFontData();
+  SynchronizeTextLanguage();
+  Actor self = Self();
+  if(mController->InvalidateLocaleData(self))
+  {
+    if(mVisual)
+    {
+      Internal::TextVisual::CancelAsyncRequests(mVisual);
+    }
+    InvalidateMarqueeStartGeometry();
+  }
 }
 
 bool LabelImpl::OnInterceptTouched(Actor actor, TouchEvent touch)
@@ -3476,12 +3557,6 @@ void LabelImpl::UpdateAnchorConnections()
 Vector2 LabelImpl::GetTextContentOffset() const
 {
   Insets padding = GetEffectiveTextPadding();
-  Actor  self    = Self();
-
-  if(Dali::LayoutDirection::RIGHT_TO_LEFT == mController->GetLayoutDirection(self))
-  {
-    std::swap(padding.start, padding.end);
-  }
 
   return Vector2(static_cast<float>(padding.start), static_cast<float>(padding.top));
 }
@@ -4085,6 +4160,24 @@ bool LabelImpl::IsVisible()
 
 void LabelImpl::OnSceneConnection(int depth)
 {
+  SynchronizeTextLanguage();
+  Dali::Window window = Window::Get(Self());
+  if(window)
+  {
+    // The base reconnects the visual, which can relayout a synchronous label.
+    // Detect direction changes before that updates the stored direction.
+    Actor self = Self();
+    if(mController->SetLayoutDirection(mController->GetLayoutDirection(self)))
+    {
+      mController->ChangedLayoutDirection();
+      if(mVisual)
+      {
+        Internal::TextVisual::CancelAsyncRequests(mVisual);
+      }
+      InvalidateMarqueeStartGeometry();
+    }
+  }
+
   if(auto* data = Internal::Text::GetInlineReplacementData(Ui::View::DownCast(Self())))
   {
     {
@@ -4098,14 +4191,6 @@ void LabelImpl::OnSceneConnection(int depth)
   else
   {
     ViewImpl::OnSceneConnection(depth);
-  }
-
-  Dali::Window window = Window::Get(Self());
-  if(window)
-  {
-    // Sets layoutDirection value
-    Dali::LayoutDirection::Type layoutDirection = window.GetRootLayer().GetEffectiveLayoutDirection();
-    mController->SetLayoutDirection(layoutDirection);
   }
 }
 
@@ -4305,18 +4390,13 @@ Ui::Text::AsyncTextParameters LabelImpl::GetAsyncTextParameters(const Text::Asyn
                                                                 const Insets&                     padding,
                                                                 const Dali::LayoutDirection::Type layoutDirection)
 {
-  // Logically, all properties of the label should be passed.
-
-  std::string text;
-  mController->GetText(text);
-
   Ui::Text::AsyncTextParameters parameters;
+  mController->GetText(parameters.text);
   parameters.requestType     = requestType;
   parameters.textWidth       = contentSize.width;
   parameters.textHeight      = contentSize.height;
   parameters.padding         = padding;
   parameters.layoutDirection = layoutDirection;
-  parameters.text            = text;
   if(HasInlineReplacementSource())
   {
     parameters.replacementSourceSnapshot         = mController->GetReplacementSourceSnapshot();
@@ -4336,47 +4416,53 @@ Ui::Text::AsyncTextParameters LabelImpl::GetAsyncTextParameters(const Text::Asyn
   parameters.textColor                    = mController->GetDefaultColor();
   parameters.anchorColor                  = mController->GetAnchorColor();
   parameters.anchorClickedColor           = mController->GetAnchorClickedColor();
-  parameters.fontFamily                   = mController->GetDefaultFontFamily();
-  parameters.fontWeight                   = mController->GetDefaultFontWeight();
-  parameters.fontWidth                    = mController->GetDefaultFontWidth();
-  parameters.fontSlant                    = mController->GetDefaultFontSlant();
-  parameters.isMultiLine                  = mController->IsMultiLineEnabled();
-  parameters.ellipsis                     = mController->IsTextElideEnabled();
-  parameters.minLineSize                  = mController->GetDefaultLineSize();
-  parameters.relativeLineSize             = mController->GetRelativeLineSize();
-  parameters.characterSpacing             = mController->GetCharacterSpacing();
-  parameters.effectiveTextScale           = mController->GetEffectiveTextScale();
-  parameters.decorationUiScale            = mController->GetUiScale();
-  parameters.horizontalAlignment          = mController->GetHorizontalAlignment();
-  parameters.verticalAlignment            = mController->GetVerticalAlignment();
-  parameters.verticalLineAlignment        = mController->GetVerticalLineAlignment();
-  parameters.lineWrapMode                 = mController->GetLineWrapMode();
-  parameters.layoutDirectionPolicy        = mController->GetLayoutDirectionMode();
-  parameters.isUnderlineEnabled           = mController->IsUnderlineEnabled();
-  parameters.underlineType                = mController->GetUnderlineType();
-  parameters.underlineColor               = mController->GetUnderlineColor();
-  parameters.underlineHeight              = mController->GetUnderlineHeight();
-  parameters.dashedUnderlineWidth         = mController->GetDashedUnderlineWidth();
-  parameters.dashedUnderlineGap           = mController->GetDashedUnderlineGap();
-  parameters.isStrikethroughEnabled       = mController->IsStrikethroughEnabled();
-  parameters.strikethroughColor           = mController->GetStrikethroughColor();
-  parameters.strikethroughHeight          = mController->GetStrikethroughHeight();
-  parameters.isTextBackgroundEnabled      = mController->IsBackgroundEnabled();
-  parameters.textBackgroundColor          = mController->GetBackgroundColor();
-  parameters.isShadowEnabled              = mController->IsShadowEnabled();
-  parameters.shadowBlurRadius             = mController->GetShadowBlurRadius();
-  parameters.shadowColor                  = mController->GetShadowColor();
-  parameters.shadowOffset                 = mController->GetShadowOffset();
-  parameters.isOutlineEnabled             = mController->IsOutlineEnabled();
-  parameters.outlineWidth                 = mController->GetOutlineWidth();
-  parameters.outlineColor                 = mController->GetOutlineColor();
-  parameters.outlineBlurRadius            = mController->GetOutlineBlurRadius();
-  parameters.outlineOffset                = mController->GetOutlineOffset();
-  parameters.isTextFitEnabled             = mController->IsTextFitEnabled();
-  parameters.textFitMinSize               = mController->GetTextFitMinSize(Ui::Text::Controller::POINT_SIZE);
-  parameters.textFitMaxSize               = mController->GetTextFitMaxSize(Ui::Text::Controller::POINT_SIZE);
-  parameters.textFitStepSize              = mController->GetTextFitStepSize(Ui::Text::Controller::POINT_SIZE);
-  parameters.isTextFitCandidatesEnabled   = mController->IsTextFitCandidatesEnabled();
+  parameters.language                     = mController->GetTextLanguage();
+  // Resolve implicit defaults in the loader. A request from an earlier locale
+  // subscriber must not inherit a family cached by sync layout in the old locale.
+  if(mController->IsDefaultFontFamilyDefined())
+  {
+    parameters.fontFamily = mController->GetDefaultFontFamily();
+  }
+  parameters.fontWeight                 = mController->GetDefaultFontWeight();
+  parameters.fontWidth                  = mController->GetDefaultFontWidth();
+  parameters.fontSlant                  = mController->GetDefaultFontSlant();
+  parameters.isMultiLine                = mController->IsMultiLineEnabled();
+  parameters.ellipsis                   = mController->IsTextElideEnabled();
+  parameters.minLineSize                = mController->GetDefaultLineSize();
+  parameters.relativeLineSize           = mController->GetRelativeLineSize();
+  parameters.characterSpacing           = mController->GetCharacterSpacing();
+  parameters.effectiveTextScale         = mController->GetEffectiveTextScale();
+  parameters.decorationUiScale          = mController->GetUiScale();
+  parameters.horizontalAlignment        = mController->GetHorizontalAlignment();
+  parameters.verticalAlignment          = mController->GetVerticalAlignment();
+  parameters.verticalLineAlignment      = mController->GetVerticalLineAlignment();
+  parameters.lineWrapMode               = mController->GetLineWrapMode();
+  parameters.layoutDirectionPolicy      = mController->GetLayoutDirectionMode();
+  parameters.isUnderlineEnabled         = mController->IsUnderlineEnabled();
+  parameters.underlineType              = mController->GetUnderlineType();
+  parameters.underlineColor             = mController->GetUnderlineColor();
+  parameters.underlineHeight            = mController->GetUnderlineHeight();
+  parameters.dashedUnderlineWidth       = mController->GetDashedUnderlineWidth();
+  parameters.dashedUnderlineGap         = mController->GetDashedUnderlineGap();
+  parameters.isStrikethroughEnabled     = mController->IsStrikethroughEnabled();
+  parameters.strikethroughColor         = mController->GetStrikethroughColor();
+  parameters.strikethroughHeight        = mController->GetStrikethroughHeight();
+  parameters.isTextBackgroundEnabled    = mController->IsBackgroundEnabled();
+  parameters.textBackgroundColor        = mController->GetBackgroundColor();
+  parameters.isShadowEnabled            = mController->IsShadowEnabled();
+  parameters.shadowBlurRadius           = mController->GetShadowBlurRadius();
+  parameters.shadowColor                = mController->GetShadowColor();
+  parameters.shadowOffset               = mController->GetShadowOffset();
+  parameters.isOutlineEnabled           = mController->IsOutlineEnabled();
+  parameters.outlineWidth               = mController->GetOutlineWidth();
+  parameters.outlineColor               = mController->GetOutlineColor();
+  parameters.outlineBlurRadius          = mController->GetOutlineBlurRadius();
+  parameters.outlineOffset              = mController->GetOutlineOffset();
+  parameters.isTextFitEnabled           = mController->IsTextFitEnabled();
+  parameters.textFitMinSize             = mController->GetTextFitMinSize(Ui::Text::Controller::POINT_SIZE);
+  parameters.textFitMaxSize             = mController->GetTextFitMaxSize(Ui::Text::Controller::POINT_SIZE);
+  parameters.textFitStepSize            = mController->GetTextFitStepSize(Ui::Text::Controller::POINT_SIZE);
+  parameters.isTextFitCandidatesEnabled = mController->IsTextFitCandidatesEnabled();
   if(parameters.isTextFitCandidatesEnabled && requestType <= Text::Async::RENDER_CONSTRAINT)
   {
     parameters.textFitCandidates = mController->GetTextFitCandidates();

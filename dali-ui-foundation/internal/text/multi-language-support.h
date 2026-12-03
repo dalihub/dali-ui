@@ -75,7 +75,9 @@ public:
   /**
    * @brief Create a handle to the new MultilanguageSupport instance.
    *
-   * @param[in] connectLocaleChangedSignal Whether to connect Locale changed signal, default is true.
+   * @param[in] connectLocaleChangedSignal Whether to follow sync singleton FontClient
+   * and available Adaptor/StyleMonitor signals. Use false for worker-owned support;
+   * its owner must clear this cache together with its FontClient.
    * @return A handle to the MultilanguageSupport.
    */
   static MultilanguageSupport New(bool connectLocaleChangedSignal);
@@ -102,7 +104,7 @@ public:
                   Vector<ScriptRun>& scripts);
 
   /**
-   * @brief Validates the character's font of the whole text.
+   * @brief Validates fonts for the specified language without changing the system locale.
    *
    * This method ensures all characters are going to be rendered using an appropriate font. Provided a valid font
    * exists in the platform.
@@ -124,16 +126,24 @@ public:
    * @param[in] numberOfCharacters The number of characters to set the font.
    * @param[out] fonts The validated fonts.
    * @param[in] variationsMapPtr The variations used in variable fonts.
+   * @param[in] language Canonical request language; empty preserves system default font selection.
+   * @note Use the same FontClient on the owning thread.
    */
-  void ValidateFonts(TextAbstraction::FontClient& fontClient, const Vector<Character>& text,
-                     const Vector<ScriptRun>& scripts, const Vector<FontDescriptionRun>& fontDescriptions,
+  void ValidateFonts(TextAbstraction::FontClient&            fontClient,
+                     const Vector<Character>&                text,
+                     const Vector<ScriptRun>&                scripts,
+                     const Vector<FontDescriptionRun>&       fontDescriptions,
                      const TextAbstraction::FontDescription& defaultFontDescription,
-                     TextAbstraction::PointSize26Dot6 defaultFontPointSize, float fontSizeScale,
-                     CharacterIndex startIndex, Length numberOfCharacters, Vector<FontRun>& fonts,
-                     Property::Map* variationsMapPtr = nullptr);
+                     TextAbstraction::PointSize26Dot6        defaultFontPointSize,
+                     float                                   fontSizeScale,
+                     CharacterIndex                          startIndex,
+                     Length                                  numberOfCharacters,
+                     Vector<FontRun>&                        fonts,
+                     Property::Map*                          variationsMapPtr,
+                     const std::string&                      language);
 
   /**
-   * @brief Gets the locale.
+   * @brief Gets the stored system locale, which may include an encoding suffix.
    */
   const std::string& GetLocale();
 
@@ -149,21 +159,25 @@ public:
   void ClearCache();
 
   /**
-   * @brief Checks if an ICU-based line break update is required for the current locale.
-   * @return If true, icu-based line breaks are required or possible.
+   * @brief Checks whether ICU-based line breaking is needed for the specified language.
+   *
+   * @param[in] language Canonical language; an empty string uses the system locale.
+   * @return True if ICU-based line breaking is needed.
    */
-  bool IsICULineBreakNeeded();
+  bool IsICULineBreakNeeded(const std::string& language);
 
   /**
-   * @brief Update line break information by ICU.
-   * @remark Updates given line break information with ICU dictionary-based word wrap information that unibreak does not
-   * support.
+   * @brief Updates line break information using the ICU dictionary for the specified language.
+   *
    * @param[in] text A string of UTF-8 characters.
    * @param[in] numberOfCharacters The number of characters.
-   * @param[out] breakInfo The unibreak line break information buffer.
+   * @param[out] breakInfo The line break information buffer.
+   * @param[in] language Canonical language; an empty string uses the system locale.
    */
-  void UpdateICULineBreak(const std::string& text, TextAbstraction::Length numberOfCharacters,
-                          TextAbstraction::LineBreakInfo* breakInfo);
+  void UpdateICULineBreak(const std::string&              text,
+                          TextAbstraction::Length         numberOfCharacters,
+                          TextAbstraction::LineBreakInfo* breakInfo,
+                          const std::string&              language);
 
 public:
   // Default copy and move operator

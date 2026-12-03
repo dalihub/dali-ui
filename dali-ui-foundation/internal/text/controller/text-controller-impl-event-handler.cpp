@@ -33,6 +33,21 @@ namespace
 Debug::Filter* gLogFilter = Debug::Filter::New(Debug::NoLogging, true, "LOG_TEXT_CONTROLS");
 #endif
 
+void PrepareLogicalSelection(Ui::Text::Controller::Impl& impl)
+{
+  using namespace Ui::Text;
+  const auto& visualModel = impl.GetEditableGeometryModel()->mVisualModel;
+  if(impl.IsShowingRealText() && (visualModel->mGlyphs.Empty() || visualModel->mLines.Empty()))
+  {
+    // Range/all selection has logical bounds even when hit testing is unavailable.
+    impl.ChangeState(EventData::SELECTING);
+    impl.mEventData->mUpdateLeftSelectionPosition  = true;
+    impl.mEventData->mUpdateRightSelectionPosition = true;
+    impl.mEventData->mUpdateHighlightBox           = true;
+    impl.mEventData->mUpdateCursorPosition         = false;
+  }
+}
+
 } // namespace
 
 namespace DALI_NAMESPACE
@@ -746,6 +761,7 @@ void ControllerImplEventHandler::OnSelectAllEvent(Controller::Impl& impl)
 
       // Calculates the logical position from the start.
       impl.RepositionSelectionHandles(0.f - scrollPosition.x, 0.f - scrollPosition.y, Controller::NoTextTap::HIGHLIGHT);
+      PrepareLogicalSelection(impl);
 
       uint32_t oldStart = eventData.mLeftSelectionPosition;
       uint32_t oldEnd   = eventData.mRightSelectionPosition;
@@ -812,6 +828,7 @@ void ControllerImplEventHandler::OnSelectRangeEvent(Controller::Impl& impl, cons
 
       // Calculates the logical position from the x,y coords.
       impl.RepositionSelectionHandles(0.f - scrollPosition.x, 0.f - scrollPosition.y, Controller::NoTextTap::HIGHLIGHT);
+      PrepareLogicalSelection(impl);
 
       impl.mEventData->mLeftSelectionPosition  = start;
       impl.mEventData->mRightSelectionPosition = end;

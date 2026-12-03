@@ -33,17 +33,26 @@ CharacterIndex min(CharacterIndex index0, CharacterIndex index1)
   return (index0 < index1) ? index0 : index1;
 }
 
-void ShapeText(TextAbstraction::Shaping& shaping, TextAbstraction::FontClient& fontClient,
-               const Vector<Character>& text, const Vector<LineBreakInfo>& lineBreakInfo,
-               const Vector<ScriptRun>& scripts, const Vector<FontRun>& fonts, CharacterIndex startCharacterIndex,
-               GlyphIndex startGlyphIndex, Length numberOfCharacters, Vector<GlyphInfo>& glyphs,
-               Vector<CharacterIndex>& glyphToCharacterMap, Vector<Length>& charactersPerGlyph,
-               Vector<GlyphIndex>& newParagraphGlyphs)
+bool ShapeText(TextAbstraction::Shaping&    shaping,
+               TextAbstraction::FontClient& fontClient,
+               const Vector<Character>&     text,
+               const Vector<LineBreakInfo>& lineBreakInfo,
+               const Vector<ScriptRun>&     scripts,
+               const Vector<FontRun>&       fonts,
+               CharacterIndex               startCharacterIndex,
+               GlyphIndex                   startGlyphIndex,
+               Length                       numberOfCharacters,
+               Vector<GlyphInfo>&           glyphs,
+               Vector<CharacterIndex>&      glyphToCharacterMap,
+               Vector<Length>&              charactersPerGlyph,
+               Vector<GlyphIndex>&          newParagraphGlyphs,
+               const std::string&           language,
+               const std::string&           shapingLanguage)
 {
   if(0u == numberOfCharacters)
   {
     // Nothing to do if there are no characters.
-    return;
+    return true;
   }
 
 #ifdef DEBUG_ENABLED
@@ -162,9 +171,35 @@ void ShapeText(TextAbstraction::Shaping& shaping, TextAbstraction::FontClient& f
     }
 
     // Shape the text for the current chunk.
-    const Length numberOfGlyphs = shaping.Shape(fontClient, textBuffer + previousIndex,
-                                                (currentIndex - previousIndex), // The number of characters to shape.
-                                                currentFontId, currentScript);
+    const auto shapeRun = [&](FontId fontId)
+    {
+      return shaping.ShapeWithLanguage(fontClient, textBuffer + previousIndex, currentIndex - previousIndex,
+                                       fontId, currentScript, shapingLanguage);
+    };
+    Length numberOfGlyphs = shapeRun(currentFontId);
+
+    if(numberOfGlyphs == 0u && currentFontId != 0u)
+    {
+      // Retry a failed resource once with an existing default face. This may
+      // produce its real .notdef glyph; it does not claim character coverage.
+      const FontId recoveryFontId = fontClient.FindDefaultFont(
+        'A', fontClient.GetPointSize(currentFontId), false, language);
+      if(recoveryFontId != 0u)
+      {
+        numberOfGlyphs = shapeRun(recoveryFontId);
+      }
+    }
+
+    if(numberOfGlyphs == 0u)
+    {
+      // Discard incomplete mappings. Valid .notdef and zero-advance clusters
+      // do not enter this failure path.
+      glyphs.Clear();
+      glyphToCharacterMap.Clear();
+      charactersPerGlyph.Clear();
+      newParagraphGlyphs.Clear();
+      return false;
+    }
 
     // Retrieve the glyphs and the glyph to character conversion map.
     Vector<GlyphInfo>      tmpGlyphs;
@@ -249,6 +284,7 @@ void ShapeText(TextAbstraction::Shaping& shaping, TextAbstraction::FontClient& f
   // Resize the vectors to set the right number of items.
   glyphs.Resize(totalNumberOfGlyphs);
   glyphToCharacterMap.Resize(totalNumberOfGlyphs);
+  return true;
 }
 
 } // namespace Text

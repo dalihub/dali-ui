@@ -27,6 +27,7 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/text/async-text/async-text-manager-impl.h>
+#include <dali-ui-foundation/internal/text/text-locale.h>
 
 namespace DALI_NAMESPACE
 {
@@ -69,7 +70,7 @@ AsyncTextManager::AsyncTextManager()
   numberOfLoader = Dali::Clamp(numberOfLoader, MINIMUM_NUMBER_OF_LOADER, MAXIMUM_NUMBER_OF_LOADER);
   DALI_LOG_RELEASE_INFO("Number of async text loaders:%d\n", numberOfLoader);
 
-  mLocale = TextAbstraction::GetLocaleFull();
+  mLocale = GetSystemTextLocale();
 
   if(DALI_LIKELY(Dali::Adaptor::IsAvailable()))
   {
@@ -78,12 +79,21 @@ AsyncTextManager::AsyncTextManager()
     for(int i = 0; i < numberOfLoader; i++)
     {
       Text::AsyncTextLoader loader = Text::AsyncTextLoader::New();
-      loader.SetCustomFontDirectories(customFonts);
+      // Register initial directories at the first worker boundary, like later additions.
+      for(const auto& path : customFonts)
+      {
+        loader.RequestAddCustomFont(path);
+      }
       mAvailableLoaders.push_back(loader);
     }
 
     fontClient.CustomFontAddedSignal().Connect(this, &AsyncTextManager::OnCustomFontAdded);
     Dali::Adaptor::Get().LocaleChangedSignal().Connect(this, &AsyncTextManager::OnLocaleChanged);
+    auto styleMonitor = Dali::StyleMonitor::Get();
+    if(styleMonitor)
+    {
+      styleMonitor.StyleChangeSignal().Connect(this, &AsyncTextManager::OnStyleChanged);
+    }
   }
 
   std::unique_lock<std::mutex> lock(gStaticAsyncTextManagerMutex);
@@ -158,32 +168,53 @@ void AsyncTextManager::OnCustomFontAdded(const std::string& path)
 
 void AsyncTextManager::OnLocaleChanged(std::string locale)
 {
-  if(mLocale != locale)
+  // Match LocaleContext's two legacy outputs without allocating temporary
+  // canonical tags. Raw spelling is retained for the worker shaping snapshot.
+  const bool changed = !IsSameTextLocale(mLocale, locale);
+  mLocale            = std::move(locale);
+  if(changed)
   {
-    mLocale = locale;
+    InvalidateLoaders();
+  }
+}
 
+void AsyncTextManager::OnStyleChanged(Dali::StyleMonitor /* monitor */, Dali::StyleChange::Type change)
+{
+  if(change == Dali::StyleChange::DEFAULT_FONT_CHANGE)
+  {
+    Mutex::ScopedLock lock(mLoaderMutex);
+    // Each worker applies selection changes before its next task. A busy
+    // worker keeps the physical resources used by its current request.
+    for(auto* loaders : {&mAvailableLoaders, &mLocaleChangedLoaders, &mRunningLoaders})
     {
-      Mutex::ScopedLock lock(mLoaderMutex);
-      // Move available loaders to locale changed loaders first.
-      while(!mAvailableLoaders.empty())
+      for(auto& loader : *loaders)
       {
-        auto& loader = mAvailableLoaders.back();
-        loader.SetModuleClearNeeded(true);
-        loader.SetLocaleUpdateNeeded(true);
-        mLocaleChangedLoaders.push_back(loader);
-        mAvailableLoaders.pop_back();
-      }
-
-      // When the Loader is in running state, just set the flag and clear it when it becomes available.
-      for(auto& loader : mRunningLoaders)
-      {
-        loader.SetModuleClearNeeded(true);
-        loader.SetLocaleUpdateNeeded(true);
+        loader.RequestFontConfigurationUpdate();
       }
     }
-
-    ResolveLocaleChangedLoader();
   }
+}
+
+void AsyncTextManager::InvalidateLoaders()
+{
+  {
+    Mutex::ScopedLock lock(mLoaderMutex);
+    while(!mAvailableLoaders.empty())
+    {
+      mLocaleChangedLoaders.push_back(mAvailableLoaders.back());
+      mAvailableLoaders.pop_back();
+    }
+    for(auto& loader : mLocaleChangedLoaders)
+    {
+      loader.SetLocaleUpdateNeeded(true);
+    }
+    // Busy workers finish with their current locale and font resources.
+    for(auto& loader : mRunningLoaders)
+    {
+      loader.SetLocaleUpdateNeeded(true);
+    }
+  }
+  ResolveLocaleChangedLoader();
 }
 
 void AsyncTextManager::ResolveLocaleChangedLoader()
@@ -241,6 +272,17 @@ Text::AsyncTextLoader AsyncTextManager::GetAvailableLoader()
 
 uint32_t AsyncTextManager::RequestLoad(AsyncTextParameters&& parameters, TextLoadObserver* observer)
 {
+  if(parameters.language.empty())
+  {
+    // Earlier locale subscribers may submit before our callback. Refresh idle
+    // loaders here; busy loaders retain their context until release.
+    const auto& locale = GetSystemTextLocale();
+    if(!IsSameTextLocale(mLocale, locale))
+    {
+      OnLocaleChanged(locale);
+    }
+  }
+
   // Each task must have its own unique id.
   mTaskId++;
 

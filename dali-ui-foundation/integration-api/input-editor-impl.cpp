@@ -381,6 +381,21 @@ void InputEditorImpl::SetStyledText(const Ui::Text::StyledText& styledText)
   }
 }
 
+void InputEditorImpl::SynchronizeTextLanguage()
+{
+  Actor self = Self();
+  if(mController->SetTextLanguage(ToStdString(DevelActor::GetInheritedLanguage(self))))
+  {
+    // Preserve logical editing state while refreshing the direction for measurement.
+    mController->SetLayoutDirection(mController->GetLayoutDirection(self));
+  }
+}
+
+Dali::String InputEditorImpl::GetTextLanguage() const
+{
+  return ToDaliString(mController->GetTextLanguage());
+}
+
 void InputEditorImpl::SetFontFamily(const Dali::String& fontFamily)
 {
   mController->SetDefaultFontFamily(ToStdString(fontFamily));
@@ -388,7 +403,7 @@ void InputEditorImpl::SetFontFamily(const Dali::String& fontFamily)
 
 Dali::String InputEditorImpl::GetFontFamily() const
 {
-  return ToDaliString(mController->GetDefaultFontFamily());
+  return ToDaliString(mController->GetDefaultFontFamilyForUser());
 }
 
 void InputEditorImpl::SetFontSize(float fontSize)
@@ -899,7 +914,8 @@ void InputEditorImpl::SetLayoutDirectionMode(Ui::Text::LayoutDirectionMode mode)
   if(mController->GetLayoutDirectionMode() != mode)
   {
     mController->SetLayoutDirectionMode(mode);
-    RequestTextRelayout();
+    Actor self = Self();
+    mController->SetLayoutDirection(mController->GetLayoutDirection(self));
   }
 }
 
@@ -1599,6 +1615,11 @@ Insets InputEditorImpl::GetEffectiveTextPadding() const
   padding.end *= textUiScale;
   padding.top *= textUiScale;
   padding.bottom *= textUiScale;
+  // Resolve logical insets independently of the text language and direction.
+  if(Self().GetEffectiveLayoutDirection() == Dali::LayoutDirection::RIGHT_TO_LEFT)
+  {
+    std::swap(padding.start, padding.end);
+  }
   return padding;
 }
 
@@ -1660,6 +1681,8 @@ void InputEditorImpl::OnInitialize()
   mController->SetTextElideEnabled(false);
 
   self.LayoutDirectionChangedSignal().Connect(this, &InputEditorImpl::OnLayoutDirectionChanged);
+  self.LanguageChangedSignal().Connect(this, &InputEditorImpl::OnLanguageChanged);
+  SynchronizeTextLanguage();
 
   auto viewHandle = Ui::View::DownCast(self);
   viewHandle.SetFocusable(true);
@@ -1739,13 +1762,8 @@ void InputEditorImpl::OnRelayout(const Vector2& size, RelayoutContainer& contain
   Vector2 contentSize(width, height);
   DALI_LOG_INFO(gLogFilter, Debug::Verbose, "[%p] Relayout size:%f,%f, content size:%f,%f\n", mController.Get(), size.x, size.y, contentSize.x, contentSize.y);
 
-  // Support Right-To-Left of padding
+  // Text layout keeps its own direction, independently of the resolved insets.
   Dali::LayoutDirection::Type layoutDirection = mController->GetLayoutDirection(self);
-
-  if(Dali::LayoutDirection::RIGHT_TO_LEFT == layoutDirection)
-  {
-    std::swap(padding.start, padding.end);
-  }
 
   if(mStencil)
   {
@@ -1784,10 +1802,10 @@ void InputEditorImpl::OnRelayout(const Vector2& size, RelayoutContainer& contain
   Ui::Text::Controller::UpdateTextType updateTextType = mController->Relayout(contentSize, layoutDirection);
   SyncAtlasGradientState();
 
+  mController->SetLayoutOffsetWithPadding(Vector2(padding.start, padding.top));
+
   if((Ui::Text::Controller::NONE_UPDATED != updateTextType) || !mRenderer)
   {
-    mController->SetLayoutOffsetWithPadding(Vector2(padding.start, padding.top));
-
     if(mDecorator &&
        (Ui::Text::Controller::NONE_UPDATED != (Ui::Text::Controller::DECORATOR_UPDATED & updateTextType)))
     {
@@ -2020,6 +2038,7 @@ void InputEditorImpl::OnFocusLost()
 
 void InputEditorImpl::OnSceneConnection(int depth)
 {
+  SynchronizeTextLanguage();
   // Sets the depth to the visuals inside the text's decorator.
   mDecorator->SetTextDepth(depth);
 
@@ -2031,9 +2050,12 @@ void InputEditorImpl::OnSceneConnection(int depth)
   Dali::Window window = Window::Get(Self());
   if(window)
   {
-    // Sets layoutDirection value
-    Dali::LayoutDirection::Type layoutDirection = window.GetRootLayer().GetEffectiveLayoutDirection();
-    mController->SetLayoutDirection(layoutDirection);
+    // A detached measurement may already have shaped text in another direction.
+    Actor self = Self();
+    if(mController->SetLayoutDirection(mController->GetLayoutDirection(self)))
+    {
+      mController->ChangedLayoutDirection();
+    }
 
     // Set BoundingBox to window size if not already set.
     BoundsInteger boundingBox;
@@ -2571,12 +2593,38 @@ bool InputEditorImpl::OnTouched(Actor actor, TouchEvent touch)
 
 void InputEditorImpl::OnLayoutDirectionChanged(Actor actor, LayoutDirection::Type type)
 {
+  if(mController->GetLayoutDirectionMode() == Ui::Text::LayoutDirectionMode::LOCALE)
+  {
+    Actor self = Self();
+    if(!mController->SetLayoutDirection(mController->GetLayoutDirection(self)))
+    {
+      // Move the content and decoration layers without reshaping unchanged text.
+      const Insets padding = GetEffectiveTextPadding();
+      if(!Equals(padding.start, padding.end, Math::MACHINE_EPSILON_1000))
+      {
+        RequestTextRelayout();
+      }
+      return;
+    }
+    mController->InvalidateMeasure();
+  }
+  else
+  {
+    mController->SetLayoutDirection(type);
+  }
   mController->ChangedLayoutDirection();
+}
+
+void InputEditorImpl::OnLanguageChanged(Actor, StringView)
+{
+  SynchronizeTextLanguage();
 }
 
 void InputEditorImpl::OnLocaleChanged(std::string locale)
 {
-  mController->InvalidateFontData();
+  SynchronizeTextLanguage();
+  Actor self = Self();
+  mController->InvalidateLocaleData(self);
 }
 
 void InputEditorImpl::OnKeyboardStatusChanged(InputMethodContext context, InputMethodContext::State state)

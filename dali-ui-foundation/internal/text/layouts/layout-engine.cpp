@@ -427,6 +427,7 @@ struct Engine::Impl
     const Vector<CharacterSpacingGlyphRun>& characterSpacingRuns =
       visualModel.GetCharacterSpacingGlyphRuns();
     EndEllipsisInputView input;
+    input.language                = &parameters.textModel->GetLanguage();
     input.glyphs                  = visualModel.mGlyphs.Begin();
     input.glyphPositions          = glyphPositionsBuffer;
     input.text                    = parameters.textModel->mLogicalModel->mText.Begin();

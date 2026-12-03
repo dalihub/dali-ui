@@ -103,6 +103,26 @@ void SelectionHandleController::Reposition(Controller::Impl& impl)
   VisualModelPtr&  visualModel  = model->mVisualModel;
   LogicalModelPtr& logicalModel = model->mLogicalModel;
 
+  if(visualModel->mGlyphs.Empty() || visualModel->mLines.Empty())
+  {
+    // Logical selection remains editable even when no glyph geometry is available.
+    decorator->SetHighlightActive(false);
+    decorator->SetHandleActive(LEFT_SELECTION_HANDLE, false);
+    decorator->SetHandleActive(RIGHT_SELECTION_HANDLE, false);
+    return;
+  }
+
+  // Restore handles after geometry becomes available without changing selection state.
+  const bool handlesActive = eventData->mGrabHandleEnabled &&
+                             (eventData->mState == EventData::SELECTING || eventData->mState == EventData::SELECTION_HANDLE_PANNING);
+  for(HandleType handle : {LEFT_SELECTION_HANDLE, RIGHT_SELECTION_HANDLE})
+  {
+    if(decorator->IsHandleActive(handle) != handlesActive)
+    {
+      decorator->SetHandleActive(handle, handlesActive);
+    }
+  }
+
   const GlyphIndex* const         charactersToGlyphBuffer  = visualModel->mCharactersToGlyph.Begin();
   const Length* const             glyphsPerCharacterBuffer = visualModel->mGlyphsPerCharacter.Begin();
   const GlyphInfo* const          glyphsBuffer             = visualModel->mGlyphs.Begin();
@@ -539,7 +559,8 @@ void SelectionHandleController::Reposition(Controller::Impl& impl, float visualX
   const Length    numberOfLines  = static_cast<Dali::Ui::Text::Length>(visualModel->mLines.Count());
   if((0 == numberOfGlyphs) || (0 == numberOfLines))
   {
-    // Nothing to do if there is no text.
+    // Coordinate selection needs geometry; logical range selection is handled
+    // by the SELECT_RANGE and SELECT_ALL event paths.
     return;
   }
 

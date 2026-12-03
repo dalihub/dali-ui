@@ -2962,6 +2962,22 @@ void TextVisual::CancelAsyncRender(Ui::Integration::Visual::Base visual)
   visualObject.mTextLoadingTaskId = 0u;
 }
 
+void TextVisual::CancelAsyncRequests(Ui::Integration::Visual::Base visual)
+{
+  CancelAsyncRender(visual);
+  TextVisual& visualObject = GetVisualObject(visual);
+  if(visualObject.mIsNaturalSizeTaskRunning)
+  {
+    Text::AsyncTextManager::Get().RequestCancel(visualObject.mNaturalSizeTaskId);
+    visualObject.mIsNaturalSizeTaskRunning = false;
+  }
+  if(visualObject.mIsHeightForWidthTaskRunning)
+  {
+    Text::AsyncTextManager::Get().RequestCancel(visualObject.mHeightForWidthTaskId);
+    visualObject.mIsHeightForWidthTaskRunning = false;
+  }
+}
+
 bool TextVisual::PrepareAsyncRendererRequest(Actor& control, Text::AsyncTextParameters& parameters)
 {
   if(!Dali::Adaptor::IsAvailable())

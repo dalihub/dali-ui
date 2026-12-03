@@ -44,6 +44,11 @@ class ViewModel : public ModelInterface
 {
 public:
   /**
+   * @copydoc ModelInterface::GetLanguage()
+   */
+  const std::string& GetLanguage() const override;
+
+  /**
    * @brief Constructor.
    *
    * Keeps the pointer to the text's model. It initializes all the members of the class to their defaults.

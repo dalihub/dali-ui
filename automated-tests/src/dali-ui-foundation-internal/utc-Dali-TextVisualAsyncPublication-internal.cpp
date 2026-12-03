@@ -6460,3 +6460,46 @@ int UtcDaliCutoutPublicBackgroundInvalidationP(void)
   DALI_TEST_EQUALS(ready, before + 1u, TEST_LOCATION);
   END_TEST;
 }
+
+int UtcDaliLabelAsyncPublicationManualDirectionalPaddingP(void)
+{
+  CapturedPublication test;
+  auto&               impl = static_cast<Ui::Integration::LabelImpl&>(test.label.GetImplementation());
+  using Request            = void (Ui::Integration::LabelImpl::*)(float, float);
+  const Request requests[] = {&Ui::Integration::LabelImpl::RequestAsyncRenderWithFixedSize,
+                              &Ui::Integration::LabelImpl::RequestAsyncRenderWithFixedWidth,
+                              &Ui::Integration::LabelImpl::RequestAsyncRenderWithFixedHeight,
+                              &Ui::Integration::LabelImpl::RequestAsyncRenderWithConstraints};
+  for(const char* language : {"", "ar", "en"})
+  {
+    test.label.SetLanguage(language);
+    for(auto direction : {LayoutDirection::LEFT_TO_RIGHT, LayoutDirection::RIGHT_TO_LEFT})
+    {
+      test.label.SetProperty(Actor::Property::LAYOUT_DIRECTION, direction);
+      test.label.SetLayoutDirectionMode(*language ? UiText::LayoutDirectionMode::LOCALE : UiText::LayoutDirectionMode::INHERIT);
+      test.label.SetPadding(10.0f, 40.0f, 3.0f, 7.0f);
+      auto initial = test.Dispatch();
+      DALI_TEST_CHECK(initial);
+      test.Finish(initial);
+      const bool rtl = direction == LayoutDirection::RIGHT_TO_LEFT;
+      for(auto request : requests)
+      {
+        const auto before = test.completed;
+        (impl.*request)(220.0f, 80.0f);
+        auto task = test.Dispatch();
+        DALI_TEST_CHECK(task);
+        if(task)
+        {
+          DALI_TEST_EQUALS(task->mParameters.padding.start, rtl ? 40u : 10u, TEST_LOCATION);
+          DALI_TEST_EQUALS(task->mParameters.padding.end, rtl ? 10u : 40u, TEST_LOCATION);
+          test.Finish(task);
+          DALI_TEST_EQUALS(test.completed, before + 1u, TEST_LOCATION);
+          DALI_TEST_CHECK(HasValidTexture(test.label));
+          const PublishedVisual published(test.label);
+          DALI_TEST_EQUALS(published.offset.x, rtl ? 40.0f : 10.0f, 0.01f, TEST_LOCATION);
+        }
+      }
+    }
+  }
+  END_TEST;
+}

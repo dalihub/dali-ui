@@ -533,6 +533,15 @@ public:
    * @return The character directions.
    */
   virtual const Vector<CharacterDirection>& GetCharacterDirections() const = 0;
+
+  /**
+   * @brief Returns the canonical request language; empty preserves system-default elision.
+   */
+  virtual const std::string& GetLanguage() const
+  {
+    static const std::string systemDefault;
+    return systemDefault;
+  }
 };
 
 } // namespace Text

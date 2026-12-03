@@ -262,7 +262,7 @@ struct AtlasRenderer::Impl
     mGradientVertexFormat["aGradientFill"] = Property::FLOAT;
   }
 
-  void CacheGlyph(const GlyphInfo& glyph, FontId lastFontId, const AtlasGlyphManager::GlyphStyle& style,
+  void CacheGlyph(const GlyphInfo& glyph, const AtlasGlyphManager::GlyphStyle& style,
                   AtlasManager::AtlasSlot& slot)
   {
     const Size& defaultTextAtlasSize =
@@ -278,25 +278,6 @@ struct AtlasRenderer::Impl
 
     if(glyphNotCached)
     {
-      MaxBlockSize& blockSize = mBlockSizes[0u];
-
-      if(lastFontId != glyph.fontId)
-      {
-        uint32_t index = 0u;
-        // Looks through all stored block sizes until finds the one which mataches required glyph font it.  Ensures new
-        // atlas block size will match existing for same font id. CalculateBlocksSize() above ensures a block size entry
-        // exists.
-        for(std::vector<MaxBlockSize>::const_iterator it = mBlockSizes.begin(), endIt = mBlockSizes.end(); it != endIt;
-            ++it, ++index)
-        {
-          const MaxBlockSize& blockSizeEntry = *it;
-          if(blockSizeEntry.mFontId == glyph.fontId)
-          {
-            blockSize = mBlockSizes[index];
-          }
-        }
-      }
-
       // Create a new image for the glyph
       PixelData bitmap;
 
@@ -317,6 +298,11 @@ struct AtlasRenderer::Impl
         mFontClient.CreateBitmap(glyph.fontId, glyph.index, glyph.isItalicRequired, glyph.isBoldRequired,
                                  glyphBufferData, style.outline);
 
+        if(!glyphBufferData.buffer || glyphBufferData.width == 0u || glyphBufferData.height == 0u)
+        {
+          return; // No pixels to upload. Leave the atlas slot empty.
+        }
+
         uint32_t glyphBufferSize =
           glyphBufferData.width * glyphBufferData.height * Pixel::GetBytesPerPixel(glyphBufferData.format);
         // If glyph buffer data don't have ownership, Or if we need to decompress, create new memory and replace
@@ -325,18 +311,19 @@ struct AtlasRenderer::Impl
            glyphBufferData.compressionType != TextAbstraction::GlyphBufferData::CompressionType::NO_COMPRESSION)
         {
           uint8_t* newBuffer = (uint8_t*)malloc(glyphBufferSize);
-          if(DALI_LIKELY(newBuffer != nullptr))
+          if(DALI_UNLIKELY(newBuffer == nullptr))
           {
-            TextAbstraction::GlyphBufferData::Decompress(glyphBufferData, newBuffer);
-            if(glyphBufferData.isBufferOwned)
-            {
-              // Release previous buffer
-              free(glyphBufferData.buffer);
-            }
-            glyphBufferData.isBufferOwned   = true;
-            glyphBufferData.buffer          = newBuffer;
-            glyphBufferData.compressionType = TextAbstraction::GlyphBufferData::CompressionType::NO_COMPRESSION;
+            return; // Do not transfer a borrowed or compressed buffer to PixelData.
           }
+          TextAbstraction::GlyphBufferData::Decompress(glyphBufferData, newBuffer);
+          if(glyphBufferData.isBufferOwned)
+          {
+            // Release previous buffer
+            free(glyphBufferData.buffer);
+          }
+          glyphBufferData.isBufferOwned   = true;
+          glyphBufferData.buffer          = newBuffer;
+          glyphBufferData.compressionType = TextAbstraction::GlyphBufferData::CompressionType::NO_COMPRESSION;
         }
 
         // Create the pixel data.
@@ -348,6 +335,8 @@ struct AtlasRenderer::Impl
 
         if(bitmap)
         {
+          MaxBlockSize& blockSize = CalculateBlockSize(glyph.fontId);
+
           // Ensure that the next image will fit into the current block size
           if(bitmap.GetWidth() > blockSize.mNeededBlockWidth)
           {
@@ -678,19 +667,16 @@ struct AtlasRenderer::Impl
 
     float maxStrikethroughHeight = viewStrikethroughProperties.height;
 
-    FontId lastFontId                  = 0;
-    Style  style                       = STYLE_NORMAL;
-    float  currentUnderlinePosition    = ZERO;
-    float  currentFontMetricsAscender  = ZERO;
-    bool   thereAreUnderlinedGlyphs    = false;
-    bool   thereAreStrikethroughGlyphs = false;
+    Style style                       = STYLE_NORMAL;
+    float currentUnderlinePosition    = ZERO;
+    float currentFontMetricsAscender  = ZERO;
+    bool  thereAreUnderlinedGlyphs    = false;
+    bool  thereAreStrikethroughGlyphs = false;
 
     if(shadowEnabled)
     {
       style = STYLE_DROP_SHADOW;
     }
-
-    CalculateBlocksSize(glyphs);
 
     // Avoid emptying mTextCache (& removing references) until after incremented references for the new text
     Vector<TextCacheEntry>                 newTextCache;
@@ -740,7 +726,6 @@ struct AtlasRenderer::Impl
     // To keep the last fontMetrics of lastDecorativeLinesFontId
     FontId      lastDecorativeLinesFontId = 0; // DecorativeLines like Undeline and Strikethrough
     FontMetrics lastDecorativeLinesFontMetrics;
-    fontClient.GetFontMetrics(lastDecorativeLinesFontId, lastDecorativeLinesFontMetrics);
 
     // Iteration on glyphs
     for(uint32_t i = 0, glyphSize = static_cast<uint32_t>(glyphs.Size()); i < glyphSize; ++i)
@@ -842,13 +827,13 @@ struct AtlasRenderer::Impl
         glyphStyle.isBold   = glyph.isBoldRequired;
 
         // Retrieves and caches the glyph's bitmap.
-        CacheGlyph(glyph, lastFontId, glyphStyle, slot);
+        CacheGlyph(glyph, glyphStyle, slot);
 
         // Retrieves and caches the outline glyph's bitmap.
         if(isOutline)
         {
           glyphStyle.outline = outlineWidth;
-          CacheGlyph(glyph, lastFontId, glyphStyle, slotOutline);
+          CacheGlyph(glyph, glyphStyle, slotOutline);
         }
 
         // Move the origin (0,0) of the mesh to the center of the actor
@@ -881,6 +866,7 @@ struct AtlasRenderer::Impl
           const Vector4&   color =
             (useDefaultColor || (0u == colorIndex)) ? defaultColor : *(colorsBuffer + colorIndex - 1u);
           const bool supportsGradientFill =
+            (mGradientState.IsEnabled() || gradientSpanData != nullptr) &&
             Internal::ClassifyGradientGlyph(mFontClient, glyph, colorIndicesBuffer, i).usesGradientFill;
           Internal::GradientSpanPaintIndex gradientSpanPaintIndex = 0u;
           if(supportsGradientFill && gradientSpanData != nullptr &&
@@ -939,8 +925,6 @@ struct AtlasRenderer::Impl
                        currentFontMetricsAscender, isGlyphUnderlined, underlineChunkId, currentUnderlinePosition,
                        maxUnderlineHeight, underlineExtents, isGlyphStrikethrough, strikethroughChunkId,
                        maxStrikethroughHeight, strikethroughExtents, usesGradientFill, gradientSpanPaintIndex);
-
-          lastFontId = glyph.fontId; // Prevents searching for existing blocksizes when string of the same fontId.
         }
 
         if(isOutline && (0u != slotOutline.mImageId)) // invalid slot id, glyph has failed to be added to atlas
@@ -1589,43 +1573,26 @@ struct AtlasRenderer::Impl
     }
   }
 
-  void CalculateBlocksSize(const Vector<GlyphInfo>& glyphs)
+  MaxBlockSize& CalculateBlockSize(FontId fontId)
   {
-    for(Vector<GlyphInfo>::ConstIterator glyphIt = glyphs.Begin(), glyphEndIt = glyphs.End(); glyphIt != glyphEndIt;
-        ++glyphIt)
+    // Atlas hits already have a block. Only a miss needs physical font metrics.
+    for(MaxBlockSize& blockSize : mBlockSizes)
     {
-      const FontId fontId    = (*glyphIt).fontId;
-      bool         foundFont = false;
-
-      for(std::vector<MaxBlockSize>::const_iterator blockIt = mBlockSizes.begin(), blockEndIt = mBlockSizes.end();
-          blockIt != blockEndIt; ++blockIt)
+      if(blockSize.mFontId == fontId)
       {
-        if((*blockIt).mFontId == fontId) // Different size fonts will have a different fontId
-        {
-          DALI_LOG_INFO(gLogFilter, Debug::Verbose,
-                        "Text::AtlasRenderer::CalculateBlocksSize match found fontID(%u) glyphIndex(%u)\n", fontId,
-                        (*glyphIt).index);
-          foundFont = true;
-          break;
-        }
-      }
-
-      if(!foundFont)
-      {
-        FontMetrics fontMetrics;
-        mFontClient.GetFontMetrics(fontId, fontMetrics);
-
-        MaxBlockSize maxBlockSize;
-        maxBlockSize.mNeededBlockWidth  = static_cast<uint32_t>(fontMetrics.height);
-        maxBlockSize.mNeededBlockHeight = maxBlockSize.mNeededBlockWidth;
-        maxBlockSize.mFontId            = fontId;
-        DALI_LOG_INFO(
-          gLogFilter, Debug::Verbose,
-          "Text::AtlasRenderer::CalculateBlocksSize New font with no matched blocksize, setting blocksize[%u]\n",
-          maxBlockSize.mNeededBlockWidth);
-        mBlockSizes.push_back(maxBlockSize);
+        return blockSize;
       }
     }
+
+    FontMetrics fontMetrics;
+    mFontClient.GetFontMetrics(fontId, fontMetrics);
+
+    MaxBlockSize maxBlockSize;
+    maxBlockSize.mNeededBlockWidth  = static_cast<uint32_t>(fontMetrics.height);
+    maxBlockSize.mNeededBlockHeight = maxBlockSize.mNeededBlockWidth;
+    maxBlockSize.mFontId            = fontId;
+    mBlockSizes.push_back(maxBlockSize);
+    return mBlockSizes.back();
   }
 
   void GenerateUnderlines(std::vector<MeshRecord>& meshRecords, Vector<Extent>& extents,

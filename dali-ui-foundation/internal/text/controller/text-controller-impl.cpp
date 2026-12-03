@@ -745,6 +745,10 @@ Dali::LayoutDirection::Type Controller::Impl::GetLayoutDirection(Dali::Actor& ac
 {
   if(mModel->mLayoutDirectionMode == LayoutDirectionMode::LOCALE)
   {
+    if(!GetTextLanguage().empty())
+    {
+      return mIsLanguageDirectionRTL ? LayoutDirection::RIGHT_TO_LEFT : LayoutDirection::LEFT_TO_RIGHT;
+    }
     Dali::Integration::SceneHolder sceneHolder = Dali::Integration::SceneHolder::Get(actor);
     return sceneHolder ? sceneHolder.GetRootLayer().GetEffectiveLayoutDirection()
                        : LayoutDirection::LEFT_TO_RIGHT;
@@ -911,10 +915,43 @@ void Controller::Impl::RetrieveDefaultInputStyle(Ui::Integration::Text::InputSty
   SetDefaultInputStyle(inputStyle, mFontDefaults, mTextColor);
 }
 
+const std::string& Controller::Impl::GetTextLanguage() const
+{
+  return mModel->mLogicalModel->GetLanguage();
+}
+
+void Controller::Impl::ResolveDefaultFontDescription(TextAbstraction::FontDescription& description) const
+{
+  if(mFontDefaults)
+  {
+    description = mFontDefaults->GetFontDescription();
+  }
+  else
+  {
+    description = TextAbstraction::FontDescription();
+  }
+  if(!GetTextLanguage().empty() && (!mFontDefaults || !mFontDefaults->familyDefined))
+  {
+    description.family.clear();
+    description.path.clear();
+  }
+}
+
 float Controller::Impl::GetDefaultFontLineHeight()
 {
   FontId defaultFontId = 0u;
-  if(nullptr == mFontDefaults)
+  if(!GetTextLanguage().empty())
+  {
+    TextAbstraction::FontDescription description;
+    ResolveDefaultFontDescription(description);
+    const auto size =
+      mFontDefaults
+        ? static_cast<PointSize26Dot6>(mFontDefaults->mDefaultPointSize * GetEffectiveTextScale() *
+                                       static_cast<float>(GetFontClient().GetNumberOfPointsPerOneUnitOfPointSize()))
+        : static_cast<PointSize26Dot6>(static_cast<float>(TextAbstraction::FontClient::DEFAULT_POINT_SIZE) * GetEffectiveTextScale());
+    defaultFontId = GetFontClient().GetFontId(description, size, 0u, nullptr, GetTextLanguage());
+  }
+  else if(nullptr == mFontDefaults)
   {
     TextAbstraction::FontDescription fontDescription;
     defaultFontId = GetFontClient().GetFontId(fontDescription,
@@ -1599,6 +1636,20 @@ CharacterIndex Controller::Impl::CalculateNewCursorIndex(CharacterIndex index) c
     {
       geometryIndex = geometryCursorIndex;
     }
+  }
+
+  if(geometryModel->mVisualModel->mGlyphs.Empty())
+  {
+    // Logical cursor movement is still possible after shaping fails.
+    const auto characterCount = static_cast<CharacterIndex>(geometryModel->mLogicalModel->mText.Count());
+
+    geometryCursorIndex                   = moveBackward ? geometryIndex : std::min(geometryIndex + 1u, characterCount);
+    mEventData->mUpdateCursorHookPosition = true;
+    if(replacement && replacement->processingModel && replacement->projection.HasReplacements())
+    {
+      return replacement->projection.ProjectedBoundaryToLogical(geometryCursorIndex);
+    }
+    return geometryCursorIndex;
   }
 
   const GlyphIndex* const charactersToGlyphBuffer  = geometryModel->mVisualModel->mCharactersToGlyph.Begin();

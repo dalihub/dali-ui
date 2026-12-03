@@ -52,6 +52,28 @@ void FreeAnchors(Vector<Anchor>& anchors)
   anchors.Clear();
 }
 
+const std::string& LogicalModel::GetLanguage() const
+{
+  static const std::string systemDefault;
+  return mLanguage ? *mLanguage : systemDefault;
+}
+
+void LogicalModel::SetLanguage(const std::string& language, bool retainStorage)
+{
+  if(language.empty() && (!retainStorage || !mLanguage))
+  {
+    mLanguage.reset();
+  }
+  else if(mLanguage)
+  {
+    *mLanguage = language;
+  }
+  else
+  {
+    mLanguage = std::make_unique<std::string>(language);
+  }
+}
+
 LogicalModelPtr LogicalModel::New()
 {
   return LogicalModelPtr(new LogicalModel());

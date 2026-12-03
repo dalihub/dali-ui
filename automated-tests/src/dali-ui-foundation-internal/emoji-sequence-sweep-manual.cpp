@@ -778,7 +778,7 @@ bool ValidateFontsAndShape(Dali::Ui::Text::MultilanguageSupport&  multilanguageS
                                      1.f,
                                      0u,
                                      text.Count(),
-                                     fonts);
+                                     fonts, nullptr, {});
   if(profileStats)
   {
     profileStats->validateFonts += std::chrono::steady_clock::now() - validateFontsStart;
@@ -812,18 +812,18 @@ bool ValidateFontsAndShape(Dali::Ui::Text::MultilanguageSupport&  multilanguageS
 
   const auto shapeTextStart = profileStats ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
   Dali::Ui::Text::ShapeText(shaping,
-                        fontClient,
-                        text,
-                        lineBreakInfo,
-                        scripts,
-                        fonts,
-                        0u,
-                        0u,
-                        text.Count(),
-                        glyphs,
-                        glyphToCharacterMap,
-                        charactersPerGlyph,
-                        newParagraphGlyphs);
+                            fontClient,
+                            text,
+                            lineBreakInfo,
+                            scripts,
+                            fonts,
+                            0u,
+                            0u,
+                            text.Count(),
+                            glyphs,
+                            glyphToCharacterMap,
+                            charactersPerGlyph,
+                            newParagraphGlyphs, {}, {});
   if(profileStats)
   {
     profileStats->shapeText += std::chrono::steady_clock::now() - shapeTextStart;

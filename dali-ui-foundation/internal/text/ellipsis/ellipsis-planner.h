@@ -35,6 +35,7 @@ namespace DALI_NAMESPACE::Ui::Text
  */
 struct EndEllipsisInputView
 {
+  const std::string*                      language{nullptr}; ///< Borrowed canonical language; null means system defaults.
   const TextAbstraction::GlyphInfo*       glyphs{nullptr};
   const Vector2*                          glyphPositions{nullptr};
   const Character*                        text{nullptr};

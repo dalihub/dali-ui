@@ -947,6 +947,18 @@ public: // Default style & Input style
    * @param[in] defaultFontFamily The default font family.
    */
   void SetDefaultFontFamily(const std::string& defaultFontFamily);
+  /**
+   * @brief Changes the canonical request language without modifying shared module state.
+   * @param[in] language Language tag or locale spelling; empty restores system defaults.
+   * @see Dali::TextAbstraction::NormalizeLanguageLocale() for accepted spellings.
+   * @return True when changed; false on invalid input or a canonical no-op.
+   * @note Event-thread only. Invalidates this controller's text processing and measurement.
+   */
+  bool SetTextLanguage(const std::string& language);
+  /**
+   * @brief Borrows the current language until the next setting change or controller destruction.
+   */
+  const std::string& GetTextLanguage() const;
 
   /**
    * @brief Retrieve the default font family.
@@ -954,6 +966,18 @@ public: // Default style & Input style
    * @return The default font family.
    */
   std::string GetDefaultFontFamily() const;
+
+  /**
+   * @brief Retrieves the public control getter value, including the implicit platform default.
+   * @return A copy of the family, or empty if font defaults have not been created.
+   * @note Does not change the requested family. Use GetDefaultFontFamily() for serialization.
+   */
+  std::string GetDefaultFontFamilyForUser() const;
+
+  /**
+   * @brief Whether the default family was explicitly selected by the application.
+   */
+  bool IsDefaultFontFamilyDefined() const;
 
   /**
    * @brief Sets the placeholder text font family.
@@ -2367,8 +2391,9 @@ public: // Queries & retrieves.
   /**
    * @brief Sets layoutDirection type value.
    * @param[in] layoutDirection The value of the layout direction type.
+   * @return True if the stored direction changed. This does not invalidate layout data.
    */
-  void SetLayoutDirection(Dali::LayoutDirection::Type layoutDirection);
+  bool SetLayoutDirection(Dali::LayoutDirection::Type layoutDirection);
 
   /**
    * @brief Gets layoutDirection type value.
@@ -2447,6 +2472,18 @@ public: // Queries & retrieves.
    * @brief Invalidates cached font-related data and requests relayout.
    */
   void InvalidateFontData();
+
+  /**
+   * @brief Invalidates SystemDefault text in response to a locale change signal.
+   *
+   * Call only for locale notifications, not for ordinary request capture.
+   * Existing relayout and async render requests provide the final result.
+   * Explicit-language models retain their results. Other font and style changes
+   * continue to use InvalidateFontData().
+   * @param[in] actor The text actor used to resolve the current LOCALE direction.
+   * @return True if this SystemDefault model was invalidated.
+   */
+  bool InvalidateLocaleData(Dali::Actor& actor);
 
   /**
    * @brief Retrieves if showing placeholder text or not.

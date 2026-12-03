@@ -175,6 +175,114 @@ void utc_dali_input_field_cleanup(void)
   test_return_value = TET_PASS;
 }
 
+int UtcDaliInputFieldLanguageLocaleContractP(void)
+{
+  UiTestApplication application;
+  auto              field = InputField::New();
+  auto              peer  = InputField::New();
+  auto&             impl  = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
+  auto&             other = static_cast<Dali::Ui::Integration::InputFieldImpl&>(peer.GetImplementation());
+  field.SetLanguage("KO_kr.UTF-8");
+  peer.SetLanguage("zh-TW");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  field.SetPlaceholder("Placeholder");
+  field.SetRequestedWidth(300.f);
+  field.SetRequestedHeight(60.f);
+  application.GetScene().Add(field);
+  auto settle = [&]()
+  { application.SendNotification(); application.Render(); };
+  settle();
+  settle();
+  unsigned int      layouts     = 0u;
+  unsigned int      textChanges = 0u;
+  ConnectionTracker tracker;
+  field.LayoutFinishedSignal().Connect(&tracker, [&](View, LayoutRect)
+  { ++layouts; });
+  field.TextChangedSignal().Connect(&tracker, [&](View)
+  { ++textChanges; });
+  field.SetLanguage("ko-KR");
+  field.SetLanguage("ko--KR");
+  settle();
+  DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  field.SetLanguage("ja-JP");
+  settle();
+  DALI_TEST_EQUALS(field.GetText(), Dali::String(""), TEST_LOCATION);
+  DALI_TEST_EQUALS(other.GetTextLanguage(), Dali::String("zh-tw"), TEST_LOCATION);
+  field.SetLanguage("");
+  field.SetLanguage("");
+  settle();
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
+  DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliInputFieldLanguageLocaleSelectionAndEditP(void)
+{
+  UiTestApplication application;
+  auto              field = InputField::New();
+  auto&             impl  = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
+  field.SetFocusable(true);
+  field.SetRequestedWidth(300.f);
+  field.SetRequestedHeight(60.f);
+  field.SetText("abcde");
+  application.GetScene().Add(field);
+  auto settle = [&]()
+  { application.SendNotification(); application.Render(); };
+  settle();
+  DALI_TEST_CHECK(FocusManager::Get().SetCurrentFocusView(field));
+  field.SelectText(1u, 4u);
+  settle();
+  const auto        cursor           = field.GetCursorPosition();
+  unsigned int      textChanges      = 0u;
+  unsigned int      selectionChanges = 0u;
+  ConnectionTracker tracker;
+  field.TextChangedSignal().Connect(&tracker, [&](View)
+  { ++textChanges; });
+  field.SelectionChangedSignal().Connect(&tracker, [&](View, uint32_t, uint32_t)
+  { ++selectionChanges; });
+  field.SetLanguage("ja-JP");
+  settle();
+  DALI_TEST_EQUALS(field.GetText(), Dali::String("abcde"), TEST_LOCATION);
+  DALI_TEST_EQUALS(field.GetSelectedText(), Dali::String("bcd"), TEST_LOCATION);
+  DALI_TEST_EQUALS(field.GetCursorPosition(), cursor, TEST_LOCATION);
+  DALI_TEST_EQUALS(FocusManager::Get().GetCurrentFocusView(), field, TEST_LOCATION);
+  DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(selectionChanges, 0u, TEST_LOCATION);
+  namespace InputMethod = Dali::Integration::InputMethodContext;
+  auto context          = field.GetInputMethodContext();
+  auto commit           = InputMethod::EventData(InputMethod::COMMIT, Dali::String("Z"), 0, 1);
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  DALI_TEST_EQUALS(field.GetText(), Dali::String("aZe"), TEST_LOCATION);
+  DALI_TEST_EQUALS(field.GetCursorPosition(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  textChanges = 0u;
+  Dali::String      callbackText;
+  ConnectionTracker callbackTracker;
+  field.TextChangedSignal().Connect(&callbackTracker, [&](View)
+  { callbackText = field.GetText(); });
+  commit      = InputMethod::EventData(InputMethod::COMMIT, Dali::String(), 0, 0);
+  auto result = InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  // Commit notification is preserved even when the logical string is unchanged.
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(callbackText, Dali::String("aZe"), TEST_LOCATION);
+  DALI_TEST_CHECK(result.update);
+  DALI_TEST_EQUALS(result.cursorPosition, 2, TEST_LOCATION);
+  auto preedit = InputMethod::EventData(InputMethod::PRE_EDIT, Dali::String("한"), 0, 1);
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, preedit);
+  settle();
+  textChanges = 0u;
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(callbackText, Dali::String("aZe"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliInputFieldConstructorP(void)
 {
   UiTestApplication application;

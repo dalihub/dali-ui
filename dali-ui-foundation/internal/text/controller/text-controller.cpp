@@ -20,6 +20,7 @@
 #include <dali/devel-api/text-abstraction/script.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/adaptor-framework/clipboard-integ.h>
+#include <dali/integration-api/adaptor-framework/locale-context.h>
 #include <dali/integration-api/debug.h>
 #include <dali/integration-api/string-utils.h>
 #include <memory.h>
@@ -40,8 +41,11 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-text-updater.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller.h>
 #include <dali-ui-foundation/internal/text/marquee/marquee-start-geometry.h>
+#include <dali-ui-foundation/internal/text/multi-language-support.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
 #include <dali-ui-foundation/internal/text/text-geometry.h>
+#include <dali-ui-foundation/internal/text/text-locale.h>
+#include <dali/devel-api/text-abstraction/shaping.h>
 
 namespace
 {
@@ -122,6 +126,51 @@ void UpdateCursorPosition(Dali::Ui::Text::EventData* eventData)
     eventData->mDecoratorUpdated     = true;
     eventData->mUpdateCursorPosition = true; // Cursor position should be updated when the font size is updated.
   }
+}
+
+void RefreshInputGeometry(Dali::Ui::Text::EventData* eventData)
+{
+  using namespace Dali::Ui::Text;
+  if(!eventData)
+  {
+    return;
+  }
+  // Recompute geometry at the existing logical positions without changing the
+  // editing state, typing style, selection or IME composition.
+  if(EventData::IsEditingState(eventData->mState) || eventData->mState == EventData::GRAB_HANDLE_PANNING)
+  {
+    eventData->mUpdateCursorPosition      = true;
+    eventData->mUpdateGrabHandlePosition  = true;
+    eventData->mUpdateCursorHookPosition  = true;
+    eventData->mScrollAfterUpdatePosition = true;
+  }
+  else if(eventData->mState == EventData::SELECTING || eventData->mState == EventData::SELECTION_HANDLE_PANNING)
+  {
+    eventData->mUpdateHighlightBox           = true;
+    eventData->mUpdateLeftSelectionPosition  = true;
+    eventData->mUpdateRightSelectionPosition = true;
+  }
+}
+
+void PrepareLanguageChange(Dali::Ui::Text::Controller::Impl& impl)
+{
+  using namespace Dali::Ui::Text;
+  if(impl.mFontDefaults && !impl.mFontDefaults->familyDefined)
+  {
+    impl.mFontDefaults->GetFontDescription().family.clear();
+  }
+
+  auto* eventData = impl.mEventData;
+  if(!eventData)
+  {
+    return;
+  }
+  if(eventData->mPlaceholderFont && !eventData->mPlaceholderFont->familyDefined)
+  {
+    eventData->mPlaceholderFont->GetFontDescription().family.clear();
+  }
+
+  RefreshInputGeometry(eventData);
 }
 
 } // namespace
@@ -461,6 +510,8 @@ void Controller::ClearVariationsMap()
 
 void Controller::ChangedLayoutDirection()
 {
+  RefreshInputGeometry(mImpl->mEventData);
+  mImpl->mUpdateTextDirection = true;
   mImpl->InvalidateLayoutDirectionData();
 }
 
@@ -469,9 +520,34 @@ void Controller::InvalidateFontData()
   mImpl->InvalidateFontData();
 }
 
+bool Controller::InvalidateLocaleData(Dali::Actor& actor)
+{
+  if(!mImpl->GetTextLanguage().empty())
+  {
+    return false;
+  }
+
+  if(GetLayoutDirectionMode() == LayoutDirectionMode::LOCALE)
+  {
+    SetLayoutDirection(GetLayoutDirection(actor));
+  }
+  // The locale signal can reach this controller before the MLS subscriber.
+  // Refresh selection before invalidating the system-selected font data.
+  MultilanguageSupport::Get().SetLocale(GetSystemTextLocale());
+  PrepareLanguageChange(*mImpl);
+  mImpl->mOperationsPending   = static_cast<OperationsMask>(mImpl->mOperationsPending | GET_LINE_BREAKS | GET_SCRIPTS | COLOR | UPDATE_DIRECTION);
+  mImpl->mUpdateTextDirection = true;
+  mImpl->InvalidateFontData();
+  InvalidateMeasure();
+  return true;
+}
+
 void Controller::SetLayoutDirectionMode(LayoutDirectionMode type)
 {
   mImpl->mModel->mLayoutDirectionMode = type;
+  RefreshInputGeometry(mImpl->mEventData);
+  mImpl->mOperationsPending   = static_cast<OperationsMask>(mImpl->mOperationsPending | UPDATE_DIRECTION);
+  mImpl->mUpdateTextDirection = true;
   mImpl->InvalidateFontData();
 }
 
@@ -480,13 +556,15 @@ LayoutDirectionMode Controller::GetLayoutDirectionMode() const
   return mImpl->mModel->mLayoutDirectionMode;
 }
 
-void Controller::SetLayoutDirection(Dali::LayoutDirection::Type layoutDirection)
+bool Controller::SetLayoutDirection(Dali::LayoutDirection::Type layoutDirection)
 {
   if(mImpl->mLayoutDirection != layoutDirection)
   {
     mImpl->ClearEndEllipsisResult();
+    mImpl->mLayoutDirection = layoutDirection;
+    return true;
   }
-  mImpl->mLayoutDirection = layoutDirection;
+  return false;
 }
 
 Dali::LayoutDirection::Type Controller::GetLayoutDirection(Dali::Actor& actor) const
@@ -912,16 +990,49 @@ float Controller::GetDefaultLineBoxHeight()
   return mImpl->GetDefaultLineBoxHeight();
 }
 
+bool Controller::SetTextLanguage(const std::string& language)
+{
+  std::string canonical;
+  if(!TextAbstraction::NormalizeLanguageLocale(language, canonical))
+  {
+    return false;
+  }
+  if(mImpl->GetTextLanguage() == canonical)
+  {
+    return false;
+  }
+  mImpl->mModel->mLogicalModel->SetLanguage(canonical);
+  mImpl->mIsLanguageDirectionRTL = !canonical.empty() &&
+                                   Dali::Integration::LocaleContext::GetDirection(canonical) == LayoutDirection::RIGHT_TO_LEFT;
+  PrepareLanguageChange(*mImpl);
+  mImpl->ClearFontData();
+  // Language-specific shaping can change the glyph count and the color mapping.
+  // The direction used by marquee/text-direction queries must also follow the
+  // next layout, even when measurement has already applied its new direction.
+  mImpl->mOperationsPending   = static_cast<OperationsMask>(mImpl->mOperationsPending | GET_LINE_BREAKS | GET_SCRIPTS | COLOR | UPDATE_DIRECTION);
+  mImpl->mUpdateTextDirection = true;
+  RequestRelayout();
+  InvalidateMeasure();
+  return true;
+}
+
+const std::string& Controller::GetTextLanguage() const
+{
+  return mImpl->GetTextLanguage();
+}
+
 void Controller::SetDefaultFontFamily(const std::string& defaultFontFamily)
 {
   EnsureCreated(mImpl->mFontDefaults);
+  const bool familyDefined = !defaultFontFamily.empty();
 
-  if(mImpl->mFontDefaults->GetFontDescription().family != defaultFontFamily)
+  if(mImpl->mFontDefaults->GetFontDescription().family != defaultFontFamily ||
+     mImpl->mFontDefaults->familyDefined != familyDefined)
   {
+    // The same family can change from a system choice to an authored request.
+    mImpl->mFontDefaults->familyDefined               = familyDefined;
     mImpl->mFontDefaults->GetFontDescription().family = defaultFontFamily;
     DALI_LOG_INFO(gLogFilter, Debug::General, "Controller::SetDefaultFontFamily %s\n", defaultFontFamily.c_str());
-    mImpl->mFontDefaults->familyDefined = !defaultFontFamily.empty();
-
     // Update the cursor position if it's in editing mode
     UpdateCursorPosition(mImpl->mEventData);
 
@@ -935,6 +1046,30 @@ void Controller::SetDefaultFontFamily(const std::string& defaultFontFamily)
 std::string Controller::GetDefaultFontFamily() const
 {
   return mImpl->mFontDefaults ? mImpl->mFontDefaults->GetFontDescription().family : EMPTY_STRING;
+}
+
+std::string Controller::GetDefaultFontFamilyForUser() const
+{
+  if(!mImpl->mFontDefaults)
+  {
+    return EMPTY_STRING;
+  }
+
+  const auto& family = mImpl->mFontDefaults->GetFontDescription().family;
+  if(mImpl->mFontDefaults->familyDefined || !family.empty())
+  {
+    return family;
+  }
+
+  // Display the platform default without making it a requested family for selection.
+  TextAbstraction::FontDescription description;
+  mImpl->GetFontClient().GetDefaultPlatformFontDescription(description);
+  return description.family;
+}
+
+bool Controller::IsDefaultFontFamilyDefined() const
+{
+  return mImpl->mFontDefaults && mImpl->mFontDefaults->familyDefined;
 }
 
 void Controller::SetPlaceholderFontFamily(const std::string& placeholderTextFontFamily)

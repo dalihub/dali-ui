@@ -22,21 +22,21 @@ namespace DALI_NAMESPACE::Ui::Text
 bool ResolveFontClientEllipsisMetrics(TextAbstraction::FontClient& fontClient,
                                       FontId                       fontId,
                                       bool                         allowDefaultFont,
-                                      TextAbstraction::GlyphInfo&  metrics)
+                                      TextAbstraction::GlyphInfo&  metrics,
+                                      const std::string&           language)
 {
   if(fontId == 0u && allowDefaultFont)
   {
     TextAbstraction::FontDescription defaultFontDescription;
-    fontId = fontClient.GetFontId(defaultFontDescription,
-                                  TextAbstraction::FontClient::DEFAULT_POINT_SIZE);
+    fontId = fontClient.GetFontId(defaultFontDescription, TextAbstraction::FontClient::DEFAULT_POINT_SIZE, 0u, nullptr, language);
   }
   if(fontId == 0u)
   {
     return false;
   }
 
-  metrics = fontClient.GetEllipsisGlyph(fontClient.GetPointSize(fontId));
-  return true;
+  metrics = fontClient.GetEllipsisGlyph(fontClient.GetPointSize(fontId), language);
+  return IsValidEllipsisGlyph(metrics);
 }
 
 } //namespace DALI_NAMESPACE::Ui::Text

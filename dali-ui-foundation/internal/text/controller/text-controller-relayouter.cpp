@@ -231,16 +231,10 @@ void UpdateReplacementRenderState(Controller::Impl& impl, const Size& contentSiz
 
   const TextAbstraction::PointSize26Dot6 fontPointSize =
     static_cast<TextAbstraction::PointSize26Dot6>(pointSize * pointsPerUnit);
-  FontId defaultFontId = 0u;
-  if(impl.mFontDefaults != nullptr)
-  {
-    defaultFontId = impl.mFontDefaults->GetFontId(impl.GetFontClient(), pointSize);
-  }
-  else
-  {
-    TextAbstraction::FontDescription defaultFontDescription;
-    defaultFontId = impl.GetFontClient().GetFontId(defaultFontDescription, fontPointSize);
-  }
+  TextAbstraction::FontDescription defaultFontDescription;
+  impl.ResolveDefaultFontDescription(defaultFontDescription);
+  // A fitted replacement size must not populate or reuse the normal line-height FontId.
+  const FontId defaultFontId = impl.GetFontClient().GetFontId(defaultFontDescription, fontPointSize, 0u, nullptr, impl.GetTextLanguage());
 
   const Controller::OperationsMask updateOperations = static_cast<Controller::OperationsMask>(
     Controller::GET_LINE_BREAKS | Controller::GET_SCRIPTS | Controller::VALIDATE_FONTS |
@@ -1218,6 +1212,28 @@ bool Controller::Relayouter::DoRelayout(Controller::Impl& impl, const Size& size
     // after the first time the text has been laid out.
     // Fill the vectors again.
 
+    const Length totalNumberOfGlyphs = static_cast<Dali::Ui::Text::Length>(visualModel->mGlyphs.Count());
+
+    if(0u == totalNumberOfGlyphs)
+    {
+      // A failed shape may follow a previously rendered model.
+      visualModel->mGlyphPositions.Clear();
+      visualModel->mLines.Clear();
+      layoutSize = Size::ZERO;
+      if(NO_OPERATION != (UPDATE_LAYOUT_SIZE & operations))
+      {
+        visualModel->SetLayoutSize(Size::ZERO);
+      }
+
+      // Nothing else to do if there is no glyphs.
+      if(impl.HasValidReplacementSource())
+      {
+        UpdateReplacementRenderState(impl, size, maximumNumberOfLines, maximumNumberOfLinesExceeded);
+      }
+      DALI_LOG_INFO(gLogFilter, Debug::Verbose, "<--Controller::DoRelayout no glyphs, view updated true\n");
+      return true;
+    }
+
     // Calculate the number of glyphs to layout.
     const Vector<GlyphIndex>& charactersToGlyph        = visualModel->mCharactersToGlyph;
     const Vector<Length>&     glyphsPerCharacter       = visualModel->mGlyphsPerCharacter;
@@ -1250,24 +1266,6 @@ bool Controller::Relayouter::DoRelayout(Controller::Impl& impl, const Size& size
       (requestedNumberOfCharacters > 0u)
         ? *(charactersToGlyphBuffer + lastIndex) + *(glyphsPerCharacterBuffer + lastIndex) - startGlyphIndex
         : 0u;
-    const Length totalNumberOfGlyphs = static_cast<Dali::Ui::Text::Length>(visualModel->mGlyphs.Count());
-
-    if(0u == totalNumberOfGlyphs)
-    {
-      if(NO_OPERATION != (UPDATE_LAYOUT_SIZE & operations))
-      {
-        visualModel->SetLayoutSize(Size::ZERO);
-      }
-
-      // Nothing else to do if there is no glyphs.
-      if(impl.HasValidReplacementSource())
-      {
-        UpdateReplacementRenderState(impl, size, maximumNumberOfLines, maximumNumberOfLinesExceeded);
-      }
-      DALI_LOG_INFO(gLogFilter, Debug::Verbose, "<--Controller::DoRelayout no glyphs, view updated true\n");
-      return true;
-    }
-
     TextAbstraction::BidirectionalSupport bidirectionalSupport = TextAbstraction::BidirectionalSupport::Get();
 
     // Set the layout parameters.
