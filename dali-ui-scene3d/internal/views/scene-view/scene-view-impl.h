@@ -88,7 +88,7 @@ public:
   /**
    * @copydoc SceneView::AddCamera()
    */
-  void AddCamera(Dali::CameraActor camera);
+  bool AddCamera(Dali::CameraActor camera);
 
   /**
    * @copydoc SceneView::RemoveCamera()

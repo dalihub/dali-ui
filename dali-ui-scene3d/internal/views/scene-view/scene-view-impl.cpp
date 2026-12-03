@@ -112,7 +112,7 @@ SceneView::~SceneView()
     mCaptureContainer.clear();
     ResetCaptureTimer();
 
-    if(mFailedCaptureCallbacks && Adaptor::IsAvailable())
+    if(mFailedCaptureCallbacks)
     {
       // Removes the callback from the callback manager in case the control is destroyed before the callback is executed.
       Adaptor::Get().RemoveIdle(mFailedCaptureCallbacks);
@@ -135,16 +135,22 @@ Dali::Ui::Scene3D::SceneView SceneView::New()
   return handle;
 }
 
-void SceneView::AddCamera(CameraActor camera)
+bool SceneView::AddCamera(CameraActor camera)
 {
-  if(camera && std::find(mCameras.begin(), mCameras.end(), camera) == mCameras.end())
+  if(camera)
   {
+    if(std::find(mCameras.begin(), mCameras.end(), camera) != mCameras.end())
+    {
+      DALI_LOG_ERROR("Camera [%s] already exists.\n", ToStdString(camera.GetProperty(Actor::Property::NAME)).c_str());
+      return false;
+    }
     if(mCameras.empty())
     {
       UpdateCamera(camera);
     }
     mCameras.push_back(camera);
   }
+  return true;
 }
 
 void SceneView::RemoveCamera(CameraActor camera)
