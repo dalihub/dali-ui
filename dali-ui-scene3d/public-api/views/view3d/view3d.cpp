@@ -20,7 +20,7 @@
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
 
-namespace Dali::Ui::Scene3D
+namespace DALI_NAMESPACE::Ui::Scene3D
 {
 namespace
 {
@@ -69,7 +69,7 @@ bool View3D::IsResourceReady() const
 
 View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
 {
-  return Impl(*this).readySignal;
+  return Impl(*this).ResourceReadySignal();
 }
 
 namespace Internal
@@ -92,16 +92,21 @@ void View3D::OnSceneConnection(int32_t)
 
 void View3D::SetResourceReady()
 {
-  if(IsResourceReady() && !readySignal.Empty())
+  if(IsResourceReady() && !mResourceReadySignal.Empty())
   {
     Scene3D::View3D handle(GetOwner());
-    readySignal.Emit(handle);
+    mResourceReadySignal.Emit(handle);
   }
 }
-} //namespace Internal
-} //namespace Dali::Ui::Scene3D
 
-namespace Dali::Ui::Scene3D::Internal
+Scene3D::View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
+{
+  return mResourceReadySignal;
+}
+} // namespace Internal
+} // namespace DALI_NAMESPACE::Ui::Scene3D
+
+namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 namespace
 {
@@ -112,5 +117,5 @@ BaseHandle CreateView3D()
 
 DALI_TYPE_REGISTRATION_BEGIN(Scene3D::View3D, Dali::CustomActor, CreateView3D);
 DALI_TYPE_REGISTRATION_END()
-} //namespace
-} //namespace Dali::Ui::Scene3D::Internal
+} // namespace
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

@@ -20,7 +20,7 @@
 #include <dali/devel-api/actors/camera-actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
 
-namespace Dali::Ui::Scene3D
+namespace DALI_NAMESPACE::Ui::Scene3D
 {
 Camera3D::Camera3D()                               = default;
 Camera3D::~Camera3D()                              = default;
@@ -52,79 +52,77 @@ Camera3D Camera3D::DownCast(BaseHandle handle)
 
 void Camera3D::SetProjectionMode(ProjectionMode mode)
 {
-  Internal::GetNativeCamera(*this).SetProjectionMode(mode == ProjectionMode::PERSPECTIVE ? Dali::Camera::PERSPECTIVE_PROJECTION : Dali::Camera::ORTHOGRAPHIC_PROJECTION);
+  Internal::GetImpl(*this).SetProjectionMode(mode);
 }
 
 Camera3D::ProjectionMode Camera3D::GetProjectionMode() const
 {
-  return Internal::GetNativeCamera(*this).GetProjectionMode() == Dali::Camera::PERSPECTIVE_PROJECTION ? ProjectionMode::PERSPECTIVE : ProjectionMode::ORTHOGRAPHIC;
+  return Internal::GetImpl(*this).GetProjectionMode();
 }
 
-void Camera3D::SetFieldOfView(Radian value)
+void Camera3D::SetFieldOfView(Radian radians)
 {
-  Internal::GetNativeCamera(*this).SetFieldOfView(value);
+  Internal::GetImpl(*this).SetFieldOfView(radians);
 }
 
 Radian Camera3D::GetFieldOfView() const
 {
-  return Radian(Internal::GetNativeCamera(*this).GetFieldOfView());
+  return Internal::GetImpl(*this).GetFieldOfView();
 }
 
-void Camera3D::SetOrthographicSize(float value)
+void Camera3D::SetOrthographicSize(float size)
 {
-  Internal::GetNativeCamera(*this).SetProperty(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE, value);
+  Internal::GetImpl(*this).SetOrthographicSize(size);
 }
 
 float Camera3D::GetOrthographicSize() const
 {
-  return Internal::GetNativeCamera(*this).GetProperty<float>(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE);
+  return Internal::GetImpl(*this).GetOrthographicSize();
 }
 
-void Camera3D::SetAspectRatio(float value)
+void Camera3D::SetAspectRatio(float ratio)
 {
-  Internal::GetNativeCamera(*this).SetAspectRatio(value);
+  Internal::GetImpl(*this).SetAspectRatio(ratio);
 }
 
 float Camera3D::GetAspectRatio() const
 {
-  return Internal::GetNativeCamera(*this).GetAspectRatio();
+  return Internal::GetImpl(*this).GetAspectRatio();
 }
 
-void Camera3D::SetNearClippingPlane(float value)
+void Camera3D::SetNearClippingPlane(float distance)
 {
-  Internal::GetNativeCamera(*this).SetNearClippingPlane(value);
+  Internal::GetImpl(*this).SetNearClippingPlane(distance);
 }
 
 float Camera3D::GetNearClippingPlane() const
 {
-  return Internal::GetNativeCamera(*this).GetNearClippingPlane();
+  return Internal::GetImpl(*this).GetNearClippingPlane();
 }
 
-void Camera3D::SetFarClippingPlane(float value)
+void Camera3D::SetFarClippingPlane(float distance)
 {
-  Internal::GetNativeCamera(*this).SetFarClippingPlane(value);
+  Internal::GetImpl(*this).SetFarClippingPlane(distance);
 }
 
 float Camera3D::GetFarClippingPlane() const
 {
-  return Internal::GetNativeCamera(*this).GetFarClippingPlane();
+  return Internal::GetImpl(*this).GetFarClippingPlane();
 }
 
-void Camera3D::SetTargetPosition(const Vector3& value)
+void Camera3D::SetTargetPosition(const Vector3& position)
 {
-  auto camera = Internal::GetNativeCamera(*this);
-  camera.SetType(Dali::Camera::LOOK_AT_TARGET);
-  camera.SetTargetPosition(value);
+  Internal::GetImpl(*this).SetTargetPosition(position);
 }
 
 Vector3 Camera3D::GetTargetPosition() const
 {
-  return Internal::GetNativeCamera(*this).GetTargetPosition();
+  return Internal::GetImpl(*this).GetTargetPosition();
 }
 
 void Camera3D::UseOrientation()
 {
-  Internal::GetNativeCamera(*this).SetType(Dali::Camera::FREE_LOOK);
+  Internal::GetImpl(*this).UseOrientation();
 }
 
 namespace Internal
@@ -135,8 +133,8 @@ Scene3D::Camera3D Camera3D::Wrap(CameraActor native)
   {
     return {};
   }
-  auto impl    = new Internal::Camera3D();
-  impl->native = native;
+  Dali::IntrusivePtr<Internal::Camera3D> impl(new Internal::Camera3D());
+  impl->mNative = native;
   Scene3D::Camera3D handle(*impl);
   handle.SetPosition(native.GetProperty<Vector3>(Actor::Property::POSITION));
   handle.SetOrientation(native.GetProperty<Quaternion>(Actor::Property::ORIENTATION));
@@ -145,15 +143,100 @@ Scene3D::Camera3D Camera3D::Wrap(CameraActor native)
   return handle;
 }
 
+void Camera3D::SetProjectionMode(Scene3D::Camera3D::ProjectionMode mode)
+{
+  mNative.SetProjectionMode(mode == Scene3D::Camera3D::ProjectionMode::PERSPECTIVE ? Dali::Camera::PERSPECTIVE_PROJECTION : Dali::Camera::ORTHOGRAPHIC_PROJECTION);
+}
+
+Scene3D::Camera3D::ProjectionMode Camera3D::GetProjectionMode() const
+{
+  return mNative.GetProjectionMode() == Dali::Camera::PERSPECTIVE_PROJECTION ? Scene3D::Camera3D::ProjectionMode::PERSPECTIVE : Scene3D::Camera3D::ProjectionMode::ORTHOGRAPHIC;
+}
+
+void Camera3D::SetFieldOfView(Radian radians)
+{
+  mNative.SetFieldOfView(radians);
+}
+
+Radian Camera3D::GetFieldOfView() const
+{
+  Dali::CameraActor camera = mNative;
+  return Radian(camera.GetFieldOfView());
+}
+
+void Camera3D::SetOrthographicSize(float size)
+{
+  mNative.SetProperty(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE, size);
+}
+
+float Camera3D::GetOrthographicSize() const
+{
+  return mNative.GetProperty<float>(DevelCameraActor::Property::ORTHOGRAPHIC_SIZE);
+}
+
+void Camera3D::SetAspectRatio(float ratio)
+{
+  mNative.SetAspectRatio(ratio);
+}
+
+float Camera3D::GetAspectRatio() const
+{
+  Dali::CameraActor camera = mNative;
+  return camera.GetAspectRatio();
+}
+
+void Camera3D::SetNearClippingPlane(float distance)
+{
+  mNative.SetNearClippingPlane(distance);
+}
+
+float Camera3D::GetNearClippingPlane() const
+{
+  Dali::CameraActor camera = mNative;
+  return camera.GetNearClippingPlane();
+}
+
+void Camera3D::SetFarClippingPlane(float distance)
+{
+  mNative.SetFarClippingPlane(distance);
+}
+
+float Camera3D::GetFarClippingPlane() const
+{
+  Dali::CameraActor camera = mNative;
+  return camera.GetFarClippingPlane();
+}
+
+void Camera3D::SetTargetPosition(const Vector3& position)
+{
+  mNative.SetType(Dali::Camera::LOOK_AT_TARGET);
+  mNative.SetTargetPosition(position);
+}
+
+Vector3 Camera3D::GetTargetPosition() const
+{
+  return mNative.GetTargetPosition();
+}
+
+void Camera3D::UseOrientation()
+{
+  mNative.SetType(Dali::Camera::FREE_LOOK);
+}
+
+Dali::CameraActor Camera3D::GetNativeCamera() const
+{
+  return mNative;
+}
+
 void Camera3D::OnInitialize()
 {
-  native.SetPosition(Vector3::ZERO);
-  native.SetOrientation(Quaternion());
-  native.SetParentOrigin(ParentOrigin::CENTER);
-  native.SetPivot(Pivot::CENTER);
+  mNative.SetPosition(Vector3::ZERO);
+  mNative.SetOrientation(Quaternion());
+  mNative.SetParentOrigin(ParentOrigin::CENTER);
+  mNative.SetPivot(Pivot::CENTER);
   Self().SetParentOrigin(ParentOrigin::CENTER);
   Self().SetPivot(Pivot::CENTER);
-  Self().Add(native);
+  Self().Add(mNative);
 }
 
 void Camera3D::OnSceneConnection(int32_t depth)
@@ -165,14 +248,14 @@ void Camera3D::OnSceneConnection(int32_t depth)
     auto scene = Scene3D::SceneView::DownCast(ancestor);
     if(scene)
     {
-      registeredScene = scene;
-      Scene3D::GetImpl(scene).AddCamera(native);
-      if(wasSelected && previousScene.GetHandle() == scene)
+      mRegisteredScene = scene;
+      Scene3D::GetImpl(scene).AddCamera(mNative);
+      if(mWasSelected && mPreviousScene.GetHandle() == scene)
       {
-        scene.SelectCamera(native.GetName());
+        scene.SelectCamera(mNative.GetName());
       }
-      wasSelected = false;
-      previousScene.Reset();
+      mWasSelected = false;
+      mPreviousScene.Reset();
       break;
     }
     ancestor = ancestor.GetParent();
@@ -181,27 +264,27 @@ void Camera3D::OnSceneConnection(int32_t depth)
 
 void Camera3D::OnSceneDisconnection()
 {
-  auto scene    = Scene3D::SceneView::DownCast(registeredScene.GetHandle());
-  previousScene = registeredScene;
-  wasSelected   = scene && Scene3D::GetImpl(scene).GetSelectedCamera() == native;
-  registeredScene.Reset();
+  auto scene     = Scene3D::SceneView::DownCast(mRegisteredScene.GetHandle());
+  mPreviousScene = mRegisteredScene;
+  mWasSelected   = scene && Scene3D::GetImpl(scene).GetSelectedCamera() == mNative;
+  mRegisteredScene.Reset();
   if(scene)
   {
-    Scene3D::GetImpl(scene).RemoveCamera(native);
+    Scene3D::GetImpl(scene).RemoveCamera(mNative);
   }
 }
 
 void Camera3D::OnPropertySet(Property::Index index, const Property::Value& value)
 {
-  if(index == Actor::Property::NAME && native)
+  if(index == Actor::Property::NAME && mNative)
   {
-    native.SetName(value.Get<Dali::String>());
+    mNative.SetName(value.Get<Dali::String>());
   }
 }
-} //namespace Internal
-} //namespace Dali::Ui::Scene3D
+} // namespace Internal
+} // namespace DALI_NAMESPACE::Ui::Scene3D
 
-namespace Dali::Ui::Scene3D::Internal
+namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 namespace
 {
@@ -212,5 +295,5 @@ BaseHandle CreateCamera3D()
 
 DALI_TYPE_REGISTRATION_BEGIN(Scene3D::Camera3D, Scene3D::View3D, CreateCamera3D);
 DALI_TYPE_REGISTRATION_END()
-} //namespace
-} //namespace Dali::Ui::Scene3D::Internal
+} // namespace
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

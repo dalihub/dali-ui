@@ -32,12 +32,12 @@ int GetPhysicalOrientation(Window)
 using namespace Dali;
 using namespace Dali::Ui::Scene3D;
 
-void utc_dali_scene3d_startup(void)
+void utc_dali_ui_scene3d_startup(void)
 {
   test_return_value = TET_UNDEF;
 }
 
-void utc_dali_scene3d_cleanup(void)
+void utc_dali_ui_scene3d_cleanup(void)
 {
   test_return_value = TET_PASS;
 }

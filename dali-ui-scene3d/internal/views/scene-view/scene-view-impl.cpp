@@ -124,15 +124,31 @@ SceneView::~SceneView()
 
 Dali::Ui::Scene3D::SceneView SceneView::New()
 {
-  SceneView* impl = new SceneView();
+  IntrusivePtr<SceneView> impl(new SceneView());
 
-  Dali::Ui::Scene3D::SceneView handle = Dali::Ui::Scene3D::SceneView(*impl);
+  Dali::Ui::Scene3D::SceneView handle(*impl);
 
   // Second-phase init of the implementation
   // This can only be done after the CustomActor connection has been made...
   impl->Initialize();
 
   return handle;
+}
+
+void SceneView::AddCamera(Scene3D::Camera3D camera)
+{
+  DALI_ASSERT_ALWAYS(camera);
+  Actor self     = Self();
+  Actor ancestor = camera.GetParent();
+  while(ancestor && ancestor != self)
+  {
+    ancestor = ancestor.GetParent();
+  }
+  if(!ancestor)
+  {
+    self.Add(camera);
+  }
+  AddCamera(Internal::GetNativeCamera(camera));
 }
 
 bool SceneView::AddCamera(CameraActor camera)
@@ -151,6 +167,24 @@ bool SceneView::AddCamera(CameraActor camera)
     mCameras.push_back(camera);
   }
   return true;
+}
+
+void SceneView::RemoveCamera(Scene3D::Camera3D camera)
+{
+  auto native = Internal::GetNativeCamera(camera);
+  if(!native || native == GetCamera(0u))
+  {
+    return;
+  }
+  if(std::find(mCameras.begin(), mCameras.end(), native) == mCameras.end())
+  {
+    return;
+  }
+  RemoveCamera(native);
+  if(camera)
+  {
+    camera.Unparent();
+  }
 }
 
 void SceneView::RemoveCamera(CameraActor camera)
@@ -239,7 +273,7 @@ void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dal
   RegisterCameraTransition(GetCamera(index), durationSeconds, alphaFunction);
 }
 
-void SceneView::StartCameraTransition(std::string name, float durationSeconds, Dali::AlphaFunction alphaFunction)
+void SceneView::StartCameraTransition(const std::string& name, float durationSeconds, Dali::AlphaFunction alphaFunction)
 {
   RegisterCameraTransition(GetCamera(name), durationSeconds, alphaFunction);
 }
@@ -856,12 +890,6 @@ void SceneView::OnCaptureFailedIdle()
   mFailedCaptureCallbacks = nullptr;
 }
 
-} // namespace Internal
-} // namespace Scene3D
-} //namespace DALI_NAMESPACE::Ui
-
-namespace Dali::Ui::Scene3D::Internal
-{
 void SceneView::OnSizeSet(const Vector3& size)
 {
   Ui::ViewImpl::OnSizeSet(size);
@@ -871,4 +899,7 @@ void SceneView::OnSizeSet(const Vector3& size)
   }
   UpdateRenderTask();
 }
-} //namespace Dali::Ui::Scene3D::Internal
+
+} // namespace Internal
+} // namespace Scene3D
+} // namespace DALI_NAMESPACE::Ui

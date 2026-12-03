@@ -70,44 +70,12 @@ SceneView::SceneView(Dali::Internal::CustomActor* internal)
 
 void SceneView::AddCamera(Scene3D::Camera3D camera)
 {
-  DALI_ASSERT_ALWAYS(camera);
-  auto ancestor = camera.GetParent();
-  while(ancestor && ancestor != *this)
-  {
-    ancestor = ancestor.GetParent();
-  }
-  if(!ancestor)
-  {
-    Actor::Add(camera);
-  }
-  GetImpl(*this).AddCamera(Internal::GetNativeCamera(camera));
+  GetImpl(*this).AddCamera(camera);
 }
 
 void SceneView::RemoveCamera(Scene3D::Camera3D camera)
 {
-  auto native = Internal::GetNativeCamera(camera);
-  if(!native || native == GetImpl(*this).GetCamera(0u))
-  {
-    return;
-  }
-  bool registered = false;
-  for(uint32_t i = 0; i < GetCameraCount(); ++i)
-  {
-    if(GetImpl(*this).GetCamera(i) == native)
-    {
-      registered = true;
-      break;
-    }
-  }
-  if(!registered)
-  {
-    return;
-  }
-  GetImpl(*this).RemoveCamera(Internal::GetNativeCamera(camera));
-  if(camera)
-  {
-    camera.Unparent();
-  }
+  GetImpl(*this).RemoveCamera(camera);
 }
 
 uint32_t SceneView::GetCameraCount() const
@@ -145,7 +113,7 @@ void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dal
   GetImpl(*this).StartCameraTransition(index, durationSeconds, alphaFunction);
 }
 
-void SceneView::StartCameraTransition(Dali::String name, float durationSeconds, Dali::AlphaFunction alphaFunction)
+void SceneView::StartCameraTransition(const Dali::String& name, float durationSeconds, Dali::AlphaFunction alphaFunction)
 {
   GetImpl(*this).StartCameraTransition(ToStdString(name), durationSeconds, alphaFunction);
 }

@@ -22,7 +22,7 @@
 #include <dali/public-api/actors/custom-actor.h>
 #include <dali/public-api/signals/dali-signal.h>
 
-namespace Dali::Ui::Scene3D
+namespace DALI_NAMESPACE::Ui::Scene3D
 {
 namespace Internal
 {
@@ -164,14 +164,14 @@ public: // Not intended for application developers
    *
    * @param[in] implementation The View3D implementation
    */
-  DALI_INTERNAL View3D(Internal::View3D& implementation);
+  explicit DALI_INTERNAL View3D(Internal::View3D& implementation);
 
   /**
    * @brief Allows the creation of this View3D from an Internal::CustomActor pointer.
    *
    * @param[in] internal A pointer to the internal CustomActor
    */
-  DALI_INTERNAL View3D(Dali::Internal::CustomActor* internal);
+  explicit DALI_INTERNAL View3D(Dali::Internal::CustomActor* internal);
 
   template<typename T, typename I>
   DALI_INTERNAL static T DownCast(BaseHandle handle)
@@ -191,4 +191,4 @@ public: // Not intended for application developers
   }
   /// @endcond
 };
-} //namespace Dali::Ui::Scene3D
+} // namespace DALI_NAMESPACE::Ui::Scene3D

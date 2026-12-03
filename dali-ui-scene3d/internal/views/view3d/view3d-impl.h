@@ -20,9 +20,9 @@
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali/public-api/signals/connection-tracker.h>
 
-namespace Dali::Ui::Scene3D::Internal
+namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
-class DALI_UI_SCENE3D_API View3D : public CustomActorImpl, public ConnectionTracker
+class View3D : public CustomActorImpl, public ConnectionTracker
 {
 public:
   void Initialize();
@@ -62,10 +62,15 @@ public:
     return true;
   }
 
-  void                                     SetResourceReady();
-  Scene3D::View3D::ResourceReadySignalType readySignal;
+  void SetResourceReady();
+
+  Scene3D::View3D::ResourceReadySignalType& ResourceReadySignal();
 
 protected:
+  View3D()           = default;
   ~View3D() override = default;
+
+private:
+  Scene3D::View3D::ResourceReadySignalType mResourceReadySignal;
 };
-} //namespace Dali::Ui::Scene3D::Internal
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

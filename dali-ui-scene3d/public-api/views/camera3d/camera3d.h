@@ -20,7 +20,7 @@
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali/public-api/math/radian.h>
 
-namespace Dali::Ui::Scene3D
+namespace DALI_NAMESPACE::Ui::Scene3D
 {
 namespace Internal
 {
@@ -257,14 +257,14 @@ public: // Not intended for application developers
    *
    * @param[in] impl The Camera3D implementation
    */
-  DALI_INTERNAL Camera3D(Internal::Camera3D& impl);
+  explicit DALI_INTERNAL Camera3D(Internal::Camera3D& impl);
 
   /**
    * @brief Allows the creation of this Camera3D from an Internal::CustomActor pointer.
    *
    * @param[in] impl A pointer to the internal CustomActor
    */
-  DALI_INTERNAL Camera3D(Dali::Internal::CustomActor* impl);
+  explicit DALI_INTERNAL Camera3D(Dali::Internal::CustomActor* impl);
   /// @endcond
 };
-} //namespace Dali::Ui::Scene3D
+} // namespace DALI_NAMESPACE::Ui::Scene3D

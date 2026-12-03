@@ -20,7 +20,7 @@
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali/public-api/animation/alpha-function.h>
 
-namespace Dali::Ui::Scene3D
+namespace DALI_NAMESPACE::Ui::Scene3D
 {
 namespace Internal
 {
@@ -211,7 +211,7 @@ public: // Camera Management
    * @param[in] durationSeconds The transition duration in seconds
    * @param[in] alphaFunction The easing alpha function for the transition animation
    */
-  void StartCameraTransition(Dali::String name, float durationSeconds, Dali::AlphaFunction alphaFunction = AlphaFunction::DEFAULT);
+  void StartCameraTransition(const Dali::String& name, float durationSeconds, Dali::AlphaFunction alphaFunction = AlphaFunction::DEFAULT);
 
 public: // Not intended for application developers
   /// @cond internal
@@ -220,14 +220,14 @@ public: // Not intended for application developers
    *
    * @param[in] implementation The SceneView implementation
    */
-  DALI_INTERNAL SceneView(Internal::SceneView& implementation);
+  explicit DALI_INTERNAL SceneView(Internal::SceneView& implementation);
 
   /**
    * @brief Allows the creation of this SceneView from an Internal::CustomActor pointer.
    *
    * @param[in] internal A pointer to the internal CustomActor
    */
-  DALI_INTERNAL SceneView(Dali::Internal::CustomActor* internal);
+  explicit DALI_INTERNAL SceneView(Dali::Internal::CustomActor* internal);
   /// @endcond
 };
-} //namespace Dali::Ui::Scene3D
+} // namespace DALI_NAMESPACE::Ui::Scene3D

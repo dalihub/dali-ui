@@ -22,20 +22,45 @@
 #include <dali/public-api/actors/camera-actor.h>
 #include <dali/public-api/object/weak-handle.h>
 
-namespace Dali::Ui::Scene3D::Internal
+namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 class Camera3D : public View3D
 {
 public:
   static Scene3D::Camera3D Wrap(Dali::CameraActor native);
-  void                     OnInitialize() override;
-  void                     OnSceneConnection(int32_t depth) override;
-  void                     OnSceneDisconnection() override;
-  void                     OnPropertySet(Property::Index index, const Property::Value& value) override;
-  Dali::CameraActor        native;
-  WeakHandle<Actor>        registeredScene;
-  WeakHandle<Actor>        previousScene;
-  bool                     wasSelected{false};
+
+  void                              SetProjectionMode(Scene3D::Camera3D::ProjectionMode mode);
+  Scene3D::Camera3D::ProjectionMode GetProjectionMode() const;
+  void                              SetFieldOfView(Radian radians);
+  Radian                            GetFieldOfView() const;
+  void                              SetOrthographicSize(float size);
+  float                             GetOrthographicSize() const;
+  void                              SetAspectRatio(float ratio);
+  float                             GetAspectRatio() const;
+  void                              SetNearClippingPlane(float distance);
+  float                             GetNearClippingPlane() const;
+  void                              SetFarClippingPlane(float distance);
+  float                             GetFarClippingPlane() const;
+  void                              SetTargetPosition(const Vector3& position);
+  Vector3                           GetTargetPosition() const;
+  void                              UseOrientation();
+
+  Dali::CameraActor GetNativeCamera() const;
+
+  void OnInitialize() override;
+  void OnSceneConnection(int32_t depth) override;
+  void OnSceneDisconnection() override;
+  void OnPropertySet(Property::Index index, const Property::Value& value) override;
+
+protected:
+  Camera3D()           = default;
+  ~Camera3D() override = default;
+
+private:
+  Dali::CameraActor mNative;
+  WeakHandle<Actor> mRegisteredScene;
+  WeakHandle<Actor> mPreviousScene;
+  bool              mWasSelected{false};
 };
 
 inline Camera3D& GetImpl(const Scene3D::Camera3D& camera)
@@ -45,11 +70,11 @@ inline Camera3D& GetImpl(const Scene3D::Camera3D& camera)
 
 inline Dali::CameraActor GetNativeCamera(const Scene3D::Camera3D& camera)
 {
-  return camera ? GetImpl(camera).native : Dali::CameraActor();
+  return camera ? GetImpl(camera).GetNativeCamera() : Dali::CameraActor();
 }
 
 inline Scene3D::Camera3D GetPublicCamera(Dali::CameraActor camera)
 {
   return camera ? Scene3D::Camera3D::DownCast(camera.GetParent()) : Scene3D::Camera3D();
 }
-} //namespace Dali::Ui::Scene3D::Internal
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

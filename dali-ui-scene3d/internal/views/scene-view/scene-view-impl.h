@@ -56,27 +56,6 @@ using SceneViewTransitionSignal = Signal<void(Scene3D::SceneView)>;
  */
 class SceneView : public Dali::Ui::ViewImpl, public Dali::Integration::Processor
 {
-private:
-  /**
-   * Data to store Capture related objects.
-   */
-  struct CaptureData
-  {
-    int32_t             mStartTick;
-    int32_t             mCaptureId;                        // Unique Key to distinguish requested Captures.
-    float               mCaptureCameraOriginalAspectRatio; // Original AspectRatio of the input cameras
-    Dali::Ui::ImageUrl  mCaptureUrl;                       // URL for first captured buffer, but it is Y-inverted.
-    Dali::Ui::ImageView mCaptureImageView;                 // ImageView to draw first capture buffer to be transferred as input for invert.
-    Dali::CameraActor   mCaptureCamera;                    // CameraActor to draw first capture buffer
-    Dali::RenderTask    mCaptureTask;                      // RenderTask that is used to capture first buffer.
-    Dali::Texture       mCaptureTexture;                   // First Captured texture, but it is Y-inverted.
-    Dali::FrameBuffer   mCaptureFrameBuffer;               // First Captured FBO, but it is Y-inverted.
-    Dali::CameraActor   mCaptureInvertCamera;              // CameraActor to invert first captured buffer by second pass.
-    Dali::RenderTask    mCaptureInvertTask;                // RenderTask to invert first captured buffer.
-    Dali::Texture       mCaptureInvertTexture;             // Result texture of second pass. This is final Texture result.
-    Dali::FrameBuffer   mCaptureInvertFrameBuffer;         // FBO for firnal Texture result
-  };
-
 public:
   /**
    * @brief Creates a new SceneView.
@@ -88,7 +67,17 @@ public:
   /**
    * @copydoc SceneView::AddCamera()
    */
+  void AddCamera(Scene3D::Camera3D camera);
+
+  /**
+   * @copydoc SceneView::AddCamera()
+   */
   bool AddCamera(Dali::CameraActor camera);
+
+  /**
+   * @copydoc SceneView::RemoveCamera()
+   */
+  void RemoveCamera(Scene3D::Camera3D camera);
 
   /**
    * @copydoc SceneView::RemoveCamera()
@@ -133,7 +122,7 @@ public:
   /**
    * @copydoc SceneView::StartCameraTransition()
    */
-  void StartCameraTransition(std::string name, float durationSeconds, Dali::AlphaFunction alphaFunction);
+  void StartCameraTransition(const std::string& name, float durationSeconds, Dali::AlphaFunction alphaFunction);
 
   /**
    * @copydoc SceneView::Capture()
@@ -176,9 +165,28 @@ protected:
   /**
    * A reference counted object may only be deleted by calling Unreference()
    */
-  virtual ~SceneView();
+  ~SceneView() override;
 
 private:
+  /**
+   * Data to store Capture related objects.
+   */
+  struct CaptureData
+  {
+    int32_t             mStartTick;
+    int32_t             mCaptureId;                        // Unique Key to distinguish requested Captures.
+    float               mCaptureCameraOriginalAspectRatio; // Original AspectRatio of the input cameras
+    Dali::Ui::ImageUrl  mCaptureUrl;                       // URL for first captured buffer, but it is Y-inverted.
+    Dali::Ui::ImageView mCaptureImageView;                 // ImageView to draw first capture buffer to be transferred as input for invert.
+    Dali::CameraActor   mCaptureCamera;                    // CameraActor to draw first capture buffer
+    Dali::RenderTask    mCaptureTask;                      // RenderTask that is used to capture first buffer.
+    Dali::Texture       mCaptureTexture;                   // First Captured texture, but it is Y-inverted.
+    Dali::FrameBuffer   mCaptureFrameBuffer;               // First Captured FBO, but it is Y-inverted.
+    Dali::CameraActor   mCaptureInvertCamera;              // CameraActor to invert first captured buffer by second pass.
+    Dali::RenderTask    mCaptureInvertTask;                // RenderTask to invert first captured buffer.
+    Dali::Texture       mCaptureInvertTexture;             // Result texture of second pass. This is final Texture result.
+    Dali::FrameBuffer   mCaptureInvertFrameBuffer;         // FBO for final Texture result
+  };
   /**
    * @copydoc CustomActorImpl::OnSceneConnection()
    */
@@ -289,6 +297,11 @@ private:
    */
   void OnCaptureFailedIdle();
 
+  /**
+   * @brief Gets the multi-sampling level for the current scene holder.
+   */
+  uint8_t GetSceneMultiSamplingLevel() const;
+
 private: // Implementation of Processor
   /**
    * @copydoc Dali::Integration::Processor::Process()
@@ -316,7 +329,6 @@ private: // Implementation of Processor
   Dali::RenderTask                                    mRenderTask;
   Layer                                               mRootLayer;
   int32_t                                             mWindowOrientation{0};
-  uint8_t                                             GetSceneMultiSamplingLevel() const;
   Dali::Ui::Scene3D::Internal::SceneViewCaptureSignal mCaptureFinishedSignal;
   std::vector<int32_t>                                mFailedCaptureRequests;
   CallbackBase*                                       mFailedCaptureCallbacks{nullptr};
