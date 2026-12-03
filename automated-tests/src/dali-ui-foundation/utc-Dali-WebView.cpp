@@ -2649,9 +2649,9 @@ public:
   bool SetResponseStatus(int32_t, const std::string&) override { return true; }
   bool AddResponseHeader(const std::string&, const std::string&) override { return true; }
   bool AddResponseHeaders(const Dali::Property::Map&) override { return true; }
-  bool SetResponse(const std::string&, const uint8_t*, size_t) override { return true; }
-  bool SetResponseBody(const uint8_t*, size_t) override { return true; }
-  bool WriteResponseChunk(const uint8_t*, size_t length) override { return length != 0; }
+  bool SetResponse(const std::string&, const uint8_t*, uint32_t) override { return true; }
+  bool SetResponseBody(const uint8_t*, uint32_t) override { return true; }
+  bool WriteResponseChunk(const uint8_t*, uint32_t length) override { return length != 0; }
 };
 
 class RecordingAsyncRequest : public TestAsyncRequest
@@ -2688,18 +2688,18 @@ public:
     headers = values;
     return result;
   }
-  bool SetResponse(const std::string& values, const uint8_t* body, size_t length) override
+  bool SetResponse(const std::string& values, const uint8_t* body, uint32_t length) override
   {
     responseHeaders = values;
     return SetResponseBody(body, length);
   }
-  bool SetResponseBody(const uint8_t* body, size_t length) override
+  bool SetResponseBody(const uint8_t* body, uint32_t length) override
   {
     responseBody.clear();
     if(length) responseBody.assign(body, body + length);
     return result;
   }
-  bool WriteResponseChunk(const uint8_t* body, size_t length) override
+  bool WriteResponseChunk(const uint8_t* body, uint32_t length) override
   {
     chunks.emplace_back();
     if(length) chunks.back().assign(body, body + length);

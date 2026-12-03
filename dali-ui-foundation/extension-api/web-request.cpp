@@ -89,17 +89,17 @@ bool WebRequest::AddResponseHeaders(const Dali::Property::Map& headers)
   return mImpl && mImpl->request && mImpl->request->AddResponseHeaders(headers);
 }
 
-bool WebRequest::SetResponse(const Dali::String& headers, const uint8_t* body, size_t length)
+bool WebRequest::SetResponse(const Dali::String& headers, const uint8_t* body, uint32_t length)
 {
   return mImpl && mImpl->request && mImpl->request->SetResponse(headers.CStr(), body, length);
 }
 
-bool WebRequest::SetResponseBody(const uint8_t* body, size_t length)
+bool WebRequest::SetResponseBody(const uint8_t* body, uint32_t length)
 {
   return mImpl && mImpl->request && mImpl->request->SetResponseBody(body, length);
 }
 
-bool WebRequest::WriteResponseChunk(const uint8_t* body, size_t length)
+bool WebRequest::WriteResponseChunk(const uint8_t* body, uint32_t length)
 {
   return mImpl && mImpl->request && mImpl->request->WriteResponseChunk(body, length);
 }
