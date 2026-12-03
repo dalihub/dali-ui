@@ -15,8 +15,8 @@
  *
  */
 
-#include <dali-ui/dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
-#include <dali-ui/dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
 

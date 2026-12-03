@@ -17,7 +17,7 @@
  *
  */
 
-#include <dali-ui/dali-ui-scene3d/public-api/views/view3d/view3d.h>
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali/public-api/signals/connection-tracker.h>
 
 namespace Dali::Ui::Scene3D::Internal

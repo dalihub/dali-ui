@@ -18,10 +18,10 @@
  */
 
 // EXTERNAL INCLUDES
-#include <dali-ui/dali-ui-foundation/dali-ui-foundation.h>
+#include <dali-ui-foundation/dali-ui-foundation.h>
 #include <dali/dali.h>
 
 // INTERNAL INCLUDES
-#include <dali-ui/dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
-#include <dali-ui/dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
-#include <dali-ui/dali-ui-scene3d/public-api/views/view3d/view3d.h>
+#include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>

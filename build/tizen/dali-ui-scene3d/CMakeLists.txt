@@ -22,8 +22,6 @@ set(scene3d_dir "${SCENE3D_REPO_ROOT}/dali-ui-scene3d")
 # ---------------------------------------------------------
 # 2. Collect and filter source files
 # ---------------------------------------------------------
-file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/include/dali-ui")
-file(CREATE_LINK "${scene3d_dir}" "${CMAKE_CURRENT_BINARY_DIR}/include/dali-ui/dali-ui-scene3d" SYMBOLIC COPY_ON_ERROR)
 file(GLOB_RECURSE SCENE3D_SOURCES CONFIGURE_DEPENDS "${scene3d_dir}/*.cpp")
 list(FILTER SCENE3D_SOURCES EXCLUDE REGEX "/generated/")
 
@@ -37,13 +35,17 @@ add_library(${PROJECT_LIB_NAME} SHARED ${SCENE3D_SOURCES})
 # ---------------------------------------------------------
 target_include_directories(${PROJECT_LIB_NAME}
   PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/include>
-    $<INSTALL_INTERFACE:include>
+    $<BUILD_INTERFACE:${ROOT_SRC_DIR}>
+    $<INSTALL_INTERFACE:${DALI_EXPORT_INCLUDE_DIR}>
   PRIVATE
-    "${SCENE3D_REPO_ROOT}"
+    ${DALICORE_INCLUDE_DIRS}
+    ${DALIADAPTOR_INCLUDE_DIRS}
+    ${DALIUI_INCLUDE_DIRS}
+    ${VCPKG_INCLUDE_DIR}
+    ${INCLUDE_DIR}
 )
 target_compile_definitions(${PROJECT_LIB_NAME} PRIVATE
-  DALI_SCENE3D_IMAGE_DIR="${CMAKE_INSTALL_FULL_DATADIR}/dali/ui/images"
+  DALI_SCENE3D_IMAGE_DIR="${dataReadOnlyDir}/ui/images/"
   BUILDING_DALI_UI_SCENE3D
   $<$<CONFIG:Debug>:DEBUG_ENABLED>
 )
@@ -61,8 +63,23 @@ target_link_options(${PROJECT_LIB_NAME} PRIVATE -Wl,--no-undefined)
 # ---------------------------------------------------------
 # 6. Install configuration and pkg-config generation
 # ---------------------------------------------------------
-install(TARGETS ${PROJECT_LIB_NAME} LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR})
-install(DIRECTORY "${scene3d_dir}/public-api" DESTINATION include/dali-ui/dali-ui-scene3d FILES_MATCHING PATTERN "*.h")
-install(FILES "${scene3d_dir}/dali-ui-scene3d.h" DESTINATION include/dali-ui/dali-ui-scene3d)
-configure_file("${CMAKE_CURRENT_LIST_DIR}/dali-ui-scene3d.pc.in" "${PROJECT_LIB_NAME}.pc" @ONLY)
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_LIB_NAME}.pc" DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+install(TARGETS ${PROJECT_LIB_NAME}
+  LIBRARY DESTINATION ${DALI_UI_INSTALL_LIB_DIR}
+  ARCHIVE DESTINATION ${DALI_UI_INSTALL_LIB_DIR}
+  RUNTIME DESTINATION ${DALI_UI_INSTALL_BIN_DIR}
+)
+
+set(PROJECT_INCLUDE_DIR ${INCLUDE_DIR}/${PROJECT_NAME})
+install(DIRECTORY "${scene3d_dir}/public-api/"
+  DESTINATION ${PROJECT_INCLUDE_DIR}/public-api
+  FILES_MATCHING PATTERN "*.h"
+)
+install(FILES "${scene3d_dir}/dali-ui-scene3d.h"
+  DESTINATION ${PROJECT_INCLUDE_DIR}
+)
+
+if(ENABLE_PKG_CONFIGURE)
+  set(PKG_CFG_FILE "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_LIB_NAME}.pc")
+  configure_file("${CMAKE_CURRENT_LIST_DIR}/dali-ui-scene3d.pc.in" "${PKG_CFG_FILE}" @ONLY)
+  install(FILES "${PKG_CFG_FILE}" DESTINATION ${LIB_DIR}/pkgconfig)
+endif()

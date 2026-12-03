@@ -17,8 +17,8 @@
  *
  */
 
-#include <dali-ui/dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
-#include <dali-ui/dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
+#include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali/public-api/actors/camera-actor.h>
 #include <dali/public-api/object/weak-handle.h>
 

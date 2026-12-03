@@ -15,8 +15,8 @@
  *
  */
 
-#include <dali-ui/dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
-#include <dali-ui/dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
+#include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
+#include <dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
 #include <dali/devel-api/actors/camera-actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
 

@@ -17,7 +17,7 @@
  *
  */
 #include <dali-ui-foundation/public-api/views/view.h>
-#include <dali-ui/dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali/public-api/animation/alpha-function.h>
 
 namespace Dali::Ui::Scene3D

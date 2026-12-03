@@ -38,7 +38,7 @@
 #include <vector>
 
 // INTERNAL INCLUDES
-#include <dali-ui/dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
 namespace DALI_NAMESPACE::Ui
 {

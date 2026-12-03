@@ -16,7 +16,7 @@
  */
 
 #include <dali.h>
-#include <dali-ui/dali-ui-scene3d/dali-ui-scene3d.h>
+#include <dali-ui-scene3d/dali-ui-scene3d.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali/devel-api/adaptor-framework/window-devel.h>
 

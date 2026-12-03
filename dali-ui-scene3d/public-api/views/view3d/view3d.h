@@ -17,7 +17,7 @@
  *
  */
 
-#include <dali-ui/dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
+#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 #include <dali/public-api/actors/custom-actor-impl.h>
 #include <dali/public-api/actors/custom-actor.h>
 #include <dali/public-api/signals/dali-signal.h>
