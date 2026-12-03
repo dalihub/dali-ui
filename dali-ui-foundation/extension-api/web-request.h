@@ -21,7 +21,6 @@
 #include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/common/unique-ptr.h>
 #include <dali/public-api/object/property-map.h>
-#include <cstddef>
 #include <cstdint>
 
 namespace DALI_NAMESPACE
@@ -191,9 +190,9 @@ public:
    * May be called from a worker thread. The header and body buffers may be
    * released or reused after this call returns.
    *
-   * A null body with nonzero length, or an out-of-range length, is rejected
-   * without ending response handling. Corrected arguments may be retried
-   * while the request still accepts a complete response.
+   * A null body with nonzero length is rejected without ending response
+   * handling. Corrected arguments may be retried while the request still
+   * accepts a complete response.
    * HTTP header syntax is not validated.
    *
    * Once submission is attempted, the response cannot be modified or
@@ -201,12 +200,12 @@ public:
    * @SINCE_3_0.3
    * @param[in] headers Serialized HTTP headers with CRLF lines and final empty line
    * @param[in] body Binary body, or null for an empty body
-   * @param[in] length Body length in bytes, within uint32_t range
+   * @param[in] length Body length in bytes
    * @return True if submitted; false for invalid arguments, an unavailable
    * request, or submission failure. True does not guarantee delivery.
    * @supported TIZEN_CHROMIUM
    */
-  bool SetResponse(const Dali::String& headers, const uint8_t* body, size_t length);
+  bool SetResponse(const Dali::String& headers, const uint8_t* body, uint32_t length);
 
   /**
    * @brief Responds with the complete body using the previously configured status and headers.
@@ -214,20 +213,20 @@ public:
    * May be called from a worker thread. The body buffer may be released or
    * reused after this call returns.
    *
-   * A null body with nonzero length, or an out-of-range length, is rejected
-   * without ending response handling. Corrected arguments may be retried
-   * while the request still accepts a complete response.
+   * A null body with nonzero length is rejected without ending response
+   * handling. Corrected arguments may be retried while the request still
+   * accepts a complete response.
    *
    * Once submission is attempted, the response cannot be modified or
    * resubmitted, even if submission fails. Cannot be used with chunked responses.
    * @SINCE_3_0.3
    * @param[in] body Binary body, or null for an empty body
-   * @param[in] length Body length in bytes, within uint32_t range
+   * @param[in] length Body length in bytes
    * @return True if submitted; false for invalid arguments, an unavailable
    * request, or submission failure. True does not guarantee delivery.
    * @supported TIZEN_CHROMIUM
    */
-  bool SetResponseBody(const uint8_t* body, size_t length);
+  bool SetResponseBody(const uint8_t* body, uint32_t length);
 
   /**
    * @brief Writes a response body chunk after the interception callback has returned.
@@ -235,17 +234,17 @@ public:
    * May be called from a worker thread. The buffer may be released or reused
    * after this call returns. Status and headers cannot be changed after the
    * first nonempty chunk.
-   * Invalid body/length combinations and out-of-range lengths are rejected
-   * without ending response handling. A failure while writing stops further
+   * Invalid body/length combinations are rejected without ending response
+   * handling. A failure while writing stops further
    * writes. Finishing with a null body and length 0 also returns false.
    * @SINCE_3_0.3
    * @param[in] body Chunk data; pass null with length 0 to finish
-   * @param[in] length Chunk length in bytes, within uint32_t range
+   * @param[in] length Chunk length in bytes
    * @return True if the chunk was accepted; false if rejected, writing stopped,
    * or the response finished. True does not guarantee delivery.
    * @supported TIZEN_CHROMIUM
    */
-  bool WriteResponseChunk(const uint8_t* body, size_t length);
+  bool WriteResponseChunk(const uint8_t* body, uint32_t length);
 
 private:
   friend class Integration::WebProfileImpl;
