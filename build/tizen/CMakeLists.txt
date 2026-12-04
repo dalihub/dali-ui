@@ -23,11 +23,6 @@ SET(DALI_DATA_DIR_NAME "dali${DALI_API_MAJOR}")
 SET(DALI_WIDGET_VIEWER_NAME "dali${DALI_API_MAJOR}-widget-viewer")
 INCLUDE(${CMAKE_CURRENT_SOURCE_DIR}/dali-legacy-aliases.cmake)
 
-# Enable shadow errors for GNU builds; validate other compilers separately.
-IF(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-  ADD_COMPILE_OPTIONS(-Werror=shadow)
-ENDIF()
-
 SET(CMAKE_C_STANDARD 99)
 SET(CMAKE_CXX_STANDARD 17)
 SET(GCC_COMPILER_VERSION_REQUIRED "6")
@@ -283,6 +278,29 @@ ELSE()
   CHECK_CXX_COMPILER_FLAG(-Wno-enum-compare-switch HAVE_NO_ENUM_COMPARE_SWITCH)
   IF(HAVE_NO_ENUM_COMPARE_SWITCH)
     ADD_COMPILE_OPTIONS($<$<COMPILE_LANGUAGE:CXX>:-Wno-enum-compare-switch>)
+  ENDIF()
+
+  # Apply the warning policy used by the packaging build to local builds.
+  ADD_COMPILE_OPTIONS(
+    -Werror
+    -Wcast-align
+    -Wshadow
+    -Wcast-function-type
+    -Wmissing-field-initializers
+    -Wshift-negative-value
+    -Wno-unused-parameter
+    -Wno-ignored-qualifiers
+    $<$<COMPILE_LANGUAGE:C>:-Woverride-init>
+    $<$<COMPILE_LANGUAGE:C>:-Wsign-compare>
+    $<$<COMPILE_LANGUAGE:CXX>:-Wnon-virtual-dtor>
+    $<$<COMPILE_LANGUAGE:CXX>:-Wdeprecated-copy>
+    $<$<COMPILE_LANGUAGE:CXX>:-Wno-narrowing>
+  )
+  IF(CMAKE_C_COMPILER_ID STREQUAL "GNU")
+    ADD_COMPILE_OPTIONS($<$<COMPILE_LANGUAGE:C>:-Wclobbered> $<$<COMPILE_LANGUAGE:C>:-Wold-style-declaration>)
+  ENDIF()
+  IF(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    ADD_COMPILE_OPTIONS($<$<COMPILE_LANGUAGE:CXX>:-Wclobbered>)
   ENDIF()
 ENDIF()
 
