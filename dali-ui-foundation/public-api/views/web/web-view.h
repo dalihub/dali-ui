@@ -107,7 +107,6 @@ public:
    * @brief Specifies the rendering path selected when creating a WebView.
    * Each WebView selects its rendering mode independently. The mode cannot be changed after creation.
    * @SINCE_3_0.2
-   * @note Only NATIVE_IMAGE is currently available on the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -125,7 +124,6 @@ public:
     /**
      * @brief Requires backend support and a GLES window target with resource-context support.
      * @SINCE_3_0.2
-     * @note No current backend supports this rendering mode.
      * @supported None
      */
     DIRECT_RENDERING
@@ -141,7 +139,6 @@ public: // Callback types
 
   /// @brief Callback for JavaScript alert dialog.
   /// @SINCE_3_0.0
-  /// @note LWE delivers alert notifications without using the callback return value.
   /// @supported TIZEN_CHROMIUM
   /// @supported TIZEN_LWE
   /// @supported WINDOWS_LWE
@@ -889,7 +886,7 @@ public: // Actions
    *
    * @SINCE_3_0.0
    * @param[in] keyEvent The key event to feed
-   * @return True if the event was consumed by the web engine
+   * @return The backend key delivery result as defined by that web engine, or false if unavailable
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1035,7 +1032,6 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback for alert dialogs
-   * @note LWE delivers alert notifications without using the callback return value.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1289,7 +1285,6 @@ public:
    * @SINCE_3_0.2
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
-   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1305,7 +1300,6 @@ public:
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
    * @pre The profile is initialized.
-   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE

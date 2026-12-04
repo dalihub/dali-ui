@@ -54,6 +54,13 @@ public:
   void         SetExtraFeatureEnabled(const Dali::String& feature, bool enabled);
   bool         IsExtraFeatureEnabled(const Dali::String& feature) const;
 
+  void SetSubtitleNotificationsEnabled(bool enabled);
+  void SetSoftwareAudioDecodingEnabled(bool enabled);
+  bool SetMousePointerSupportEnabled(bool enabled);
+  bool SetAutomaticJavaScriptPopupsAllowed(bool allowed);
+  void SetDragDropEnabled(bool enabled);
+  bool SetDoNotTrackEnabled(bool enabled);
+
 protected:
   explicit WebSettingsImpl(Dali::WebEngine webEngine, WebProfile profile);
   ~WebSettingsImpl() override;

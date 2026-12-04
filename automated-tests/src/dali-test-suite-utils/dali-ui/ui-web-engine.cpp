@@ -630,12 +630,18 @@ public:
 class MockWebEngineCertificate : public Dali::WebEngineCertificate
 {
 public:
-  MockWebEngineCertificate()
+  explicit MockWebEngineCertificate(Test::WebEngine::CertificateConfirmationState* state = nullptr)
+  : mState(state)
   {
   }
 
   void Allow(bool allowed) override
   {
+    if(mState)
+    {
+      ++mState->decisions;
+      mState->allowed = allowed;
+    }
   }
 
   bool IsFromMainFrame() const override
@@ -662,6 +668,9 @@ public:
   {
     return true;
   }
+
+private:
+  Test::WebEngine::CertificateConfirmationState* mState;
 };
 
 class MockWebEngineHttpAuthHandler : public Dali::WebEngineHttpAuthHandler
@@ -3346,7 +3355,9 @@ bool WebEngine::SendTouchEvent(const TouchEvent& touch)
 
 bool WebEngine::SendKeyEvent(const KeyEvent& event)
 {
-  return true;
+  auto& state = Test::WebEngine::GetRuntimeState();
+  ++state.keyEventsSent;
+  return state.keyEventResult;
 }
 
 bool WebEngine::SendHoverEvent(const HoverEvent& event)
@@ -3638,6 +3649,12 @@ std::function<void(ResponsePolicyState&)> CaptureResponsePolicyCallback(Dali::We
   {
     callback(std::make_unique<Dali::Internal::Adaptor::MockWebEnginePolicyDecision>(&state));
   };
+}
+
+void RequestCertificateConfirmation(Dali::WebEngine engine, CertificateConfirmationState& state)
+{
+  auto callback = Dali::Internal::Adaptor::GetImplementation(engine).mCertificateConfirmCallback;
+  callback(std::make_unique<Dali::Internal::Adaptor::MockWebEngineCertificate>(&state));
 }
 
 std::function<void(int)> CaptureConsoleMessageCallback(Dali::WebEngine engine)

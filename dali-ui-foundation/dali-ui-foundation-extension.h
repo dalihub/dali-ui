@@ -36,3 +36,5 @@
 #include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/extension-api/web-cookie-manager.h>
 #include <dali-ui-foundation/extension-api/web-profile.h>
+#include <dali-ui-foundation/extension-api/web-settings.h>
+#include <dali-ui-foundation/extension-api/web-view.h>

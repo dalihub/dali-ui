@@ -226,7 +226,6 @@ using RequestCancelledCallback = Dali::Callback<void(const Extension::WebRequest
  * @param[in] callback Owning callback, or empty to remove
  * @return True if the callback was installed or removed, false if unsupported,
  * unavailable, or the engine has terminated
- * @note Asynchronous request interception requires a Tizen TV build.
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API bool SetRequestInterceptedCallback(Ui::WebProfile profile, RequestInterceptedCallback callback);
@@ -245,10 +244,86 @@ DALI_UI_API bool SetRequestInterceptedCallback(Ui::WebProfile profile, RequestIn
  * @param[in] callback Owning observer, or empty to remove
  * @return True if the callback was installed or removed, false if unsupported,
  * unavailable, or the engine has terminated
- * @note Asynchronous request interception requires a Tizen TV build.
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API bool SetRequestCancelledCallback(Ui::WebProfile profile, RequestCancelledCallback callback);
+
+/**
+ * @brief Identifies the application category for web engine configuration.
+ * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
+ */
+enum class ApplicationType
+{
+  WEB_BROWSER, ///< Web browser application.
+  HBB_TV,      ///< Hybrid Broadcast Broadband TV application.
+  WEB_RUNTIME, ///< Tizen Web Runtime application.
+  OTHER        ///< Other application type.
+};
+
+/**
+ * @brief Sets the web engine application type through this profile's context.
+ *
+ * Call on the DALi event thread. Views may already exist in the profile.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @param[in] type The application type
+ * @pre The profile is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetApplicationType(Ui::WebProfile profile, ApplicationType type);
+
+/**
+ * @brief Starts the web inspector server for this profile.
+ *
+ * Call on the DALi event thread.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @param[in] port The requested port
+ * @return The port opened by the backend, or zero if the server could not be started
+ * @pre The profile is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API uint32_t StartInspectorServer(Ui::WebProfile profile, uint32_t port);
+
+/**
+ * @brief Stops the web inspector server for this profile.
+ *
+ * Call on the DALi event thread.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @return True if the server was stopped, otherwise false
+ * @pre The profile is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool StopInspectorServer(Ui::WebProfile profile);
+
+/**
+ * @brief Synchronous callback that may supply a replacement MIME type for a response.
+ *
+ * Receives the response URL, the original MIME type, and a writable replacement MIME type.
+ * To override the MIME type, set the replacement to a nonempty value and return true.
+ * Return false to keep the original MIME type. The arguments are valid during the call.
+ * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
+ */
+using MimeOverrideCallback = Dali::Callback<bool(const Dali::String&, const Dali::String&, Dali::String&)>;
+
+/**
+ * @brief Sets the MIME override callback for responses in a profile.
+ *
+ * The callback runs synchronously on the web engine UI thread for this profile's responses.
+ * Register, replace, or remove it on the DALi event thread outside this profile's callbacks.
+ * A callback that has been replaced or removed will not be invoked again after this function
+ * returns successfully.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @param[in] callback Owning callback, or empty to remove
+ * @return True if the callback was installed or removed, otherwise false
+ * @pre The profile is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool SetMimeOverrideCallback(Ui::WebProfile profile, MimeOverrideCallback callback);
 
 } // namespace WebProfile
 } // namespace Extension
