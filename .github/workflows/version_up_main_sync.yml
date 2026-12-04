@@ -33,28 +33,20 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Git config
-        run: |
-          git config --global user.name "github-action[bot]"
-          git config --global user.email "github-action[bot]@users.noreply.com"
-
-      - name: Merge devel up to the version-up PR into main
+      - name: Fast-forward main to the version-up PR commit
         env:
           EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
           INPUT_SHA: ${{ github.event.inputs.source_commit }}
         run: |
           set -euo pipefail
 
-          # Merge up to the commit produced by the version-up PR, not the
-          # current devel head, so later devel commits are not pulled in.
+          # Fast-forward up to the commit produced by the version-up PR, not
+          # the current devel head, so later devel commits are not pulled in.
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             SOURCE_SHA=$INPUT_SHA
-            TITLE="Merge devel ($SOURCE_SHA) into main"
           else
             SOURCE_SHA=$PR_MERGE_SHA
-            TITLE="Merge version-up PR #$PR_NUMBER into main"
           fi
 
           if [ -z "$SOURCE_SHA" ]; then
@@ -75,21 +67,24 @@ jobs:
             exit 0
           fi
 
-          # Merge without rewriting main history. On failure, report the
-          # reason in the job annotations and summary, then fail the job.
-          if ! MERGE_OUTPUT=$(git merge --no-ff "$SOURCE_SHA" -m "$TITLE" 2>&1); then
+          # Fast-forward only: main must be an ancestor of the source commit.
+          # On failure, report the reason in the job annotations and summary,
+          # then fail the job.
+          if ! MERGE_OUTPUT=$(git merge --ff-only "$SOURCE_SHA" 2>&1); then
             echo "$MERGE_OUTPUT"
-            CONFLICTS=$(git diff --name-only --diff-filter=U || true)
-            git merge --abort || true
-            MESSAGE="Failed to merge $SOURCE_SHA into main. main may have diverged from devel. Merge manually or open a PR to main."
-            echo "::error title=main sync failed (merge)::$MESSAGE"
+            MAIN_ONLY=$(git log --oneline "$SOURCE_SHA"..HEAD | head -20)
+            MESSAGE="Cannot fast-forward main to $SOURCE_SHA. main has commits that are not in devel (main has diverged). Reconcile main with devel manually."
+            echo "::error title=main sync failed (not fast-forward)::$MESSAGE"
             {
-              echo "### :x: main sync failed (merge)"
+              echo "### :x: main sync failed (not fast-forward)"
               echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- main head: \`$(git rev-parse HEAD)\`"
               echo "- $MESSAGE"
-              if [ -n "$CONFLICTS" ]; then
-                echo "- Conflicting files:"
-                echo "$CONFLICTS" | sed 's/^/  - `/; s/$/`/'
+              if [ -n "$MAIN_ONLY" ]; then
+                echo "- Commits only on main (up to 20):"
+                echo '```'
+                echo "$MAIN_ONLY"
+                echo '```'
               fi
               echo
               echo '```'
