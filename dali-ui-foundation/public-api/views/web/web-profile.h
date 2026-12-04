@@ -169,7 +169,6 @@ public:
    * @param[in] name The lookup key, not a native storage path
    * @param[in] incognito Whether browsing data is private
    * @return The new profile, or an empty handle on backend failure/unsupported profiles
-   * @note Independent named and incognito profiles are not supported by the LWE backends.
    * @supported TIZEN_CHROMIUM
    */
   static WebProfile New(const Dali::String& name, bool incognito = false);
@@ -184,7 +183,6 @@ public:
    * @deprecated Use Dali::Ui::Extension::WebProfile::New()
    * from `dali-ui-foundation/extension-api/web-profile.h`.
    * @see New(const Dali::String&, bool)
-   * @note Independent named and incognito profiles are not supported by the LWE backends.
    * @supported TIZEN_CHROMIUM
    */
   static WebProfile New(const Dali::String& name, bool incognito, const Dali::String& injectedBundlePath);

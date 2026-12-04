@@ -45,7 +45,6 @@ namespace Extension
  * without responding sends an empty HTTP 503 response, or finishes an active
  * chunked response.
  * @SINCE_3_0.3
- * @note Asynchronous request interception requires a Tizen TV build.
  * @supported TIZEN_CHROMIUM
  */
 class DALI_UI_API WebRequest

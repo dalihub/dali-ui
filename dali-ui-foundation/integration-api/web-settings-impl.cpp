@@ -17,6 +17,7 @@
 
 #include <dali-ui-foundation/integration-api/web-profile-impl.h>
 #include <dali-ui-foundation/integration-api/web-settings-impl.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-settings.h>
 #include <utility>
 
@@ -115,6 +116,63 @@ bool WebSettingsImpl::IsExtraFeatureEnabled(const Dali::String& feature) const
 {
   Dali::WebEngine webEngine = GetWebEngine();
   return (webEngine && webEngine.GetPlugin()) ? webEngine.GetSettings().IsExtraFeatureEnabled(feature.CStr()) : false;
+}
+
+void WebSettingsImpl::SetSubtitleNotificationsEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetSubtitleNotificationsEnabled(enabled);
+  }
+}
+
+void WebSettingsImpl::SetSoftwareAudioDecodingEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetSoftwareAudioDecodingEnabled(enabled);
+  }
+}
+
+void WebSettingsImpl::SetMousePointerSupportEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetMousePointerSupportEnabled(enabled);
+  }
+}
+
+void WebSettingsImpl::SetAutomaticJavaScriptPopupsAllowed(bool allowed)
+{
+  Dali::WebEngine webEngine = GetWebEngine();
+  if(webEngine && webEngine.GetPlugin())
+  {
+    webEngine.GetSettings().AllowScriptsOpenWindows(allowed);
+  }
+}
+
+void WebSettingsImpl::SetDragDropEnabled(bool enabled)
+{
+  Dali::WebEngine webEngine = GetWebEngine();
+  if(webEngine && webEngine.GetPlugin())
+  {
+    webEngine.GetSettings().EnableDragAndDrop(enabled);
+  }
+}
+
+void WebSettingsImpl::SetDoNotTrackEnabled(bool enabled)
+{
+  Dali::WebEngine webEngine = GetWebEngine();
+  if(webEngine && webEngine.GetPlugin())
+  {
+    webEngine.GetSettings().EnableDoNotTrack(enabled);
+  }
 }
 
 } // namespace Integration

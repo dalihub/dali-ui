@@ -92,6 +92,31 @@ bool SetRequestCancelledCallback(Ui::WebProfile profile, RequestCancelledCallbac
   return Integration::GetImpl(profile).SetRequestCancelledCallback(std::move(callback));
 }
 
+void SetApplicationType(Ui::WebProfile profile, ApplicationType type)
+{
+  Integration::GetImpl(profile).SetApplicationType(type);
+}
+
+uint32_t StartInspectorServer(Ui::WebProfile profile, uint32_t port)
+{
+  return Integration::GetImpl(profile).StartInspectorServer(port);
+}
+
+bool StopInspectorServer(Ui::WebProfile profile)
+{
+  return Integration::GetImpl(profile).StopInspectorServer();
+}
+
+void SetMimeOverrideCallback(Ui::WebProfile profile, MimeOverrideCallback callback)
+{
+  Integration::GetImpl(profile).SetMimeOverrideCallback(std::move(callback));
+}
+
+void SetWebSdiEnabled(bool enabled)
+{
+  Dali::WebEngineRuntime::SetWebSdiEnabled(enabled);
+}
+
 } // namespace WebProfile
 } // namespace Extension
 } // namespace Ui
