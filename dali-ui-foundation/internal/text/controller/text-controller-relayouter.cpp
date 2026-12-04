@@ -1225,10 +1225,14 @@ bool Controller::Relayouter::DoRelayout(Controller::Impl& impl, const Size& size
         visualModel->SetLayoutSize(Size::ZERO);
       }
 
-      // Nothing else to do if there is no glyphs.
       if(impl.HasValidReplacementSource())
       {
         UpdateReplacementRenderState(impl, size, maximumNumberOfLines, maximumNumberOfLinesExceeded);
+      }
+      else
+      {
+        // The view can still be bound to the previous nonempty layout's ellipsis result.
+        impl.ClearEndEllipsisResult();
       }
       DALI_LOG_INFO(gLogFilter, Debug::Verbose, "<--Controller::DoRelayout no glyphs, view updated true\n");
       return true;
