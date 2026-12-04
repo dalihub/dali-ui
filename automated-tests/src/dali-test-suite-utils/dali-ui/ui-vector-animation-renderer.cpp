@@ -62,7 +62,7 @@ public:
   };
 
   VectorAnimationRenderer()
-  : mEventThreadCallback(new EventThreadCallback(MakeCallback(this, &VectorAnimationRenderer::OnTriggered)))
+  : mEventThreadCallback(new Dali::Extension::EventThreadCallback(Dali::Callback<void()>::New(this, &VectorAnimationRenderer::OnTriggered)))
   {
     std::lock_guard<std::mutex> lock(gDynamicPropertyProbeMutex);
     gLatestVectorAnimationRenderer = this;
@@ -312,7 +312,7 @@ public:
   bool     mHasRenderedFrame{false};
 
   Dali::VectorAnimationRenderer::UploadCompletedSignalType mUploadCompletedSignal;
-  std::unique_ptr<EventThreadCallback>                     mEventThreadCallback;
+  std::unique_ptr<Dali::Extension::EventThreadCallback>                     mEventThreadCallback;
 };
 
 inline VectorAnimationRenderer& GetImplementation(Dali::VectorAnimationRenderer& renderer)

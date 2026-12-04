@@ -36,10 +36,12 @@ namespace
 // Note, this is not thread safe - however, should not be using
 // triggers from multiple threads - they should all be created on
 // event thread.
-std::vector<Dali::EventThreadCallback*> gEventThreadCallbacks;
+std::vector<Dali::Extension::EventThreadCallback*> gEventThreadCallbacks;
 } // namespace
 
 namespace DALI_NAMESPACE
+{
+namespace Extension
 {
 struct EventThreadCallback::Impl
 {
@@ -55,6 +57,11 @@ EventThreadCallback::EventThreadCallback(CallbackBase* callback)
   mImpl->callback.reset(callback);
 
   gEventThreadCallbacks.push_back(this);
+}
+
+EventThreadCallback::EventThreadCallback(Dali::Callback<void()> callback)
+: EventThreadCallback(callback.Release())
+{
 }
 
 EventThreadCallback::~EventThreadCallback()
@@ -97,6 +104,7 @@ CallbackBase* EventThreadCallback::GetCallback()
   return mImpl->callback.get();
 }
 
+} // namespace Extension
 } // namespace Dali
 
 namespace Test
@@ -114,11 +122,11 @@ bool WaitForEventThreadTrigger(int triggerCount, int timeoutInSeconds, int execu
   {
     if(gEventThreadCallbacks.size() > 0)
     {
-      for(std::vector<Dali::EventThreadCallback*>::iterator iter = gEventThreadCallbacks.begin();
+      for(std::vector<Dali::Extension::EventThreadCallback*>::iterator iter = gEventThreadCallbacks.begin();
           iter != gEventThreadCallbacks.end();
           ++iter)
       {
-        Dali::EventThreadCallback* eventTrigger = (*iter);
+        Dali::Extension::EventThreadCallback* eventTrigger = (*iter);
         Dali::CallbackBase*        callback     = eventTrigger->GetCallback();
         bool                       timedout     = eventTrigger->WaitingForTrigger();
         if(!timedout)

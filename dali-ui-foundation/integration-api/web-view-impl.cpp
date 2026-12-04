@@ -32,7 +32,6 @@
 #include <dali/devel-api/object/type-registry.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/debug.h>
-#include <dali/integration-api/texture-integ.h>
 #include <dali/public-api/adaptor-framework/native-image.h>
 #include <dali/public-api/object/property-conditions.h>
 #include <algorithm>
@@ -702,10 +701,8 @@ void WebViewImpl::OnFrameRendered()
   mLastRenderedNativeImageHeight = nativeImagePtr->GetHeight();
 
   // Convert the native image into a URL understood by the ImageVisual.
-  // Web engine surfaces are pre-multiplied, which the engine's native image does not declare itself.
   Dali::Texture nativeTexture = Dali::Texture::New(*nativeImagePtr);
-  Dali::Integration::SetTextureAlphaPreMultiplied(nativeTexture, true);
-  mNativeImageUrl = Dali::Ui::ImageUrl::New(nativeTexture);
+  mNativeImageUrl             = Dali::Ui::ImageUrl::New(nativeTexture);
 
   Dali::Property::Map imageVisualMap;
   imageVisualMap.Insert(Dali::Ui::Integration::Visual::Property::TYPE, Dali::Ui::Integration::InternalVisualType::IMAGE);

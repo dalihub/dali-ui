@@ -1516,6 +1516,39 @@ int UtcDaliWebViewFrameRenderedNativeImageInterfaceP(void)
   END_TEST;
 }
 
+int UtcDaliWebViewFrameFollowsNativeImagePreMultipliedP(void)
+{
+  tet_infoline("The web view blends a frame as the web engine's native image declares it");
+
+  UiTestApplication application;
+
+  // A web engine declares its frames as pre-multiplied; an image that declares nothing is not.
+  for(const bool declared : {true, false})
+  {
+    WebView view = WebView::New();
+    view.SetRequestedWidth(160.0f);
+    view.SetRequestedHeight(90.0f);
+    application.GetScene().Add(view);
+    application.SendNotification();
+    application.Render();
+
+    auto& impl                       = GetWebViewImpl(view);
+    auto  nativeImage                = TestNativeImage::New(160u, 90u);
+    nativeImage->mAlphaPreMultiplied = declared;
+    Test::WebEngine::SetNativeImageInterface(impl.mWebEngine, nativeImage);
+    impl.OnFrameRendered();
+    application.SendNotification();
+    application.Render();
+
+    DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(view.GetRendererAt(0u).GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA), declared, TEST_LOCATION);
+
+    application.GetScene().Remove(view);
+  }
+
+  END_TEST;
+}
+
 int UtcDaliWebViewVerboseDiagnosticsP(void)
 {
   UiTestApplication application;
@@ -2716,16 +2749,16 @@ int UtcDaliWebProfileAsyncRequestSnapshotsP(void)
   auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
   auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
   DALI_TEST_EQUALS(callbacks.viewId, view.GetId(), TEST_LOCATION);
-  Extension::WebRequest retained;
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestInterceptedCallback(profile,
-    Extension::WebProfile::RequestInterceptedCallback::New([&](Extension::WebRequest request)
+  Ui::Extension::WebRequest retained;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
     {
       retained = request;
     })));
   callbacks.intercepted(std::make_shared<TestAsyncRequest>());
   DALI_TEST_EQUALS(retained.GetRequestId(), uint64_t(42), TEST_LOCATION);
-  Extension::WebRequest workerCopy(retained);
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestInterceptedCallback(profile, {}));
+  Ui::Extension::WebRequest workerCopy(retained);
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile, {}));
   DALI_TEST_CHECK(!callbacks.intercepted);
   std::thread worker([&]
   {
@@ -2734,16 +2767,16 @@ int UtcDaliWebProfileAsyncRequestSnapshotsP(void)
   });
   worker.join();
 
-  Extension::WebRequestCancellationInfo saved;
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestCancelledCallback(profile,
-    Extension::WebProfile::RequestCancelledCallback::New([&](const Extension::WebRequestCancellationInfo& info)
+  Ui::Extension::WebRequestCancellationInfo saved;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile,
+    Ui::Extension::WebProfile::RequestCancelledCallback::New([&](const Ui::Extension::WebRequestCancellationInfo& info)
     {
       saved = info;
     })));
   Dali::Property::Map headers;
   headers.Insert("request", "snapshot");
   callbacks.cancelled(42, 123, "url", "GET", headers);
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestCancelledCallback(profile, {}));
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile, {}));
   view.Reset();
   profile.Reset();
   DALI_TEST_EQUALS(saved.GetRequestId(), uint64_t(42), TEST_LOCATION);
@@ -2852,9 +2885,9 @@ int UtcDaliWebRequestResponseOperationsP(void)
   auto profile = WebProfile::New("Response operations");
   auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
   auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
-  Extension::WebRequest retained;
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestInterceptedCallback(profile,
-    Extension::WebProfile::RequestInterceptedCallback::New([&](Extension::WebRequest request)
+  Ui::Extension::WebRequest retained;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
     {
       retained = std::move(request);
     })));
@@ -2877,8 +2910,8 @@ int UtcDaliWebRequestResponseOperationsP(void)
   const auto* recordedHeader = full->headers.Find("X-Request");
   DALI_TEST_CHECK(recordedHeader && *recordedHeader == Dali::Property::Value("shared"));
 
-  Extension::WebRequest copy(retained);
-  Extension::WebRequest moved;
+  Ui::Extension::WebRequest copy(retained);
+  Ui::Extension::WebRequest moved;
   moved = std::move(copy);
   DALI_TEST_EQUALS(copy.GetRequestId(), uint64_t(0), TEST_LOCATION);
   DALI_TEST_EQUALS(moved.GetRequestId(), retained.GetRequestId(), TEST_LOCATION);
@@ -2907,8 +2940,8 @@ int UtcDaliWebRequestResponseOperationsP(void)
   DALI_TEST_CHECK(stream->chunks.back().empty());
 
   bool ignored = false;
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestInterceptedCallback(profile,
-    Extension::WebProfile::RequestInterceptedCallback::New([&](Extension::WebRequest request)
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
     {
       ignored = request.Ignore();
     })));
@@ -2920,9 +2953,9 @@ int UtcDaliWebRequestResponseOperationsP(void)
 int UtcDaliWebRequestEmptyValueP(void)
 {
   UiTestApplication application;
-  Extension::WebRequest empty;
-  Extension::WebRequest copy(empty);
-  Extension::WebRequest moved(std::move(copy));
+  Ui::Extension::WebRequest empty;
+  Ui::Extension::WebRequest copy(empty);
+  Ui::Extension::WebRequest moved(std::move(copy));
   empty = std::move(moved);
   DALI_TEST_EQUALS(empty.GetRequestId(), uint64_t(0), TEST_LOCATION);
   DALI_TEST_EQUALS(empty.GetWebViewId(), 0u, TEST_LOCATION);
@@ -2945,20 +2978,20 @@ int UtcDaliWebRequestCancellationInfoValueSemanticsP(void)
   auto profile = WebProfile::New("Cancellation values");
   auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
   auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
-  Extension::WebRequestCancellationInfo saved;
-  DALI_TEST_CHECK(Extension::WebProfile::SetRequestCancelledCallback(profile,
-    Extension::WebProfile::RequestCancelledCallback::New([&](const Extension::WebRequestCancellationInfo& info)
+  Ui::Extension::WebRequestCancellationInfo saved;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile,
+    Ui::Extension::WebProfile::RequestCancelledCallback::New([&](const Ui::Extension::WebRequestCancellationInfo& info)
     {
       saved = info;
     })));
   Dali::Property::Map headers;
   headers.Insert("source", "original");
   callbacks.cancelled(57, 123, "https://example.test/resource", "POST", headers);
-  Extension::WebRequestCancellationInfo copy(saved);
-  Extension::WebRequestCancellationInfo moved(std::move(copy));
-  Extension::WebRequestCancellationInfo assigned;
+  Ui::Extension::WebRequestCancellationInfo copy(saved);
+  Ui::Extension::WebRequestCancellationInfo moved(std::move(copy));
+  Ui::Extension::WebRequestCancellationInfo assigned;
   assigned = std::move(moved);
-  saved = Extension::WebRequestCancellationInfo{};
+  saved = Ui::Extension::WebRequestCancellationInfo{};
   headers.Clear();
   profile.Reset();
   DALI_TEST_EQUALS(assigned.GetRequestId(), uint64_t(57), TEST_LOCATION);

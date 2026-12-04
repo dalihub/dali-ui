@@ -18,7 +18,7 @@
  */
 
 // EXTERNAL INCLUDES
-#include <dali/devel-api/adaptor-framework/event-thread-callback.h>
+#include <dali/extension-api/adaptor-framework/event-thread-callback.h>
 #include <dali/public-api/adaptor-framework/window.h>
 #include <dali/public-api/common/intrusive-ptr.h>
 #include <dali/public-api/common/unique-ptr.h>
@@ -235,7 +235,7 @@ private:
   Dali::Callback<void()>                        mTerminateCallback;
   Dali::Callback<void()>                        mTerminateCompletedCallback;
 
-  std::unique_ptr<EventThreadCallback> mEventTrigger;
+  std::unique_ptr<Dali::Extension::EventThreadCallback> mEventTrigger;
 
   /// Keeps this object alive from Terminate() until the render thread has reported back.
   Dali::BaseHandle mSelfReference;

@@ -393,6 +393,35 @@ int UtcDaliCanvasViewAddDrawableAndRenderAsyncP(void)
   END_TEST;
 }
 
+int UtcDaliCanvasViewContentBlendsPreMultipliedP(void)
+{
+  tet_infoline("The rasterized content is pre-multiplied, and the view blends it so");
+
+  UiTestApplication application;
+  CanvasView        view = CanvasView::New(Vector2(200, 200));
+  DALI_TEST_CHECK(view);
+
+  view.SetSynchronousLoading(true);
+  view.SetRequestedWidth(200.0f);
+  view.SetRequestedHeight(200.0f);
+  application.GetScene().Add(view);
+
+  Dali::CanvasRenderer::Shape shape = Dali::CanvasRenderer::Shape::New();
+  shape.AddRect(Bounds(10, 10, 80, 80), Vector2::ZERO);
+  shape.SetFillColor(Color::RED);
+  view.AddDrawable(shape);
+
+  application.SendNotification();
+  application.Render();
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(view.GetRendererAt(0u).GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA));
+
+  END_TEST;
+}
+
 // =============================================================================
 // Scene effects (drop shadow / gaussian blur / auto-padding)
 //
