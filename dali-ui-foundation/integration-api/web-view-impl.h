@@ -36,6 +36,7 @@
 #include <utility>
 
 // INTERNAL INCLUDES
+#include <dali-ui-foundation/extension-api/web-view.h>
 #include <dali-ui-foundation/integration-api/visual-factory/visual-base.h>
 #include <dali-ui-foundation/public-api/image-loader/image-url.h>
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
@@ -153,7 +154,8 @@ public: // Creation
    */
   static WebViewImplPtr New(const WebProfile& profile, Ui::WebView::RenderingMode renderingMode);
 
-  static bool EnsureEngineType();
+  static bool          EnsureEngineType();
+  static WebEngineType GetWebEngineType();
 
   /**
    * @copydoc Dali::Ui::WebView::SetWebEngineType
@@ -538,8 +540,15 @@ public: // Signal emission helpers (called by WebView to emit signals)
   /// @brief Emits the PageLoadInProgressSignal
   void EmitPageLoadInProgress(const Dali::String& url);
   /// @brief Emits the PageLoadFinishedSignal
-  void EmitPageLoadFinished(const Dali::String& url);
-  void SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback);
+  void                                              EmitPageLoadFinished(const Dali::String& url);
+  void                                              SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback);
+  void                                              SetCertificateConfirmationCallback(Ui::Extension::WebView::CertificateConfirmationCallback callback);
+  Ui::Extension::WebView::CloseRequestedSignalType& CloseRequestedSignal();
+  Ui::Extension::WebView::ImeOpenedSignalType&      ImeOpenedSignal();
+  Ui::Extension::WebView::ImeClosedSignalType&      ImeClosedSignal();
+  bool                                              RequestPageVisibility(Ui::Extension::WebView::PageVisibilityState state);
+  void                                              SetAtkUsageAllowed(bool allowed);
+  Dali::Devel::Accessibility::Address               GetWebAccessibilityAddress();
 
   /// @brief Emits the PageLoadErrorSignal
   void EmitPageLoadError(const WebViewPageLoadError& error);
@@ -782,7 +791,11 @@ private:                                 // Data — Engine
   Dali::WebEnginePlugin::JavaScriptConfirmCallback mJavaScriptConfirmCallback;
   Dali::WebEnginePlugin::JavaScriptPromptCallback  mJavaScriptPromptCallback;
 
-  std::shared_ptr<Ui::WebView::ResponsePolicyCallback> mResponsePolicyCallback;
+  std::shared_ptr<Ui::WebView::ResponsePolicyCallback>                     mResponsePolicyCallback;
+  std::shared_ptr<Ui::Extension::WebView::CertificateConfirmationCallback> mCertificateConfirmationCallback;
+  Ui::Extension::WebView::CloseRequestedSignalType                         mCloseRequestedSignal;
+  Ui::Extension::WebView::ImeOpenedSignalType                              mImeOpenedSignal;
+  Ui::Extension::WebView::ImeClosedSignalType                              mImeClosedSignal;
 
 public:
   Ui::WebView::ConsoleMessageReceivedSignalType mConsoleMessageReceivedSignal;

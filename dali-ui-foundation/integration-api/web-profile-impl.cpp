@@ -21,6 +21,7 @@
 #include <dali-ui-foundation/internal/web-profile-registry.h>
 #include <dali-ui-foundation/internal/web-request-cancellation-info-data.h>
 #include <dali-ui-foundation/internal/web-request-data.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-context.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 
@@ -74,6 +75,70 @@ bool WebProfileImpl::SetRequestCancelledCallback(Extension::WebProfile::RequestC
     };
   }
   return context->SetRequestCancelledCallback(std::move(bridge));
+}
+
+void WebProfileImpl::SetApplicationType(Extension::WebProfile::ApplicationType type)
+{
+  if(auto* context = mProfile->GetContext())
+  {
+    context->SetApplicationType(static_cast<Dali::WebEngineContext::ApplicationType>(type));
+  }
+}
+
+uint32_t WebProfileImpl::StartInspectorServer(uint32_t port)
+{
+  auto* context = dynamic_cast<Dali::WebEngineBrowserContext*>(mProfile->GetContext());
+  return context ? context->StartInspectorServer(port) : 0u;
+}
+
+bool WebProfileImpl::StopInspectorServer()
+{
+  auto* context = dynamic_cast<Dali::WebEngineBrowserContext*>(mProfile->GetContext());
+  return context && context->StopInspectorServer();
+}
+
+bool WebProfileImpl::SetMimeOverrideCallback(Extension::WebProfile::MimeOverrideCallback callback)
+{
+  DALI_ASSERT_ALWAYS(Dali::Adaptor::IsEventThread());
+  auto* context = dynamic_cast<Dali::WebEngineBrowserContext*>(mProfile->GetContext());
+  if(!context)
+  {
+    return false;
+  }
+
+  Dali::WebEngineContext::WebEngineMimeOverriddenCallback bridge;
+  if(callback)
+  {
+    auto                         owned = std::make_shared<Extension::WebProfile::MimeOverrideCallback>(std::move(callback));
+    WebProfile                   self(*this);
+    Dali::WeakHandle<WebProfile> weakProfile(self);
+    bridge = [owned, weakProfile](const std::string& url, const std::string& mime, std::string& replacement)
+    {
+      auto profile = weakProfile.GetHandle();
+      if(!profile)
+      {
+        return false;
+      }
+
+      Dali::String output;
+      bool         overridden = owned->Invoke(Dali::String(url.c_str()), Dali::String(mime.c_str()), output);
+      if(overridden)
+      {
+        replacement = output.CStr();
+      }
+      if(profile.GetBaseObject().ReferenceCount() == 1 && Dali::Adaptor::IsAvailable())
+      {
+        // Keep the native context alive until the engine returns from the callback.
+        auto release = Dali::Callback<void()>::New([retainedProfile = std::move(profile)]() mutable
+        {
+          retainedProfile.Reset();
+        });
+        Dali::Adaptor::Get().AddIdle(release.Release(), false);
+      }
+      return overridden;
+    };
+  }
+  return context->SetMimeOverrideCallback(std::move(bridge));
 }
 
 WebProfile WebProfileImpl::New(const Dali::String& name, bool incognito, const Dali::String& bundlePath)

@@ -83,6 +83,8 @@ struct RuntimeState
   int profileCreates = 0;
   int profileReleases = 0;
   int viewCreates = 0;
+  int keyEventsSent = 0;
+  bool keyEventResult = true;
   int cookieClearCalls = 0;
   int cacheClearCalls = 0;
   const void* lastViewContext = nullptr;
@@ -101,6 +103,12 @@ struct ResponsePolicyState
 };
 std::function<void(bool, bool)> CapturePageLoadErrorCallback(Dali::WebEngine engine);
 std::function<void(ResponsePolicyState&)> CaptureResponsePolicyCallback(Dali::WebEngine engine);
+struct CertificateConfirmationState
+{
+  int decisions = 0;
+  bool allowed = false;
+};
+void RequestCertificateConfirmation(Dali::WebEngine engine, CertificateConfirmationState& state);
 std::function<void(int)> CaptureConsoleMessageCallback(Dali::WebEngine engine);
 
 Dali::WebEnginePlugin::WebEnginePageLoadCallback GetPageLoadStartedCallback(Dali::WebEngine engine);

@@ -17,6 +17,7 @@
 
 #include <dali-ui-foundation/integration-api/web-profile-impl.h>
 #include <dali-ui-foundation/integration-api/web-settings-impl.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-settings.h>
 #include <utility>
 
@@ -115,6 +116,57 @@ bool WebSettingsImpl::IsExtraFeatureEnabled(const Dali::String& feature) const
 {
   Dali::WebEngine webEngine = GetWebEngine();
   return (webEngine && webEngine.GetPlugin()) ? webEngine.GetSettings().IsExtraFeatureEnabled(feature.CStr()) : false;
+}
+
+void WebSettingsImpl::SetSubtitleNotificationsEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetSubtitleNotificationsEnabled(enabled);
+  }
+}
+
+void WebSettingsImpl::SetSoftwareAudioDecodingEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetSoftwareAudioDecodingEnabled(enabled);
+  }
+}
+
+bool WebSettingsImpl::SetMousePointerSupportEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  return controls && controls->SetMousePointerSupportEnabled(enabled);
+}
+
+bool WebSettingsImpl::SetAutomaticJavaScriptPopupsAllowed(bool allowed)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  return controls && controls->SetAutomaticJavaScriptPopupsAllowed(allowed);
+}
+
+void WebSettingsImpl::SetDragDropEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  if(controls)
+  {
+    controls->SetDragDropEnabled(enabled);
+  }
+}
+
+bool WebSettingsImpl::SetDoNotTrackEnabled(bool enabled)
+{
+  auto  engine   = GetWebEngine();
+  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
+  return controls && controls->SetDoNotTrackEnabled(enabled);
 }
 
 } // namespace Integration
