@@ -30,9 +30,9 @@ class SceneView;
  * @brief A View that renders its children in a separate 3D scene.
  *
  * Requested dimensions follow the UI layout system, while scene children use
- * centered 3D coordinates. SceneView manages a list of Camera3D instances
- * (each wrapping a DALi Core CameraActor) and renders the scene through the
- * currently selected camera.
+ * centered 3D coordinates. SceneView renders the scene through its active
+ * Camera3D (wrapping a DALi Core CameraActor), creating a default camera on
+ * initialization.
  * @SINCE_3_0.4
  */
 class DALI_UI_SCENE3D_API SceneView : public Dali::Ui::View
@@ -116,105 +116,40 @@ public: // Static Methods
 
 public: // Camera Management
   /**
-   * @brief Adds a Camera3D to this SceneView.
+   * @brief Sets the active Camera3D for this SceneView.
    *
    * If @p camera is not already a descendant of this SceneView, it is added to
-   * the SceneView's hierarchy.
+   * the SceneView's hierarchy. Has no effect while a camera transition is in progress.
    *
    * @SINCE_3_0.4
-   * @param[in] camera The Camera3D to add
-   * @return True if the camera was added, false if it is already registered or invalid
+   * @param[in] camera The Camera3D to set as active
+   * @return True if the camera was set, false if @p camera is invalid or a camera transition is in progress
    */
-  bool AddCamera(Scene3D::Camera3D camera);
+  bool SetCamera(Scene3D::Camera3D camera);
 
   /**
-   * @brief Removes a Camera3D from this SceneView.
-   *
-   * The default camera (index 0) cannot be removed. If the removed camera was
-   * currently selected, the SceneView falls back to another registered camera.
-   *
-   * @SINCE_3_0.4
-   * @param[in] camera The Camera3D to remove
-   */
-  void RemoveCamera(Scene3D::Camera3D camera);
-
-  /**
-   * @brief Gets the number of cameras registered in this SceneView.
-   *
-   * @SINCE_3_0.4
-   * @return The number of registered cameras
-   */
-  uint32_t GetCameraCount() const;
-
-  /**
-   * @brief Gets the currently selected Camera3D.
+   * @brief Gets the currently active Camera3D.
    *
    * During a camera transition, this returns the destination camera.
    *
    * @SINCE_3_0.4
-   * @return The selected Camera3D handle, or an uninitialized handle if none
+   * @return The active Camera3D handle, or an uninitialized handle if none
    */
-  Scene3D::Camera3D GetSelectedCamera() const;
+  Scene3D::Camera3D GetCamera() const;
 
   /**
-   * @brief Gets the Camera3D at the given index.
+   * @brief Starts an animated transition from the current camera to @p camera.
+   *
+   * If @p camera is not already a descendant of this SceneView, it is added to
+   * the SceneView's hierarchy. Has no effect if @p camera is invalid or another
+   * camera transition is already in progress.
    *
    * @SINCE_3_0.4
-   * @param[in] index The zero-based index of the camera
-   * @return The Camera3D at @p index, or an uninitialized handle if out of range
-   */
-  Scene3D::Camera3D GetCamera(uint32_t index) const;
-
-  /**
-   * @brief Gets the Camera3D matching the given name.
-   *
-   * @SINCE_3_0.4
-   * @param[in] name The name of the camera to look up
-   * @return The matching Camera3D handle, or an uninitialized handle if not found
-   */
-  Scene3D::Camera3D GetCamera(const Dali::String& name) const;
-
-  /**
-   * @brief Selects the Camera3D at the given index as the active camera.
-   *
-   * Has no effect while a camera transition is in progress.
-   *
-   * @SINCE_3_0.4
-   * @param[in] index The zero-based index of the camera to select
-   * @return True if the camera was selected, false if a transition is in progress or @p index is out of range
-   */
-  bool SelectCamera(uint32_t index);
-
-  /**
-   * @brief Selects the Camera3D with the given name as the active camera.
-   *
-   * Has no effect while a camera transition is in progress.
-   *
-   * @SINCE_3_0.4
-   * @param[in] name The name of the camera to select
-   * @return True if the camera was selected, false if a transition is in progress or no camera matches @p name
-   */
-  bool SelectCamera(const Dali::String& name);
-
-  /**
-   * @brief Starts an animated transition from the current camera to the camera at @p index.
-   *
-   * @SINCE_3_0.4
-   * @param[in] index The zero-based index of the destination camera
+   * @param[in] camera The destination Camera3D to transition to
    * @param[in] durationSeconds The transition duration in seconds
    * @param[in] alphaFunction The easing alpha function for the transition animation
    */
-  void StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction = AlphaFunction::DEFAULT);
-
-  /**
-   * @brief Starts an animated transition from the current camera to the camera named @p name.
-   *
-   * @SINCE_3_0.4
-   * @param[in] name The name of the destination camera
-   * @param[in] durationSeconds The transition duration in seconds
-   * @param[in] alphaFunction The easing alpha function for the transition animation
-   */
-  void StartCameraTransition(const Dali::String& name, float durationSeconds, Dali::AlphaFunction alphaFunction = AlphaFunction::DEFAULT);
+  void StartCameraTransition(Scene3D::Camera3D camera, float durationSeconds, Dali::AlphaFunction alphaFunction = AlphaFunction::DEFAULT);
 
 public: // Not intended for application developers
   /// @cond internal

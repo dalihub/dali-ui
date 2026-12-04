@@ -48,73 +48,62 @@ int UtcDaliSceneViewDefaultCamera(void)
 
   SceneView sceneView = SceneView::New();
   DALI_TEST_CHECK(SceneView::DownCast(Actor(sceneView)) == sceneView);
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 1u, TEST_LOCATION);
 
-  Camera3D defaultCamera = sceneView.GetCamera(0u);
+  Camera3D defaultCamera = sceneView.GetCamera();
   DALI_TEST_CHECK(defaultCamera);
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == defaultCamera);
-
-  sceneView.RemoveCamera(defaultCamera);
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 1u, TEST_LOCATION);
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == defaultCamera);
+  DALI_TEST_CHECK(!sceneView.SetCamera(Camera3D()));
+  DALI_TEST_CHECK(sceneView.GetCamera() == defaultCamera);
   END_TEST;
 }
 
-int UtcDaliSceneViewSelectAndRemoveCamera(void)
+int UtcDaliSceneViewSetAndDisconnectCamera(void)
 {
   UiTestApplication application;
-  SceneView         sceneView = SceneView::New();
+  SceneView         sceneView     = SceneView::New();
+  Camera3D          defaultCamera = sceneView.GetCamera();
   application.GetWindow().Add(sceneView);
 
   RenderTaskList taskList   = application.GetScene().GetRenderTaskList();
   RenderTask     renderTask = taskList.GetTask(taskList.GetTaskCount() - 1u);
   Camera3D       camera     = Camera3D::New();
-  camera.SetName("secondCamera");
-  DALI_TEST_CHECK(sceneView.AddCamera(camera));
-  DALI_TEST_CHECK(!sceneView.AddCamera(camera));
-
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 2u, TEST_LOCATION);
-  DALI_TEST_CHECK(sceneView.GetCamera("secondCamera") == camera);
-
-  DALI_TEST_CHECK(sceneView.SelectCamera(1u));
-  DALI_TEST_CHECK(!sceneView.SelectCamera(99u));
-  DALI_TEST_CHECK(!sceneView.SelectCamera("missingCamera"));
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == camera);
+  DALI_TEST_CHECK(sceneView.SetCamera(camera));
+  DALI_TEST_CHECK(sceneView.GetCamera() == camera);
   DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == camera);
 
-  sceneView.RemoveCamera(camera);
+  camera.Unparent();
+  application.SendNotification();
+  application.Render();
+
   DALI_TEST_CHECK(!camera.GetParent());
-  DALI_TEST_CHECK(!sceneView.GetCamera("secondCamera"));
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 1u, TEST_LOCATION);
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == sceneView.GetCamera(0u));
-  DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == sceneView.GetSelectedCamera());
+  DALI_TEST_CHECK(sceneView.GetCamera() == defaultCamera);
+  DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == defaultCamera);
   END_TEST;
 }
 
-int UtcDaliSceneViewRegistersNestedCamera(void)
+int UtcDaliSceneViewNestedCamera(void)
 {
   UiTestApplication application;
-  SceneView         sceneView = SceneView::New();
-  Camera3D          parent    = Camera3D::New();
-  Camera3D          child     = Camera3D::New();
-  View3D            view      = View3D::DownCast(parent);
+  SceneView         sceneView     = SceneView::New();
+  Camera3D          defaultCamera = sceneView.GetCamera();
+  Camera3D          parent        = Camera3D::New();
+  Camera3D          child         = Camera3D::New();
+  View3D            view          = View3D::DownCast(parent);
   DALI_TEST_CHECK(view);
-  child.SetName("nestedCamera");
   view.Add(child);
-  sceneView.AddCamera(parent);
+  DALI_TEST_CHECK(sceneView.SetCamera(parent));
   application.GetWindow().Add(sceneView);
 
   DALI_TEST_CHECK(child.GetParent() == view);
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 3u, TEST_LOCATION);
-  DALI_TEST_CHECK(sceneView.GetCamera("nestedCamera") == child);
-  DALI_TEST_CHECK(sceneView.SelectCamera("nestedCamera"));
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == child);
+  DALI_TEST_CHECK(sceneView.SetCamera(child));
+  DALI_TEST_CHECK(child.GetParent() == view);
+  DALI_TEST_CHECK(sceneView.GetCamera() == child);
 
   view.Remove(child);
+  application.SendNotification();
+  application.Render();
+
   DALI_TEST_CHECK(!child.GetParent());
-  DALI_TEST_CHECK(!sceneView.GetCamera("nestedCamera"));
-  DALI_TEST_EQUALS(sceneView.GetCameraCount(), 2u, TEST_LOCATION);
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == sceneView.GetCamera(0u));
+  DALI_TEST_CHECK(sceneView.GetCamera() == defaultCamera);
   END_TEST;
 }
 
@@ -124,7 +113,6 @@ int UtcDaliSceneViewCameraTransition(void)
   SceneView         sceneView   = SceneView::New();
   Camera3D          destination = Camera3D::New();
   destination.SetPosition(Vector3(10.0f, 20.0f, 100.0f));
-  sceneView.AddCamera(destination);
   application.GetWindow().Add(sceneView);
   application.SendNotification();
   application.Render();
@@ -133,12 +121,13 @@ int UtcDaliSceneViewCameraTransition(void)
   RenderTask     renderTask    = taskList.GetTask(taskList.GetTaskCount() - 1u);
   CameraActor    initialCamera = renderTask.GetCameraActor();
 
-  sceneView.StartCameraTransition(1u, 0.2f);
+  sceneView.StartCameraTransition(destination, 0.2f);
   application.SendNotification();
   application.Render(16);
   application.SendNotification();
 
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == destination);
+  DALI_TEST_CHECK(sceneView.GetCamera() == destination);
+  DALI_TEST_CHECK(!sceneView.SetCamera(Camera3D::New()));
   CameraActor transitionCamera = renderTask.GetCameraActor();
   DALI_TEST_CHECK(transitionCamera != initialCamera);
   DALI_TEST_CHECK(transitionCamera.GetParent() != destination);
@@ -146,7 +135,7 @@ int UtcDaliSceneViewCameraTransition(void)
   application.Render(250);
   application.SendNotification();
 
-  DALI_TEST_CHECK(sceneView.GetSelectedCamera() == destination);
+  DALI_TEST_CHECK(sceneView.GetCamera() == destination);
   DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == destination);
   END_TEST;
 }

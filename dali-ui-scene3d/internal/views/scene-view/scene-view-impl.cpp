@@ -33,7 +33,6 @@
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/adaptor-framework/scene-holder-impl.h>
 #include <dali/integration-api/debug.h>
-#include <dali/integration-api/string-utils.h>
 #include <dali/public-api/common/dali-utility.h>
 #include <dali/public-api/math/math-utils.h>
 #include <dali/public-api/render-tasks/render-task-list.h>
@@ -41,8 +40,6 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
-
-using Dali::Integration::ToStdString;
 
 using namespace Dali;
 
@@ -136,158 +133,35 @@ Dali::Ui::Scene3D::SceneView SceneView::New()
   return handle;
 }
 
-bool SceneView::AddCamera(Scene3D::Camera3D camera)
+bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
-  DALI_ASSERT_ALWAYS(camera);
-  if(!AddCamera(Internal::GetNativeCamera(camera)))
+  if(mInCameraTransition)
+  {
+    DALI_LOG_ERROR("Cannot change camera during Camera Transition.\n");
+    return false;
+  }
+  CameraActor native = Internal::GetNativeCamera(camera);
+  if(!native)
   {
     return false;
   }
-  if(!CheckInside(mRootLayer, camera))
-  {
-    mRootLayer.Add(camera);
-  }
+  UpdateCamera(native);
   return true;
 }
 
-bool SceneView::AddCamera(CameraActor camera)
-{
-  if(!camera)
-  {
-    return false;
-  }
-  if(std::find(mCameras.begin(), mCameras.end(), camera) != mCameras.end())
-  {
-    DALI_LOG_ERROR("Camera [%s] already exists.\n", ToStdString(camera.GetProperty(Actor::Property::NAME)).c_str());
-    return false;
-  }
-  if(mCameras.empty())
-  {
-    UpdateCamera(camera);
-  }
-  mCameras.push_back(camera);
-  return true;
-}
-
-void SceneView::RemoveCamera(Scene3D::Camera3D camera)
-{
-  auto native = Internal::GetNativeCamera(camera);
-  if(!native || native == GetCamera(0u))
-  {
-    return;
-  }
-  if(std::find(mCameras.begin(), mCameras.end(), native) == mCameras.end())
-  {
-    return;
-  }
-  RemoveCamera(native);
-  if(camera)
-  {
-    camera.Unparent();
-  }
-}
-
-void SceneView::RemoveCamera(CameraActor camera)
-{
-  if(camera == mDefaultCamera)
-  {
-    DALI_LOG_ERROR("Default Camera cannot removed.\n");
-    return;
-  }
-
-  if(camera)
-  {
-    for(uint32_t i = 0; i < mCameras.size(); ++i)
-    {
-      if(mCameras[i] == camera)
-      {
-        mCameras.erase(mCameras.begin() + i);
-        break;
-      }
-    }
-
-    if(mSelectedCamera == camera)
-    {
-      CameraActor newCurrentCamera = *mCameras.begin();
-      UpdateCamera(newCurrentCamera);
-    }
-  }
-}
-
-uint32_t SceneView::GetCameraCount() const
-{
-  return mCameras.size();
-}
-
-CameraActor SceneView::GetSelectedCamera() const
+CameraActor SceneView::GetCamera() const
 {
   return (mInCameraTransition && mTransitionDestinationCamera) ? mTransitionDestinationCamera : mSelectedCamera;
 }
 
-CameraActor SceneView::GetCamera(uint32_t index) const
+void SceneView::StartCameraTransition(Scene3D::Camera3D camera, float durationSeconds, Dali::AlphaFunction alphaFunction)
 {
-  if(index < mCameras.size())
+  CameraActor native = Internal::GetNativeCamera(camera);
+  if(!native)
   {
-    return mCameras[index];
+    return;
   }
-  DALI_LOG_ERROR("Input index is out of bounds\n");
-  return CameraActor();
-}
-
-CameraActor SceneView::GetCamera(const std::string& name) const
-{
-  CameraActor returnCamera;
-  for(auto&& camera : mCameras)
-  {
-    if(ToStdString(camera.GetProperty(Actor::Property::NAME)) == name)
-    {
-      returnCamera = camera;
-      break;
-    }
-  }
-  return returnCamera;
-}
-
-bool SceneView::SelectCamera(uint32_t index)
-{
-  if(mInCameraTransition)
-  {
-    DALI_LOG_ERROR("Cannot change camera during Camera Transition.\n");
-    return false;
-  }
-  CameraActor camera = GetCamera(index);
-  if(!camera)
-  {
-    return false;
-  }
-  UpdateCamera(camera);
-  return true;
-}
-
-bool SceneView::SelectCamera(const std::string& name)
-{
-  if(mInCameraTransition)
-  {
-    DALI_LOG_ERROR("Cannot change camera during Camera Transition.\n");
-    return false;
-  }
-  CameraActor camera = GetCamera(name);
-  if(!camera)
-  {
-    return false;
-  }
-  UpdateCamera(camera);
-  return true;
-}
-
-void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction)
-{
-  RegisterCameraTransition(GetCamera(index), durationSeconds, alphaFunction);
-}
-
-void SceneView::StartCameraTransition(const std::string& name, float durationSeconds, Dali::AlphaFunction alphaFunction)
-{
-  RegisterCameraTransition(GetCamera(name), durationSeconds, alphaFunction);
+  RegisterCameraTransition(native, durationSeconds, alphaFunction);
 }
 
 uint8_t SceneView::GetSceneMultiSamplingLevel() const
@@ -456,7 +330,7 @@ void SceneView::OnSceneConnection(int depth)
     UpdateRenderTask();
   }
 
-  CameraActor selectedCamera = GetSelectedCamera();
+  CameraActor selectedCamera = GetCamera();
   selectedCamera             = selectedCamera ? selectedCamera : mDefaultCamera;
   if(selectedCamera)
   {
@@ -544,7 +418,6 @@ void SceneView::OnInitialize()
   mDefaultCamera.SetProperty(Dali::Actor::Property::PIVOT, Pivot::CENTER);
   auto publicCamera = Internal::Camera3D::New(mDefaultCamera);
   mRootLayer.Add(publicCamera);
-  AddCamera(mDefaultCamera);
   UpdateCamera(mDefaultCamera);
 }
 
@@ -708,7 +581,23 @@ void SceneView::RegisterCameraTransition(CameraActor destinationCamera, float du
     return;
   }
 
-  mTransitionSourceCamera      = GetSelectedCamera();
+  if(destinationCamera && !CheckInside(mRootLayer, destinationCamera))
+  {
+    auto publicCamera = Internal::GetPublicCamera(destinationCamera);
+    if(publicCamera)
+    {
+      if(!CheckInside(Self(), publicCamera))
+      {
+        mRootLayer.Add(publicCamera);
+      }
+    }
+    else
+    {
+      mRootLayer.Add(destinationCamera);
+    }
+  }
+
+  mTransitionSourceCamera      = GetCamera();
   mTransitionDestinationCamera = destinationCamera;
   mTransitionDurationSeconds   = durationSeconds;
   mTransitionAlphaFunction     = alphaFunction;
@@ -730,7 +619,18 @@ void SceneView::RequestCameraTransition()
 
     if(!CheckInside(mRootLayer, mTransitionDestinationCamera))
     {
-      mRootLayer.Add(mTransitionDestinationCamera);
+      auto publicCamera = Internal::GetPublicCamera(mTransitionDestinationCamera);
+      if(publicCamera)
+      {
+        if(!CheckInside(Self(), publicCamera))
+        {
+          mRootLayer.Add(publicCamera);
+        }
+      }
+      else
+      {
+        mRootLayer.Add(mTransitionDestinationCamera);
+      }
     }
 
     Vector3      destinationWorldPosition;
@@ -882,7 +782,7 @@ void SceneView::ResetCaptureTimer()
 
 void SceneView::Process(bool postProcessor)
 {
-  CameraActor selectedCamera = GetSelectedCamera();
+  CameraActor selectedCamera = GetCamera();
   if(!selectedCamera || !CheckInside(mRootLayer, selectedCamera))
   {
     UpdateCamera(mDefaultCamera);

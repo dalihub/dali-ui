@@ -19,7 +19,6 @@
 
 // EXTERNAL INCLUDES
 #include <dali/public-api/actors/camera-actor.h>
-#include <dali/public-api/object/weak-handle.h>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
@@ -126,16 +125,6 @@ public:
   void OnChildAdd(Actor& child) override;
 
   /**
-   * @copydoc Internal::View3D::OnSceneConnection()
-   */
-  void OnSceneConnection(int32_t depth) override;
-
-  /**
-   * @copydoc Internal::View3D::OnSceneDisconnection()
-   */
-  void OnSceneDisconnection() override;
-
-  /**
    * @copydoc CustomActorImpl::OnPropertySet()
    */
   void OnPropertySet(Property::Index index, const Property::Value& value) override;
@@ -153,9 +142,6 @@ protected:
 
 private:
   Dali::CameraActor mNative;
-  WeakHandle<Actor> mRegisteredScene;
-  WeakHandle<Actor> mPreviousScene;
-  bool              mWasSelected{false};
 };
 
 /**

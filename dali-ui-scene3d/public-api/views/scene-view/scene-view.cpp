@@ -18,14 +18,9 @@
 // CLASS HEADER
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
-// EXTERNAL INCLUDES
-#include <dali/integration-api/string-utils.h>
-
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
 #include <dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
-
-using Dali::Integration::ToStdString;
 
 namespace DALI_NAMESPACE::Ui
 {
@@ -68,54 +63,19 @@ SceneView::SceneView(Dali::Internal::CustomActor* internal)
   VerifyCustomActorPointer<Internal::SceneView>(internal);
 }
 
-bool SceneView::AddCamera(Scene3D::Camera3D camera)
+bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
-  return GetImpl(*this).AddCamera(camera);
+  return GetImpl(*this).SetCamera(camera);
 }
 
-void SceneView::RemoveCamera(Scene3D::Camera3D camera)
+Scene3D::Camera3D SceneView::GetCamera() const
 {
-  GetImpl(*this).RemoveCamera(camera);
+  return Internal::GetPublicCamera(GetImpl(*this).GetCamera());
 }
 
-uint32_t SceneView::GetCameraCount() const
+void SceneView::StartCameraTransition(Scene3D::Camera3D camera, float durationSeconds, Dali::AlphaFunction alphaFunction)
 {
-  return GetImpl(*this).GetCameraCount();
-}
-
-Scene3D::Camera3D SceneView::GetSelectedCamera() const
-{
-  return Internal::GetPublicCamera(GetImpl(*this).GetSelectedCamera());
-}
-
-Scene3D::Camera3D SceneView::GetCamera(uint32_t index) const
-{
-  return Internal::GetPublicCamera(GetImpl(*this).GetCamera(index));
-}
-
-Scene3D::Camera3D SceneView::GetCamera(const Dali::String& name) const
-{
-  return Internal::GetPublicCamera(GetImpl(*this).GetCamera(ToStdString(name)));
-}
-
-bool SceneView::SelectCamera(uint32_t index)
-{
-  return GetImpl(*this).SelectCamera(index);
-}
-
-bool SceneView::SelectCamera(const Dali::String& name)
-{
-  return GetImpl(*this).SelectCamera(ToStdString(name));
-}
-
-void SceneView::StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction)
-{
-  GetImpl(*this).StartCameraTransition(index, durationSeconds, alphaFunction);
-}
-
-void SceneView::StartCameraTransition(const Dali::String& name, float durationSeconds, Dali::AlphaFunction alphaFunction)
-{
-  GetImpl(*this).StartCameraTransition(ToStdString(name), durationSeconds, alphaFunction);
+  GetImpl(*this).StartCameraTransition(camera, durationSeconds, alphaFunction);
 }
 
 } // namespace Scene3D

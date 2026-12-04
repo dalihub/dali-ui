@@ -33,7 +33,6 @@
 #include <dali/public-api/rendering/frame-buffer.h>
 #include <dali/public-api/rendering/texture.h>
 #include <memory>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -65,64 +64,19 @@ public:
   static Dali::Ui::Scene3D::SceneView New();
 
   /**
-   * @copydoc SceneView::AddCamera()
+   * @copydoc Scene3D::SceneView::SetCamera()
    */
-  bool AddCamera(Scene3D::Camera3D camera);
+  bool SetCamera(Scene3D::Camera3D camera);
 
   /**
-   * @copydoc SceneView::AddCamera()
+   * @copydoc Scene3D::SceneView::GetCamera()
    */
-  bool AddCamera(Dali::CameraActor camera);
+  CameraActor GetCamera() const;
 
   /**
-   * @copydoc SceneView::RemoveCamera()
+   * @copydoc Scene3D::SceneView::StartCameraTransition()
    */
-  void RemoveCamera(Scene3D::Camera3D camera);
-
-  /**
-   * @copydoc SceneView::RemoveCamera()
-   */
-  void RemoveCamera(CameraActor camera);
-
-  /**
-   * @copydoc SceneView::GetCameraCount()
-   */
-  uint32_t GetCameraCount() const;
-
-  /**
-   * @copydoc SceneView::GetSelectedCamera()
-   */
-  CameraActor GetSelectedCamera() const;
-
-  /**
-   * @copydoc SceneView::GetCamera()
-   */
-  CameraActor GetCamera(uint32_t index) const;
-
-  /**
-   * @copydoc SceneView::GetCamera()
-   */
-  CameraActor GetCamera(const std::string& name) const;
-
-  /**
-   * @copydoc SceneView::SelectCamera()
-   */
-  bool SelectCamera(uint32_t index);
-
-  /**
-   * @copydoc SceneView::SelectCamera()
-   */
-  bool SelectCamera(const std::string& name);
-
-  /**
-   * @copydoc SceneView::StartCameraTransition()
-   */
-  void StartCameraTransition(uint32_t index, float durationSeconds, Dali::AlphaFunction alphaFunction);
-
-  /**
-   * @copydoc SceneView::StartCameraTransition()
-   */
-  void StartCameraTransition(const std::string& name, float durationSeconds, Dali::AlphaFunction alphaFunction);
+  void StartCameraTransition(Scene3D::Camera3D camera, float durationSeconds, Dali::AlphaFunction alphaFunction);
 
   /**
    * @copydoc SceneView::Capture()
@@ -329,7 +283,6 @@ private: // Implementation of Processor
   Dali::WeakHandle<Dali::Integration::SceneHolder>    mSceneHolder;
   CameraActor                                         mDefaultCamera;
   CameraActor                                         mSelectedCamera;
-  std::vector<CameraActor>                            mCameras;
   Dali::RenderTask                                    mRenderTask;
   Layer                                               mRootLayer;
   int32_t                                             mWindowOrientation{0};

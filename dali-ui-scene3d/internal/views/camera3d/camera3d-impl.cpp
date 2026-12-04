@@ -21,9 +21,6 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/object/type-registry-helper.h>
 
-// INTERNAL INCLUDES
-#include <dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
-
 namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 namespace
@@ -148,42 +145,6 @@ void Camera3D::OnChildAdd(Actor& child)
     return;
   }
   View3D::OnChildAdd(child);
-}
-
-void Camera3D::OnSceneConnection(int32_t depth)
-{
-  View3D::OnSceneConnection(depth);
-  auto ancestor = Self().GetParent();
-  while(ancestor)
-  {
-    auto scene = Scene3D::SceneView::DownCast(ancestor);
-    if(scene)
-    {
-      mRegisteredScene = scene;
-      Scene3D::GetImpl(scene).AddCamera(mNative);
-      if(mWasSelected && mPreviousScene.GetHandle() == scene)
-      {
-        scene.SelectCamera(mNative.GetName());
-      }
-      mWasSelected = false;
-      mPreviousScene.Reset();
-      break;
-    }
-    ancestor = ancestor.GetParent();
-  }
-}
-
-void Camera3D::OnSceneDisconnection()
-{
-  auto scene     = Scene3D::SceneView::DownCast(mRegisteredScene.GetHandle());
-  mPreviousScene = mRegisteredScene;
-  mWasSelected   = scene && Scene3D::GetImpl(scene).GetSelectedCamera() == mNative;
-  mRegisteredScene.Reset();
-  if(scene)
-  {
-    Scene3D::GetImpl(scene).RemoveCamera(mNative);
-  }
-  View3D::OnSceneDisconnection();
 }
 
 void Camera3D::OnPropertySet(Property::Index index, const Property::Value& value)
