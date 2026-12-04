@@ -822,18 +822,19 @@ void ViewDataImpl::VisualData::EnableVisual(Property::Index index, bool enable)
          Actor::Property::CONNECTED_TO_SCENE)) // If view not on Scene then Visual will be added when
                                                // SceneConnection is called.
     {
+      Ui::Integration::Visual::Base visual = (*iter)->visual;
       if(enable)
       {
         DALI_LOG_INFO(gLogFilter, Debug::Verbose, "View::EnableVisual Setting %s(%d) on stage \n",
-                      (*iter)->visual.GetName().c_str(), index);
-        SetVisualOnScene(Ui::GetImplementation((*iter)->visual), mOuter.mViewImpl);
+                      visual.GetName().c_str(), index);
+        SetVisualOnScene(Ui::GetImplementation(visual), mOuter.mViewImpl);
       }
       else
       {
         DALI_LOG_INFO(gLogFilter, Debug::Verbose, "View::EnableVisual Setting %s(%d) off stage \n",
-                      (*iter)->visual.GetName().c_str(), index);
+                      visual.GetName().c_str(), index);
 
-        SetVisualOffScene(Ui::GetImplementation((*iter)->visual),
+        SetVisualOffScene(Ui::GetImplementation(visual),
                           mOuter.mViewImpl); // No need to call if view not staged.
       }
     }
