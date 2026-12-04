@@ -338,6 +338,39 @@ int UtcDaliViewVisualDataRegistrationAndOverridesP(void)
   END_TEST;
 }
 
+int UtcDaliViewEnableVisualUnregisteredDuringResourceReadyP(void)
+{
+  UiTestApplication application;
+  View              view        = View::New();
+  auto&             data        = Dali::Ui::Internal::ViewDataImpl::Get(Dali::Ui::GetImpl(view)).EnsureVisualData();
+  const auto        visualIndex = Dali::Ui::Integration::View::Property::BACKGROUND;
+
+  Property::Map map;
+  map.Add(Dali::Ui::Integration::Visual::Property::TYPE, VisualType::COLOR);
+  map.Add(Dali::Ui::Integration::Visual::Property::MIX_COLOR, Color::RED);
+  auto visual = Dali::Ui::Integration::VisualFactory::Get().CreateVisual(map);
+  data.RegisterVisual(visualIndex, visual, false);
+  visual.Reset();
+
+  application.GetScene().Add(view);
+  application.SendNotification();
+  application.Render();
+
+  bool              callbackCalled = false;
+  ConnectionTracker tracker;
+  view.ResourceReadySignal().Connect(&tracker, [&](View)
+  {
+    callbackCalled = true;
+    data.UnregisterVisual(visualIndex);
+  });
+
+  data.EnableVisual(visualIndex, true);
+
+  DALI_TEST_CHECK(callbackCalled);
+  DALI_TEST_CHECK(!data.GetVisual(visualIndex));
+  END_TEST;
+}
+
 int UtcDaliViewVisualDataAnimationConstraintReferenceCountsP(void)
 {
   UiTestApplication application;
