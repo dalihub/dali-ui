@@ -63,6 +63,16 @@ SceneView::SceneView(Dali::Internal::CustomActor* internal)
   VerifyCustomActorPointer<Internal::SceneView>(internal);
 }
 
+void SceneView::AddView3D(Scene3D::View3D view3d)
+{
+  GetImpl(*this).AddView3D(view3d);
+}
+
+void SceneView::RemoveView3D(Scene3D::View3D view3d)
+{
+  GetImpl(*this).RemoveView3D(view3d);
+}
+
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   return GetImpl(*this).SetCamera(camera);

@@ -180,3 +180,43 @@ int UtcDaliView3DAddNonView3DChildN(void)
   }
   END_TEST;
 }
+
+int UtcDaliSceneViewAddAndRemoveView3D(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  Camera3D camera = Camera3D::New();
+  sceneView.AddView3D(View3D());
+  sceneView.RemoveView3D(View3D());
+
+  sceneView.AddView3D(camera);
+  Actor rootLayer = camera.GetParent();
+  DALI_TEST_CHECK(rootLayer);
+  DALI_TEST_CHECK(rootLayer != sceneView);
+  DALI_TEST_CHECK(rootLayer.GetParent() == sceneView);
+  DALI_TEST_CHECK(camera.GetProperty<bool>(Actor::Property::CONNECTED_TO_SCENE));
+  DALI_TEST_EQUALS(sceneView.GetChildViewCount(), 0u, TEST_LOCATION);
+
+  sceneView.RemoveView3D(camera);
+  DALI_TEST_CHECK(!camera.GetParent());
+  END_TEST;
+}
+
+int UtcDaliSceneViewAdd2DViewChild(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  Ui::View          childView = Ui::View::New();
+  application.GetWindow().Add(sceneView);
+
+  sceneView.Add(childView);
+  DALI_TEST_CHECK(childView.GetParent() == sceneView);
+  DALI_TEST_EQUALS(sceneView.GetChildViewCount(), 1u, TEST_LOCATION);
+
+  sceneView.Remove(childView);
+  DALI_TEST_CHECK(!childView.GetParent());
+  DALI_TEST_EQUALS(sceneView.GetChildViewCount(), 0u, TEST_LOCATION);
+  END_TEST;
+}

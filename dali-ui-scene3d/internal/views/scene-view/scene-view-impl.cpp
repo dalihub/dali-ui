@@ -133,6 +133,30 @@ Dali::Ui::Scene3D::SceneView SceneView::New()
   return handle;
 }
 
+void SceneView::AddView3D(Scene3D::View3D view3d)
+{
+  if(view3d)
+  {
+    mRootLayer.Add(view3d);
+  }
+  else
+  {
+    DALI_LOG_ERROR("Cannot add an uninitialized View3D to SceneView.\n");
+  }
+}
+
+void SceneView::RemoveView3D(Scene3D::View3D view3d)
+{
+  if(view3d)
+  {
+    mRootLayer.Remove(view3d);
+  }
+  else
+  {
+    DALI_LOG_ERROR("Cannot remove an uninitialized View3D from SceneView.\n");
+  }
+}
+
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   if(mInCameraTransition)
@@ -421,21 +445,6 @@ void SceneView::OnInitialize()
   UpdateCamera(mDefaultCamera);
 }
 
-void SceneView::OnChildAdd(Actor& child)
-{
-  if(child != mRootLayer)
-  {
-    mRootLayer.Add(child);
-  }
-  ViewImpl::OnChildAdd(child);
-}
-
-void SceneView::OnChildRemove(Actor& child)
-{
-  mRootLayer.Remove(child);
-  ViewImpl::OnChildRemove(child);
-}
-
 void SceneView::UpdateCamera(CameraActor camera)
 {
   if(camera)
@@ -455,7 +464,6 @@ void SceneView::UpdateCamera(CameraActor camera)
     if(!isCameraIncluded)
     {
       auto publicCamera = Internal::GetPublicCamera(camera);
-      // OnSceneConnection can run before SceneView redirects its new child to the 3D layer.
       if(publicCamera)
       {
         if(!CheckInside(Self(), publicCamera))

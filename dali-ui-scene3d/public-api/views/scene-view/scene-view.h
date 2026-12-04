@@ -18,6 +18,7 @@
  */
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali/public-api/animation/alpha-function.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
@@ -113,6 +114,23 @@ public: // Static Methods
    * @return A handle to a SceneView or an uninitialized handle
    */
   static SceneView DownCast(BaseHandle handle);
+
+public: // 3D Scene Management
+  /**
+   * @brief Adds a View3D object to this SceneView's 3D scene.
+   *
+   * @SINCE_3_0.4
+   * @param[in] view3d The View3D to add to the 3D scene
+   */
+  void AddView3D(Scene3D::View3D view3d);
+
+  /**
+   * @brief Removes a View3D object from this SceneView's 3D scene.
+   *
+   * @SINCE_3_0.4
+   * @param[in] view3d The View3D to remove from the 3D scene
+   */
+  void RemoveView3D(Scene3D::View3D view3d);
 
 public: // Camera Management
   /**

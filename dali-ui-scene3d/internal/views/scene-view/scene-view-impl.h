@@ -64,6 +64,16 @@ public:
   static Dali::Ui::Scene3D::SceneView New();
 
   /**
+   * @copydoc Scene3D::SceneView::AddView3D()
+   */
+  void AddView3D(Scene3D::View3D view3d);
+
+  /**
+   * @copydoc Scene3D::SceneView::RemoveView3D()
+   */
+  void RemoveView3D(Scene3D::View3D view3d);
+
+  /**
    * @copydoc Scene3D::SceneView::SetCamera()
    */
   bool SetCamera(Scene3D::Camera3D camera);
@@ -165,16 +175,6 @@ private:
    * @copydoc Ui::ViewImpl::OnSizeSet()
    */
   void OnSizeSet(const Vector3& size) override;
-
-  /**
-   * @copydoc Ui::View::OnChildAdd()
-   */
-  void OnChildAdd(Actor& child) override;
-
-  /**
-   * @copydoc Ui::View::OnChildRemove()
-   */
-  void OnChildRemove(Actor& child) override;
 
   /**
    * @brief Changes main camera as a input camera
