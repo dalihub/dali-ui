@@ -1,0 +1,121 @@
+name: "Sync main on version-up"
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches:
+      - devel
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: 'devel commit to merge into main (must be reachable from devel)'
+        required: true
+
+# Serialize runs so that consecutive version-up merges reach main in order.
+concurrency:
+  group: version-up-main-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-main:
+    if: >
+      github.repository == 'NUI/dali-ui' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        contains(github.event.pull_request.labels.*.name, 'version-up')))
+    runs-on: code-linux
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: code-actions/checkout@v3
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Git config
+        run: |
+          git config --global user.name "github-action[bot]"
+          git config --global user.email "github-action[bot]@users.noreply.com"
+
+      - name: Merge devel up to the version-up PR into main
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          INPUT_SHA: ${{ github.event.inputs.source_commit }}
+        run: |
+          set -euo pipefail
+
+          # Merge up to the commit produced by the version-up PR, not the
+          # current devel head, so later devel commits are not pulled in.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SOURCE_SHA=$INPUT_SHA
+            TITLE="Merge devel ($SOURCE_SHA) into main"
+          else
+            SOURCE_SHA=$PR_MERGE_SHA
+            TITLE="Merge version-up PR #$PR_NUMBER into main"
+          fi
+
+          if [ -z "$SOURCE_SHA" ]; then
+            echo "::error::Failed to resolve the commit to sync"
+            exit 1
+          fi
+
+          git fetch origin devel
+          if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null ||
+             ! git merge-base --is-ancestor "$SOURCE_SHA" origin/devel; then
+            echo "::error::$SOURCE_SHA is not reachable from devel"
+            exit 1
+          fi
+
+          if git merge-base --is-ancestor "$SOURCE_SHA" HEAD; then
+            echo "main already contains $SOURCE_SHA; nothing to do"
+            echo "- main already contains \`$SOURCE_SHA\`; nothing to sync" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          # Merge without rewriting main history. On failure, report the
+          # reason in the job annotations and summary, then fail the job.
+          if ! MERGE_OUTPUT=$(git merge --no-ff "$SOURCE_SHA" -m "$TITLE" 2>&1); then
+            echo "$MERGE_OUTPUT"
+            CONFLICTS=$(git diff --name-only --diff-filter=U || true)
+            git merge --abort || true
+            MESSAGE="Failed to merge $SOURCE_SHA into main. main may have diverged from devel. Merge manually or open a PR to main."
+            echo "::error title=main sync failed (merge)::$MESSAGE"
+            {
+              echo "### :x: main sync failed (merge)"
+              echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- $MESSAGE"
+              if [ -n "$CONFLICTS" ]; then
+                echo "- Conflicting files:"
+                echo "$CONFLICTS" | sed 's/^/  - `/; s/$/`/'
+              fi
+              echo
+              echo '```'
+              echo "$MERGE_OUTPUT"
+              echo '```'
+            } >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          if ! PUSH_OUTPUT=$(git push origin HEAD:refs/heads/main 2>&1); then
+            echo "$PUSH_OUTPUT"
+            MESSAGE="Failed to push the merge of $SOURCE_SHA to main. main may have been updated or the push was rejected. Re-run this workflow."
+            echo "::error title=main sync failed (push)::$MESSAGE"
+            {
+              echo "### :x: main sync failed (push)"
+              echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- $MESSAGE"
+              echo
+              echo '```'
+              echo "$PUSH_OUTPUT"
+              echo '```'
+            } >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          {
+            echo "- Synced main to \`$(git rev-parse HEAD)\`"
+            echo "- Source commit on devel: \`$SOURCE_SHA\`"
+          } >> $GITHUB_STEP_SUMMARY
