@@ -20,6 +20,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali-ui-foundation/public-api/dali-ui-common.h>
+#include <cstdint>
 #include <iterator>
 #include <string>
 #include <utility> // pair
@@ -163,9 +164,11 @@ public:
   /*
    * Gets the nodes integer value
    * Only valid if the type == TreeNode::INTEGER
+   * Positive JSON integers above INT_MAX and up to UINT32_MAX retain their
+   * 32-bit pattern. Cast the result to uint32_t to recover the original value.
    * @return The integer value
    */
-  int GetInteger() const;
+  int32_t GetInteger() const;
 
   /*
    * Gets the nodes boolean value
@@ -224,7 +227,7 @@ private:
   union
   {
     const char* mStringValue; ///< The node string value
-    int         mIntValue;    ///< The node integer value
+    int32_t     mIntValue;    ///< The node integer value
     float       mFloatValue;  ///< The node float value
   };
 

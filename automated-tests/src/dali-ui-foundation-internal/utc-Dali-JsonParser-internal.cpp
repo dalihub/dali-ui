@@ -18,6 +18,9 @@
 #include <dali-ui-foundation/internal/builder/tree-node-manipulator.h>
 #include <dali-ui-test-suite-utils.h>
 
+#include <cstdint>
+#include <initializer_list>
+#include <limits>
 #include <sstream>
 #include <string>
 
@@ -174,12 +177,69 @@ int UtcDaliJsonParserRejectsTruncatedNumbersN(void)
   END_TEST;
 }
 
+int UtcDaliJsonParserUnsignedIntegerRangeP(void)
+{
+  const struct
+  {
+    const char* source;
+    uint32_t    expected;
+  } cases[] = {
+    {"[2147483647]", 2147483647u},
+    {"[2147483648]", 2147483648u},
+    {"[4294967295]", 4294967295u},
+  };
+
+  for(const auto& testCase : cases)
+  {
+    JsonParser parser = JsonParser::New();
+    DALI_TEST_CHECK(parser.Parse(testCase.source));
+    DALI_TEST_CHECK(parser.GetRoot() != nullptr);
+    const TreeNode& integerNode = (*parser.GetRoot()->CBegin()).second;
+    DALI_TEST_EQUALS(integerNode.GetType(), TreeNode::INTEGER, TEST_LOCATION);
+    DALI_TEST_EQUALS(static_cast<uint32_t>(integerNode.GetInteger()), testCase.expected, TEST_LOCATION);
+  }
+
+  JsonParser negativeParser = JsonParser::New();
+  DALI_TEST_CHECK(negativeParser.Parse("[-2147483648]"));
+  DALI_TEST_EQUALS((*negativeParser.GetRoot()->CBegin()).second.GetInteger(), std::numeric_limits<int32_t>::min(), TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliJsonParserRejectsOutOfRangeIntegersN(void)
+{
+  for(const char* source : {"[4294967296]", "[-2147483649]"})
+  {
+    JsonParser parser = JsonParser::New();
+    DALI_TEST_CHECK(!parser.Parse(source));
+    DALI_TEST_CHECK(parser.ParseError());
+  }
+
+  END_TEST;
+}
+
+int UtcDaliJsonParserEmptyRootObjectP(void)
+{
+  JsonParser parser = JsonParser::New();
+  DALI_TEST_CHECK(parser.Parse("{}"));
+  DALI_TEST_CHECK(parser.GetRoot() != nullptr);
+  DALI_TEST_EQUALS(parser.GetRoot()->GetType(), TreeNode::OBJECT, TEST_LOCATION);
+  DALI_TEST_EQUALS(parser.GetRoot()->Size(), 0u, TEST_LOCATION);
+
+  JsonParser nestedParser = JsonParser::New();
+  DALI_TEST_CHECK(nestedParser.Parse("{\"empty\":{}}"));
+  DALI_TEST_CHECK(nestedParser.GetRoot()->GetChild("empty") != nullptr);
+  DALI_TEST_EQUALS(nestedParser.GetRoot()->GetChild("empty")->Size(), 0u, TEST_LOCATION);
+
+  END_TEST;
+}
+
 int UtcDaliTreeNodeManipulatorValueAndWriteMatrixP(void)
 {
   using Manipulator = Dali::Ui::Internal::TreeNodeManipulator;
-  using Node = Dali::Ui::Integration::TreeNode;
+  using Node        = Dali::Ui::Integration::TreeNode;
 
-  Node* root = Manipulator::NewTreeNode();
+  Node*       root = Manipulator::NewTreeNode();
   Manipulator tree(root);
   tree.SetType(Node::OBJECT);
   auto addChild = [&](Node* parent, const char* name)
@@ -197,7 +257,7 @@ int UtcDaliTreeNodeManipulatorValueAndWriteMatrixP(void)
   Manipulator(addChild(numbers, nullptr)).SetFloat(2.5f);
   Manipulator(addChild(root, "yes")).SetBoolean(true);
   Manipulator(addChild(root, "no")).SetBoolean(false);
-  Node* empty = addChild(root, "empty");
+  Node* empty  = addChild(root, "empty");
   Node* nested = addChild(root, "nested");
   Manipulator(nested).SetType(Node::OBJECT);
   Manipulator(addChild(nested, "leaf")).SetString("value");
@@ -220,13 +280,13 @@ int UtcDaliTreeNodeManipulatorValueAndWriteMatrixP(void)
   DALI_TEST_CHECK(output.str().find("false") != std::string::npos);
   DALI_TEST_CHECK(output.str().find("null") != std::string::npos);
 
-  int nodeCount = 0;
-  int characterCount = 0;
-  Node* copy = Manipulator::Copy(*root, nodeCount, characterCount);
+  int   nodeCount      = 0;
+  int   characterCount = 0;
+  Node* copy           = Manipulator::Copy(*root, nodeCount, characterCount);
   DALI_TEST_EQUALS(nodeCount, 10, TEST_LOCATION);
   DALI_TEST_CHECK(characterCount > 0);
   Dali::Ui::Internal::VectorChar storage(static_cast<size_t>(characterCount));
-  auto current = storage.begin();
+  auto                           current = storage.begin();
   Manipulator(copy).MoveStrings(current, storage.end());
   DALI_TEST_EQUALS(copy->GetChild("quoted")->GetString(), "a\"b", TEST_LOCATION);
   DALI_TEST_EQUALS(copy->GetChild("nested")->GetChild("leaf")->GetString(), "value", TEST_LOCATION);
