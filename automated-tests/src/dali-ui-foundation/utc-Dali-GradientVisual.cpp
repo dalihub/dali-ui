@@ -15,8 +15,8 @@
  *
  */
 
-#include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/extension-api/layout-scale-manager.h>
+#include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/public-api/animation/view-animation-bridge.autogen.h>
 #include <dali-ui-foundation/public-api/gradient/conic-gradient.h>
 #include <dali-ui-foundation/public-api/gradient/linear-gradient.h>
@@ -42,6 +42,7 @@
 using namespace Dali;
 using namespace Dali::Ui;
 using Dali::Ui::Extension::LayoutScaleManager;
+namespace UiIntegration = Dali::Ui::Integration;
 
 void utc_dali_gradient_visual_startup(void)
 {
@@ -1202,5 +1203,96 @@ int UtcDaliGradientVisualUiScaleSharedGradient(void)
     application.GetWindow().Remove(disabled);
     SettleGradient(application);
   }
+  END_TEST;
+}
+
+int UtcDaliGradientVisualBorderlineTexturePolicy(void)
+{
+  UiTestApplication application;
+  GradientVisual    visual = GradientVisual::New();
+  Gradient::Linear  gradient(Vector2(-0.5f, 0.0f), Vector2(0.5f, 0.0f));
+  gradient.SetStopNodes({{0.0f, UiColor(Color::RED)}, {1.0f, UiColor(Color::BLUE)}});
+  visual.SetGradient(gradient);
+  visual.SetBorderlineWidth(10.0f);
+  visual.SetBorderlineColor(UiColor(Color::WHITE));
+
+  auto& internal = GetImplementation(visual);
+  internal.SetProperty(UiIntegration::Visual::Property::BORDERLINE_TEXTURE_POLICY, UiIntegration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR);
+
+  View view = View::New();
+  view.AddVisual(visual, Visual::DepthLayer::BACKGROUND);
+  application.GetWindow().Add(view);
+  SettleGradient(application);
+
+  Renderer        renderer    = internal.GetVisual().GetRenderer();
+  Property::Index policyIndex = renderer.GetPropertyIndex("borderlineTexturePolicy");
+  DALI_TEST_CHECK(policyIndex != Property::INVALID_INDEX);
+  DALI_TEST_EQUALS(renderer.GetProperty<float>(policyIndex), 1.0f, TEST_LOCATION);
+
+  internal.SetProperty(UiIntegration::Visual::Property::BORDERLINE_TEXTURE_POLICY, UiIntegration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_WITH_VISUAL_INTERIOR);
+  SettleGradient(application);
+  renderer    = internal.GetVisual().GetRenderer();
+  DALI_TEST_EQUALS(renderer.GetProperty<float>(policyIndex), 0.0f, TEST_LOCATION);
+  internal.SetProperty(UiIntegration::Visual::Property::BORDERLINE_TEXTURE_POLICY, UiIntegration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR);
+  SettleGradient(application);
+  renderer    = internal.GetVisual().GetRenderer();
+  DALI_TEST_EQUALS(renderer.GetProperty<float>(policyIndex), 1.0f, TEST_LOCATION);
+
+  Property::Map stringUpdates;
+  stringUpdates["borderlineTexturePolicy"] = UiIntegration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_WITH_VISUAL_INTERIOR;
+  internal.DoAction(UiIntegration::Visual::Action::UPDATE_PROPERTY, stringUpdates);
+  SettleGradient(application);
+  renderer = internal.GetVisual().GetRenderer();
+  DALI_TEST_EQUALS(renderer.GetProperty<float>(policyIndex), 0.0f, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliGradientVisualBorderlineTexturePolicyAfterWidthActivation(void)
+{
+  UiTestApplication application;
+
+  for(bool animated : {false, true})
+  {
+    GradientVisual   visual = GradientVisual::New();
+    Gradient::Linear gradient(Vector2(-0.5f, 0.0f), Vector2(0.5f, 0.0f));
+    gradient.SetStopNodes({{0.0f, UiColor(Color::RED)}, {1.0f, UiColor(Color::BLUE)}});
+    visual.SetGradient(gradient);
+
+    auto& internal = GetImplementation(visual);
+    internal.SetProperty(UiIntegration::Visual::Property::BORDERLINE_TEXTURE_POLICY, UiIntegration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_MIX_TEXTURE_TRANSPARENT_INTERIOR);
+
+    View view = View::New();
+    view.AddVisual(visual, Visual::DepthLayer::BACKGROUND);
+    application.GetWindow().Add(view);
+    SettleGradient(application);
+
+    if(animated)
+    {
+      Dali::Property width = internal.GetPropertyObject(UiIntegration::Visual::Property::BORDERLINE_WIDTH);
+      DALI_TEST_CHECK(width.propertyIndex != Property::INVALID_INDEX);
+      Animation animation = Animation::New(0.1f);
+      animation.AnimateTo(width, 12.0f);
+      animation.Play();
+      application.SendNotification();
+      application.Render(0u);
+      application.Render(100u);
+    }
+    else
+    {
+      Property::Map updates;
+      updates[UiIntegration::Visual::Property::BORDERLINE_WIDTH] = 12.0f;
+      internal.DoAction(UiIntegration::Visual::Action::UPDATE_PROPERTY, updates);
+      SettleGradient(application);
+    }
+
+    Renderer        renderer    = internal.GetVisual().GetRenderer();
+    Property::Index policyIndex = renderer.GetPropertyIndex("borderlineTexturePolicy");
+    DALI_TEST_CHECK(policyIndex != Property::INVALID_INDEX);
+    DALI_TEST_EQUALS(renderer.GetProperty<float>(policyIndex), 1.0f, TEST_LOCATION);
+    application.GetWindow().Remove(view);
+    SettleGradient(application);
+  }
+
   END_TEST;
 }
