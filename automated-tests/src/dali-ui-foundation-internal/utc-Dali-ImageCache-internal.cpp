@@ -1616,6 +1616,74 @@ int UtcDaliTextureManagerMaskCompletionMatrixP(void)
   END_TEST;
 }
 
+int UtcDaliTextureManagerMaskedImageHonoursPreMultiplyRequestP(void)
+{
+  tet_infoline("An image loaded asynchronously with a mask is multiplied as requested, whatever the kind or the fate of the mask");
+
+  UiTestApplication application;
+  using TextureManager = Dali::Ui::Internal::TextureManager;
+
+  class Observer : public Dali::Ui::TextureUploadObserver
+  {
+  public:
+    void LoadComplete(bool success, TextureInformation information) override
+    {
+      ++count;
+      loaded     = success;
+      textureSet = information.textureSet;
+    }
+
+    unsigned int     count{0u};
+    bool             loaded{false};
+    Dali::TextureSet textureSet;
+  };
+
+  // A pre-applied mask is applied to the pixels, the other kind is sampled at rendering.
+  for(bool preapplied : {false, true})
+  {
+    for(bool validMask : {false, true})
+    {
+      for(auto request : {TextureManager::MultiplyOnLoad::MULTIPLY_ON_LOAD, TextureManager::MultiplyOnLoad::LOAD_WITHOUT_MULTIPLY})
+      {
+        TextureManager                     manager;
+        TextureManager::MaskingDataPointer maskInfo(new TextureManager::MaskingData());
+        maskInfo->mAlphaMaskUrl = Dali::Ui::Internal::VisualUrl(
+          validMask ? "../samples/image-view/res/mask.png" : "../samples/image-view/res/missing-mask.png");
+        maskInfo->mPreappliedMasking  = preapplied;
+        maskInfo->mCropToMask         = true;
+        maskInfo->mContentScaleFactor = 1.0f;
+
+        Observer                  observer;
+        TextureManager::TextureId textureId = TextureManager::INVALID_TEXTURE_ID;
+        bool                      loading   = false;
+        Dali::TextureSet          immediate = manager.LoadTexture(
+          Dali::Ui::Internal::VisualUrl("../samples/image-view/res/sample.jpg"),
+          Dali::ImageDimensions(64u, 48u), Dali::SamplingMode::BOX_THEN_LINEAR,
+          maskInfo, false, textureId, loading, &observer, true,
+          TextureManager::ReloadPolicy::CACHED, request);
+        DALI_TEST_CHECK(!immediate);
+        DALI_TEST_CHECK(loading);
+
+        for(unsigned int attempt = 0u; attempt < 6u && observer.count == 0u; ++attempt)
+        {
+          DALI_TEST_CHECK(Test::WaitForEventThreadTrigger(1, 5, true));
+        }
+        tet_printf("preapplied:%d validMask:%d multiply:%d\n", preapplied, validMask, request == TextureManager::MultiplyOnLoad::MULTIPLY_ON_LOAD);
+        DALI_TEST_EQUALS(observer.count, 1u, TEST_LOCATION);
+        DALI_TEST_CHECK(observer.loaded);
+        DALI_TEST_CHECK(observer.textureSet);
+        DALI_TEST_EQUALS(TextureManager::IsAlphaPreMultiplied(observer.textureSet),
+                         request == TextureManager::MultiplyOnLoad::MULTIPLY_ON_LOAD, TEST_LOCATION);
+
+        manager.RequestRemove(textureId, &observer);
+        manager.RequestRemove(maskInfo->mAlphaMaskId, nullptr);
+        application.SendNotification();
+      }
+    }
+  }
+  END_TEST;
+}
+
 int UtcDaliTextureManagerAsynchronousAnimatedFrameP(void)
 {
   UiTestApplication application;

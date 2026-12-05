@@ -193,6 +193,14 @@ private:
   void DoSetProperty(Property::Index index, const Property::Value& value);
 
   /**
+   * @brief Blends the renderer the way the broken image it now shows holds its pixels.
+   *
+   * This visual rasterizes pre-multiplied colors itself. The broken image is loaded another way,
+   * and is pre-multiplied only when its own loading made it so.
+   */
+  void ApplyBrokenImageBlending();
+
+  /**
    * @brief Emit ResourceReady signal.
    * @note MUST call this API end of function.
    */

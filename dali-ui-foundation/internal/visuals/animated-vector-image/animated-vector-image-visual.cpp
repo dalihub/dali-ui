@@ -33,6 +33,7 @@
 #include <dali-ui-foundation/integration-api/visuals/image-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-actions-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/internal/texture-manager/texture-manager-impl.h>
 #include <dali-ui-foundation/internal/views/view/view-data-impl.h> ///< For Internal::ViewDataImpl::IsLayoutPassOnStack()
 #include <dali-ui-foundation/internal/visuals/animated-vector-image/vector-animation-manager.h>
 #include <dali-ui-foundation/internal/visuals/image/image-visual-shader-factory.h>
@@ -652,6 +653,7 @@ void AnimatedVectorImageVisual::DoSetOnScene(Actor& actor)
   {
     Vector2 imageSize = actor.GetProperty(Actor::Property::SIZE).Get<Vector2>();
     mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize, false);
+    ApplyBrokenImageBlending();
     actor.AddRenderer(mImpl->mRenderer);
     mRendererAdded = true;
     ResourceReady(Ui::Visual::ResourceStatus::FAILED);
@@ -926,6 +928,7 @@ void AnimatedVectorImageVisual::OnResourceReady(VectorAnimationTask::ResourceSta
       {
         Vector2 imageSize = actor.GetProperty(Actor::Property::SIZE).Get<Vector2>();
         mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize, false);
+        ApplyBrokenImageBlending();
         actor.AddRenderer(mImpl->mRenderer);
         ResourceReady(Ui::Visual::ResourceStatus::FAILED);
       }
@@ -1072,6 +1075,23 @@ void AnimatedVectorImageVisual::StopAnimation()
 
     mPlayState = Ui::AnimatedImage::PlayState::STOPPED;
   }
+}
+
+void AnimatedVectorImageVisual::ApplyBrokenImageBlending()
+{
+  const bool preMultiplied = TextureManager::IsAlphaPreMultiplied(mImpl->mRenderer.GetTextures());
+  if(preMultiplied)
+  {
+    mImpl->mFlags |= Visual::Base::Impl::IS_PRE_MULTIPLIED_ALPHA;
+  }
+  else
+  {
+    mImpl->mFlags &= ~Visual::Base::Impl::IS_PRE_MULTIPLIED_ALPHA;
+  }
+
+  // The shader takes the texture as pre-multiplied unless the renderer says otherwise.
+  mImpl->mRenderer.RegisterProperty(PRE_MULTIPLIED_ALPHA, preMultiplied ? 1.0f : 0.0f);
+  mImpl->mRenderer.SetProperty(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA, preMultiplied);
 }
 
 void AnimatedVectorImageVisual::TriggerVectorRasterization()

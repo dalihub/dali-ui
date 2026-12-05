@@ -684,6 +684,9 @@ void ImageVisual::GetNaturalSize(Vector2& naturalSize)
         auto textureSet  = mImpl->mRenderer.GetTextures();
         auto brokenImage = textureSet ? textureSet.GetTexture(0u) : Texture();
         naturalSize      = Vector2::ZERO;
+
+        // Blend the way the broken image holds its pixels.
+        SetTexturePreMultiplied(TextureManager::IsAlphaPreMultiplied(textureSet));
         if(brokenImage)
         {
           naturalSize.x = static_cast<float>(brokenImage.GetWidth());
@@ -1727,6 +1730,10 @@ void ImageVisual::ShowBrokenImage()
     mUseBrokenImageRenderer = true;
     mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize);
     auto textureSet = mImpl->mRenderer.GetTextures();
+
+    // Blend the way the broken image holds its pixels.
+    SetTexturePreMultiplied(TextureManager::IsAlphaPreMultiplied(textureSet));
+
     if(actor && textureSet && textureSet.GetTexture(0u))
     {
       actor.AddRenderer(mImpl->mRenderer);

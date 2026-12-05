@@ -624,6 +624,10 @@ void NPatchVisual::ApplyTextureAndUniforms()
       imageSize = actor.GetProperty(Actor::Property::SIZE).Get<Vector2>();
     }
     mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize, false);
+
+    // Blend the way the broken image holds its pixels.
+    EnablePreMultipliedAlpha(TextureManager::IsAlphaPreMultiplied(mImpl->mRenderer.GetTextures()));
+    mImpl->mRenderer.SetProperty(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA, IsPreMultipliedAlphaEnabled());
   }
 
   // Register transform properties

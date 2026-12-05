@@ -346,19 +346,19 @@ private: // Internal Load Request API
    *                                  default is false.
    */
   void RequestLoad(
-    const VisualUrl&                   url,
-    const TextureManager::TextureId    maskTextureId,
-    const TextureManager::TextureId    previousTextureId,
-    TextureManager::TextureId&         textureId,
-    const float                        contentScale,
-    const ImageDimensions&             desiredSize,
-    const Dali::SamplingMode::Type     samplingMode,
-    const bool                         cropToMask,
-    TextureUploadObserver*             observer,
-    const bool                         orientationCorrection,
-    const TextureManager::ReloadPolicy reloadPolicy,
-    const TextureManager::MultiplyOnLoad    preMultiplyOnLoad,
-    const bool                         synchronousLoading = false);
+    const VisualUrl&                     url,
+    const TextureManager::TextureId      maskTextureId,
+    const TextureManager::TextureId      previousTextureId,
+    TextureManager::TextureId&           textureId,
+    const float                          contentScale,
+    const ImageDimensions&               desiredSize,
+    const Dali::SamplingMode::Type       samplingMode,
+    const bool                           cropToMask,
+    TextureUploadObserver*               observer,
+    const bool                           orientationCorrection,
+    const TextureManager::ReloadPolicy   reloadPolicy,
+    const TextureManager::MultiplyOnLoad preMultiplyOnLoad,
+    const bool                           synchronousLoading = false);
 
   /**
    * @brief Requests a masking image to be loaded. This mask is not uploaded to GL,
@@ -407,22 +407,22 @@ private: // Internal Load Request API
    *                                  default is false.
    */
   void RequestLoadInternal(
-    const VisualUrl&                   url,
-    const TextureManager::TextureId    maskTextureId,
-    const TextureManager::TextureId    previousTextureId,
-    TextureManager::TextureId&         textureId,
-    const float                        contentScale,
-    const Dali::ImageDimensions&       desiredSize,
-    const Dali::SamplingMode::Type     samplingMode,
-    const bool                         cropToMask,
-    const TextureManager::StorageType  storageType,
-    TextureUploadObserver*             observer,
-    const bool                         orientationCorrection,
-    const TextureManager::ReloadPolicy reloadPolicy,
-    const TextureManager::MultiplyOnLoad    preMultiplyOnLoad,
-    Dali::AnimatedImageLoading         animatedImageLoading,
-    const uint32_t                     frameIndex,
-    const bool                         synchronousLoading);
+    const VisualUrl&                     url,
+    const TextureManager::TextureId      maskTextureId,
+    const TextureManager::TextureId      previousTextureId,
+    TextureManager::TextureId&           textureId,
+    const float                          contentScale,
+    const Dali::ImageDimensions&         desiredSize,
+    const Dali::SamplingMode::Type       samplingMode,
+    const bool                           cropToMask,
+    const TextureManager::StorageType    storageType,
+    TextureUploadObserver*               observer,
+    const bool                           orientationCorrection,
+    const TextureManager::ReloadPolicy   reloadPolicy,
+    const TextureManager::MultiplyOnLoad preMultiplyOnLoad,
+    Dali::AnimatedImageLoading           animatedImageLoading,
+    const uint32_t                       frameIndex,
+    const bool                           synchronousLoading);
 
   /**
    * @brief Load a new image synchronously.
@@ -525,6 +525,13 @@ private:
    * @param[in] observer The observer wishing to observe the texture upload
    */
   void LoadTexture(TextureManager::TextureInfo& textureInfo, TextureUploadObserver* observer);
+
+  /**
+   * @brief Checks whether the mask is applied to the pixels of the image, as opposed to sampled at rendering.
+   * @param[in] maskTextureId The texture id of the mask. It can be invalid.
+   * @return True if the mask is applied to the pixels after the image is loaded.
+   */
+  bool IsMaskAppliedToPixels(const TextureManager::TextureId maskTextureId);
 
   /**
    * @brief Initiate load of textures queued whilst NotifyObservers invoking callbacks.

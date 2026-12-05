@@ -238,7 +238,7 @@ Texture Gradient::GenerateLookupTextureFromNormalizedStops()
 
   unsigned int   bufferSize = resolution * bpp;
   unsigned char* pixels     = new unsigned char[bufferSize];
-  PixelData      pixelData  = PixelData::New(pixels, bufferSize, resolution, 1u, pixelFormat, PixelData::DELETE_ARRAY);
+  PixelData      pixelData  = PixelData::New(pixels, bufferSize, resolution, 1u, 0u, pixelFormat, PixelData::DELETE_ARRAY, true); // The lookup colors are pre-multiplied.
 
   int   segmentStart = 0;
   int   segmentEnd   = 0;

@@ -29,6 +29,7 @@
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/visuals/image-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/internal/texture-manager/texture-manager-impl.h>
 #include <dali-ui-foundation/internal/visuals/image/image-visual-shader-factory.h>
 #include <dali-ui-foundation/internal/visuals/image/image-visual-shader-feature-builder.h>
 #include <dali-ui-foundation/internal/visuals/svg/svg-loader.h>
@@ -302,6 +303,7 @@ void SvgVisual::DoSetOnScene(Actor& actor)
     Vector2 imageSize = Vector2::ZERO;
     imageSize         = actor.GetProperty(Actor::Property::SIZE).Get<Vector2>();
     mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize);
+    ApplyBrokenImageBlending();
     actor.AddRenderer(mImpl->mRenderer);
 
     ResourceReady(Ui::Visual::ResourceStatus::FAILED);
@@ -409,6 +411,23 @@ void SvgVisual::DoCreateInstancePropertyMap(Property::Map& map) const
   // Do nothing
 }
 
+void SvgVisual::ApplyBrokenImageBlending()
+{
+  const bool preMultiplied = TextureManager::IsAlphaPreMultiplied(mImpl->mRenderer.GetTextures());
+  if(preMultiplied)
+  {
+    mImpl->mFlags |= Impl::IS_PRE_MULTIPLIED_ALPHA;
+  }
+  else
+  {
+    mImpl->mFlags &= ~Impl::IS_PRE_MULTIPLIED_ALPHA;
+  }
+
+  // The shader takes the texture as pre-multiplied unless the renderer says otherwise.
+  mImpl->mRenderer.RegisterProperty(PRE_MULTIPLIED_ALPHA, preMultiplied ? 1.0f : 0.0f);
+  mImpl->mRenderer.SetProperty(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA, preMultiplied);
+}
+
 void SvgVisual::EmitResourceReady(Ui::Visual::ResourceStatus resourceStatus)
 {
   SvgVisualPtr self = this; // Keep reference until this API finished
@@ -425,6 +444,7 @@ void SvgVisual::EmitResourceReady(Ui::Visual::ResourceStatus resourceStatus)
         Vector2 imageSize = Vector2::ZERO;
         imageSize         = actor.GetProperty(Actor::Property::SIZE).Get<Vector2>();
         mFactoryCache.UpdateBrokenImageRenderer(mImpl->mRenderer, imageSize);
+        ApplyBrokenImageBlending();
       }
       actor.AddRenderer(mImpl->mRenderer);
     }

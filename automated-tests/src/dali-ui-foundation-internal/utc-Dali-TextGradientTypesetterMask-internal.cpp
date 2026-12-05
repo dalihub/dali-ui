@@ -776,6 +776,52 @@ int UtcDaliTextGradientTypesetterMixedPreservedMaskSizeContractP(void)
 }
 
 // The second glyph is healthy: rejecting malformed geometry must not hide it.
+int UtcDaliTypesetterDeclaresPreMultipliedColorsP(void)
+{
+  tet_infoline("A rasterized color buffer declares pre-multiplied colors, a single channel buffer declares nothing");
+
+  UiTestApplication application;
+  MaskModel         model(2u);
+  auto              typesetter = UiText::Typesetter::New(&model);
+
+  struct Case
+  {
+    UiText::Typesetter::RenderBehaviour behaviour;
+    Pixel::Format                       format;
+    bool                                expected;
+  };
+  const Case cases[] = {
+    {UiText::Typesetter::RENDER_NO_STYLES, Pixel::RGBA8888, true},
+    {UiText::Typesetter::RENDER_NO_STYLES, Pixel::L8, false},
+    {UiText::Typesetter::RENDER_NO_TEXT, Pixel::RGBA8888, true},
+    {UiText::Typesetter::RENDER_OVERLAY_STYLE, Pixel::RGBA8888, true},
+    {UiText::Typesetter::RENDER_MASK, Pixel::L8, false},
+  };
+  for(const auto& test : cases)
+  {
+    const auto pixels = typesetter->Render(MASK_SIZE, UiText::Direction::LEFT_TO_RIGHT, test.behaviour, false, test.format);
+    DALI_TEST_CHECK(pixels);
+    DALI_TEST_EQUALS(pixels.IsAlphaPreMultiplied(), test.expected, TEST_LOCATION);
+  }
+
+  // The glyphs that keep their own color in a gradient text are colors too. The gradient mask is not.
+  DALI_TEST_CHECK(RenderTextGradientPreserved(model).IsAlphaPreMultiplied());
+  DALI_TEST_CHECK(!RenderTextGradientMask(model).IsAlphaPreMultiplied());
+
+  // Cutout planes: the coverage follows its format, the style plane is always a color plane.
+  CutoutModel cutoutModel;
+  auto        cutoutTypesetter = UiText::Typesetter::New(&cutoutModel);
+  for(const auto format : {Pixel::L8, Pixel::RGBA8888})
+  {
+    UiText::CutoutRenderData planes;
+    DALI_TEST_CHECK(cutoutTypesetter->RenderCutoutPlanes(Vector2(16.f, 16.f), planes, format, 16u));
+    DALI_TEST_EQUALS(planes.coverage.IsAlphaPreMultiplied(), format == Pixel::RGBA8888, TEST_LOCATION);
+    DALI_TEST_CHECK(planes.style.IsAlphaPreMultiplied());
+  }
+
+  END_TEST;
+}
+
 int UtcDaliTypesetterMalformedCoordinatesP(void)
 {
   TestApplication application;
