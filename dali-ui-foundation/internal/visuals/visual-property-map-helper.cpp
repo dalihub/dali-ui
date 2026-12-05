@@ -118,6 +118,53 @@ Property::Map CreateGradientVisualPropertyMap(const Gradient::Base& gradient)
   return map;
 }
 
+Gradient::Base CreateGradientFromVisualPropertyMap(const Property::Map& map)
+{
+  namespace GradientProperty = Ui::Integration::GradientVisual::Property;
+
+  // Keep the same precedence as the gradient visual, which prefers RADIUS over
+  // START_ANGLE over START/END_POSITION.
+  Gradient::Base gradient;
+  if(const Property::Value* radius = map.Find(GradientProperty::RADIUS))
+  {
+    gradient = Gradient::Radial(map[GradientProperty::CENTER].Get<Vector2>(), radius->Get<float>());
+  }
+  else if(const Property::Value* startAngle = map.Find(GradientProperty::START_ANGLE))
+  {
+    gradient = Gradient::Conic(map[GradientProperty::CENTER].Get<Vector2>(), Dali::Radian(startAngle->Get<float>()));
+  }
+  else if(const Property::Value* startPosition = map.Find(GradientProperty::START_POSITION))
+  {
+    gradient = Gradient::Linear(startPosition->Get<Vector2>(), map[GradientProperty::END_POSITION].Get<Vector2>());
+  }
+  else
+  {
+    return gradient;
+  }
+
+  const Property::Array offsets = map[GradientProperty::STOP_OFFSET].Get<Property::Array>();
+  Property::Array       colors  = map[GradientProperty::STOP_COLOR].Get<Property::Array>();
+
+  // The gradient visual reports one color per offset. Array element access is not bounds checked,
+  // so the color array is resized to the offset count rather than trusted.
+  const Property::Array::SizeType stopCount = offsets.Count();
+  colors.Resize(stopCount);
+
+  Dali::Vector<Gradient::StopNode> stopNodes;
+  stopNodes.Reserve(stopCount);
+  for(Property::Array::SizeType i = 0u; i < stopCount; ++i)
+  {
+    stopNodes.PushBack(Gradient::StopNode(offsets[i].Get<float>(), colors[i].Get<Vector4>()));
+  }
+
+  gradient.SetStopNodes(stopNodes);
+  gradient.SetUnits(map[GradientProperty::UNITS].Get<Gradient::Units>());
+  gradient.SetSpreadMethod(map[GradientProperty::SPREAD_METHOD].Get<Gradient::SpreadMethod>());
+  gradient.SetStartOffset(map[GradientProperty::START_OFFSET].Get<float>());
+
+  return gradient;
+}
+
 } // namespace Internal
 } // namespace Ui
 } //namespace DALI_NAMESPACE

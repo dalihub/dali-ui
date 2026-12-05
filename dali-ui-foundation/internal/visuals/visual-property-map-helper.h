@@ -39,6 +39,14 @@ Property::Map CreateColorVisualPropertyMap(const UiColor& color);
 Property::Map CreateImageVisualPropertyMap(const Dali::String& url);
 Property::Map CreateGradientVisualPropertyMap(const Gradient::Base& gradient);
 
+/**
+ * @brief Rebuilds the gradient value from the property map a gradient visual reports.
+ *
+ * @param[in] map The property map created by a gradient visual
+ * @return The gradient value, or a value whose type is Gradient::Type::NONE if the map has no gradient geometry.
+ */
+Gradient::Base CreateGradientFromVisualPropertyMap(const Property::Map& map);
+
 } // namespace Internal
 } // namespace Ui
 } //namespace DALI_NAMESPACE

@@ -467,7 +467,7 @@ public: // Non-virtual API (safe to reorder / extend)
   /**
    * @copydoc Ui::View::GetBackgroundColor()
    */
-  UiColor GetBackgroundColor();
+  UiColor GetBackgroundColor() const;
 
   /**
    * @copydoc Ui::View::SetBackgroundImage()
@@ -475,9 +475,19 @@ public: // Non-virtual API (safe to reorder / extend)
   void SetBackgroundImage(const Dali::String& url);
 
   /**
+   * @copydoc Ui::View::GetBackgroundImage()
+   */
+  Dali::String GetBackgroundImage() const;
+
+  /**
    * @copydoc Ui::View::SetBackgroundGradient()
    */
   void SetBackgroundGradient(const Gradient::Base& gradient);
+
+  /**
+   * @copydoc Ui::View::GetBackgroundGradient()
+   */
+  Gradient::Base GetBackgroundGradient() const;
 
   /**
    * @copydoc Ui::View::ClearBackground()
@@ -578,7 +588,7 @@ public: // Non-virtual API (safe to reorder / extend)
   /**
    * @copydoc Ui::View::GetBorderlineColor()
    */
-  UiColor GetBorderlineColor();
+  UiColor GetBorderlineColor() const;
 
   /**
    * @copydoc Ui::View::SetBorderlineColor()
