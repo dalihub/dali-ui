@@ -349,8 +349,8 @@ public:
   void               SetBackgroundImage(const Dali::String& url);
   Gradient::Base     GetBackgroundGradient() const;
   void               SetBackgroundGradient(const Gradient::Base& gradient);
-  void               SetBorderlineGradient(const Gradient::Base& gradient);
   Gradient::Base     GetBorderlineGradient() const;
+  void               SetBorderlineGradient(const Gradient::Base& gradient);
   UiColor            GetColorMultiplier() const;
   void               SetColorMultiplier(const UiColor& multiplier);
   UiColor            GetCurrentColorMultiplier() const;
@@ -782,6 +782,7 @@ public:
   void ClearBackgroundBinding();
   void SetBackgroundColorInternal(const Vector4& color);
   void SetBackgroundGradientInternal(const Gradient::Base& gradient);
+  void SetBorderlineGradientInternal(const Gradient::Base& gradient);
   void SetBorderlineColorInternal(const Vector4& color);
   void SetColorMultiplierInternal(const Vector4& multiplier);
 
