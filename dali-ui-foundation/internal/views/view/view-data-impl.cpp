@@ -181,6 +181,7 @@ Debug::Filter* gLogFilter = Debug::Filter::New(Debug::NoLogging, false, "LOG_VIE
 
 constexpr char BACKGROUND_COLOR_BINDING_ID[]          = "BackgroundColor";
 constexpr char BACKGROUND_GRADIENT_BINDING_ID[]       = "BackgroundGradient";
+constexpr char BORDERLINE_GRADIENT_BINDING_ID[]       = "BorderlineGradient";
 constexpr char COLOR_MULTIPLIER_BINDING_ID[]          = "ColorMultiplier";
 constexpr char ACCESSIBILITY_NAME_BINDING_ID[]        = "Ui.View.AccessibilityName";
 constexpr char ACCESSIBILITY_DESCRIPTION_BINDING_ID[] = "Ui.View.AccessibilityDescription";
@@ -3138,16 +3139,41 @@ void ViewDataImpl::SetBackgroundGradient(const Gradient::Base& gradient)
   SetBackgroundGradientInternal(gradient);
 }
 
-void ViewDataImpl::SetBorderlineGradient(const Gradient::Base& gradient)
-{
-  mBorderlineUsesGradient = gradient.GetType() != Gradient::Type::NONE && gradient.GetStopNodes().Count() >= 2u;
-  mBorderlineGradient     = mBorderlineUsesGradient ? gradient : Gradient::Base();
-  UpdateBorderline();
-}
-
 Gradient::Base ViewDataImpl::GetBorderlineGradient() const
 {
-  return mBorderlineUsesGradient ? mBorderlineGradient : Gradient::Base();
+  const Ui::Internal::Visual::Base* visualImplPtr = GetVisualImplPtr(Ui::Integration::View::Property::BORDERLINE);
+  if(!mBorderlineUsesGradient || !visualImplPtr || visualImplPtr->GetType() != Ui::Integration::InternalVisualType::GRADIENT)
+  {
+    return Gradient::Base();
+  }
+
+  Property::Map map;
+  visualImplPtr->CreatePropertyMap(map);
+  Gradient::Base gradient = Internal::CreateGradientFromVisualPropertyMap(map);
+
+  // The visual holds resolved colors; the binding retains authored token colors.
+  if(const Gradient::Base* authoredGradient = Internal::ViewGradientColorBinding::Find(mViewImpl, BORDERLINE_GRADIENT_BINDING_ID))
+  {
+    gradient.SetStopNodes(authoredGradient->GetStopNodes());
+  }
+  return gradient;
+}
+
+void ViewDataImpl::SetBorderlineGradient(const Gradient::Base& gradient)
+{
+  if(gradient.GetType() == Gradient::Type::NONE || gradient.GetStopNodes().Count() < 2u)
+  {
+    ClearGradientColorBinding(BORDERLINE_GRADIENT_BINDING_ID);
+    SetBorderlineGradientInternal(Gradient::Base());
+    return;
+  }
+
+  if(!UpdateColorBindingInternal(BORDERLINE_GRADIENT_BINDING_ID, gradient))
+  {
+    SetColorBindingInternal(BORDERLINE_GRADIENT_BINDING_ID, gradient,
+                            Callback<void(const Gradient::Base&)>::New(this, &ViewDataImpl::SetBorderlineGradientInternal));
+  }
+  SetBorderlineGradientInternal(gradient);
 }
 
 UiColor ViewDataImpl::GetColorMultiplier() const
@@ -3226,6 +3252,9 @@ UiColor ViewDataImpl::GetBorderlineColor() const
 
 void ViewDataImpl::SetBorderlineColor(const UiColor& color)
 {
+  ClearGradientColorBinding(BORDERLINE_GRADIENT_BINDING_ID);
+  mBorderlineUsesGradient = false;
+  mBorderlineGradient     = Gradient::Base();
   if(!UpdateColorBindingInternal("BorderlineColor", color))
   {
     SetColorBindingInternal("BorderlineColor", color, ColorCallback::New(this, &ViewDataImpl::SetBorderlineColorInternal));
@@ -7185,6 +7214,13 @@ void ViewDataImpl::SetBackgroundColorInternal(const Vector4& color)
   SetBackground(map);
 }
 
+void ViewDataImpl::SetBorderlineGradientInternal(const Gradient::Base& gradient)
+{
+  mBorderlineUsesGradient = gradient.GetType() != Gradient::Type::NONE && gradient.GetStopNodes().Count() >= 2u;
+  mBorderlineGradient     = mBorderlineUsesGradient ? gradient : Gradient::Base();
+  UpdateBorderline();
+}
+
 MeasuredSize ViewDataImpl::DispatchMeasureWithLayoutManager(LayoutManager* manager, float widthConstraint, float heightConstraint)
 {
   float s = GetEffectiveLayoutScale();
@@ -8222,6 +8258,7 @@ void ViewDataImpl::SetProperty(BaseObject* object, Property::Index index, const 
 
       case Ui::Integration::View::Property::BORDERLINE:
       {
+        viewImpl.GetViewDataImpl().ClearGradientColorBinding(BORDERLINE_GRADIENT_BINDING_ID);
         viewImpl.GetViewDataImpl().mBorderlineUsesGradient = false;
         viewImpl.GetViewDataImpl().mBorderlineGradient     = Gradient::Base();
         const Property::Map* map                           = value.GetMap();
