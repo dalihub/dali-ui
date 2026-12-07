@@ -15,10 +15,17 @@
  *
  */
 
+#include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali/devel-api/object/type-registry.h>
 #include <dali/public-api/actors/actor.h>
+#include <dali/public-api/animation/animation.h>
+#include <dali/public-api/common/dali-vector.h>
+#include <dali/public-api/math/vector3.h>
+#include <dali/public-api/render-tasks/render-task.h>
 
 #include <utility>
 
@@ -35,6 +42,15 @@ void utc_dali_view3d_cleanup(void)
   test_return_value = TET_PASS;
 }
 
+namespace
+{
+struct ResourceReadyData
+{
+  int    count{0};
+  View3D view;
+};
+} // namespace
+
 int UtcDaliView3DHandleOperationsP(void)
 {
   UiTestApplication application;
@@ -45,12 +61,95 @@ int UtcDaliView3DHandleOperationsP(void)
   View3D   view   = View3D::DownCast(camera);
   DALI_TEST_CHECK(view);
   DALI_TEST_CHECK(!View3D::DownCast(Actor::New()));
+  DALI_TEST_CHECK(!View3D::DownCast(BaseHandle()));
 
   View3D copied(view);
   DALI_TEST_CHECK(copied == view);
 
+  View3D copyAssigned;
+  copyAssigned = copied;
+  DALI_TEST_CHECK(copyAssigned == view);
+
   View3D moved(std::move(copied));
   DALI_TEST_CHECK(moved == view);
+
+  View3D moveAssigned;
+  moveAssigned = std::move(copyAssigned);
+  DALI_TEST_CHECK(moveAssigned == view);
+  END_TEST;
+}
+
+int UtcDaliView3DTypeRegistryP(void)
+{
+  UiTestApplication application;
+  TypeInfo          typeInfo = TypeRegistry::Get().GetTypeInfo("View3D");
+  DALI_TEST_CHECK(typeInfo);
+
+  BaseHandle handle = typeInfo.CreateInstance();
+  DALI_TEST_CHECK(!handle);
+  END_TEST;
+}
+
+int UtcDaliView3DResourceReadyP(void)
+{
+  UiTestApplication application;
+  Camera3D          camera = Camera3D::New();
+  View3D            view   = View3D::DownCast(camera);
+  DALI_TEST_CHECK(view.IsResourceReady());
+
+  ResourceReadyData data;
+  view.ResourceReadySignal().Connect(&application, [&data](View3D readyView)
+  {
+    ++data.count;
+    data.view = readyView;
+  });
+  DALI_TEST_EQUALS(data.count, 0, TEST_LOCATION);
+
+#if defined(DALI_SCENE3D_INTERNAL_SYMBOLS_AVAILABLE)
+  auto& impl = static_cast<Dali::Ui::Scene3D::Internal::View3D&>(view.GetImplementation());
+  impl.SetResourceReady();
+  DALI_TEST_EQUALS(data.count, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(data.view == view);
+
+  Camera3D unconnectedCamera = Camera3D::New();
+  View3D   unconnectedView   = View3D::DownCast(unconnectedCamera);
+  static_cast<Dali::Ui::Scene3D::Internal::View3D&>(unconnectedView.GetImplementation()).SetResourceReady();
+#endif
+  END_TEST;
+}
+
+int UtcDaliView3DSizeAndLifecycleCallbacksP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  Camera3D          parent    = Camera3D::New();
+  Camera3D          child     = Camera3D::New();
+  View3D            view      = View3D::DownCast(parent);
+
+  application.GetWindow().Add(sceneView);
+  sceneView.AddView3D(view);
+  view.Add(child);
+
+  view.SetProperty(Actor::Property::SIZE, Vector3(40.0f, 50.0f, 60.0f));
+  application.SendNotification();
+  application.Render();
+
+  Animation animation = Animation::New(0.1f);
+  animation.AnimateTo(Property(view, Actor::Property::SIZE), Vector3(80.0f, 90.0f, 100.0f));
+  animation.Play();
+  application.SendNotification();
+  application.Render(50);
+
+  Dali::Vector<RenderTask> tasks;
+  CustomActorImpl&         customImpl = view.GetImplementation();
+  customImpl.GetOffScreenRenderTasks(tasks, true);
+  DALI_TEST_EQUALS(tasks.Count(), 0u, TEST_LOCATION);
+
+  view.Remove(child);
+  DALI_TEST_CHECK(!child.GetParent());
+
+  sceneView.RemoveView3D(view);
+  DALI_TEST_CHECK(!view.GetParent());
   END_TEST;
 }
 
@@ -64,6 +163,26 @@ int UtcDaliView3DAddNonView3DChildN(void)
   try
   {
     view.Add(actor);
+    DALI_TEST_CHECK(false);
+  }
+  catch(Dali::DaliException&)
+  {
+    DALI_TEST_CHECK(true);
+  }
+  END_TEST;
+}
+
+int UtcDaliView3DSceneConnectionOutsideSceneViewN(void)
+{
+  UiTestApplication application;
+  Camera3D          camera = Camera3D::New();
+  View3D            view   = View3D::DownCast(camera);
+  Actor             root   = Actor::New();
+  application.GetWindow().Add(root);
+
+  try
+  {
+    root.Add(view);
     DALI_TEST_CHECK(false);
   }
   catch(Dali::DaliException&)

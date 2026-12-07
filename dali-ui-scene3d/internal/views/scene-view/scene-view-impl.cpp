@@ -270,12 +270,14 @@ int32_t SceneView::Capture(Dali::CameraActor camera, const Vector2& size)
     captureData->mCaptureInvertFrameBuffer = Dali::FrameBuffer::New(captureData->mCaptureInvertTexture.GetWidth(), captureData->mCaptureInvertTexture.GetHeight(), Dali::FrameBuffer::Attachment::NONE);
     captureData->mCaptureInvertFrameBuffer.AttachColorTexture(captureData->mCaptureInvertTexture);
 
+    Dali::Ui::Integration::View::AllowToAddActorToChildBegin(captureData->mCaptureImageView);
     captureData->mCaptureInvertTask = taskList.CreateTask();
     captureData->mCaptureInvertTask.SetSourceActor(captureData->mCaptureImageView);
     captureData->mCaptureInvertTask.SetExclusive(true);
     captureData->mCaptureInvertTask.SetCullMode(false);
     captureData->mCaptureInvertTask.SetOrderIndex(SCENE_ORDER_INDEX + 2);
     captureData->mCaptureInvertTask.SetBuiltinCameraActor(Dali::RenderTask::BuiltinCameraType::ATTACHED_TO_SOURCE_ACTOR, size);
+    Dali::Ui::Integration::View::AllowToAddActorToChildEnd(captureData->mCaptureImageView);
     captureData->mCaptureInvertTask.SetFrameBuffer(captureData->mCaptureInvertFrameBuffer);
     captureData->mCaptureInvertTask.SetClearEnabled(true);
     captureData->mCaptureInvertTask.SetClearColor(Color::TRANSPARENT);
