@@ -67,6 +67,7 @@ SET(TC_SOURCES
     utc-Dali-TextVisualAsyncPublication-internal.cpp
     utc-Dali-WindowsWarningCoverage-internal.cpp
     utc-Dali-ViewAccessibility-internal.cpp
+    utc-Dali-ViewBorderlineGradientBinding-internal.cpp
     utc-Dali-ViewDebug-internal.cpp
     utc-Dali-PageScrollView-internal.cpp
     utc-Dali-PropertyBridge-internal.cpp
