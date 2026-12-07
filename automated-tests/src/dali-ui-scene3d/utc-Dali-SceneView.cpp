@@ -15,10 +15,17 @@
  *
  */
 
-#include <dali.h>
-#include <dali-ui-scene3d/dali-ui-scene3d.h>
+#include <dali-ui-foundation/public-api/views/view.h>
+#include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali/devel-api/adaptor-framework/window-devel.h>
+#include <dali/public-api/actors/actor.h>
+#include <dali/public-api/actors/camera-actor.h>
+#include <dali/public-api/math/vector3.h>
+#include <dali/public-api/render-tasks/render-task-list.h>
+#include <dali/public-api/render-tasks/render-task.h>
 
 namespace Dali::DevelWindow
 {
@@ -32,12 +39,12 @@ int GetPhysicalOrientation(Window)
 using namespace Dali;
 using namespace Dali::Ui::Scene3D;
 
-void utc_dali_ui_scene3d_startup(void)
+void utc_dali_scene_view_startup(void)
 {
   test_return_value = TET_UNDEF;
 }
 
-void utc_dali_ui_scene3d_cleanup(void)
+void utc_dali_scene_view_cleanup(void)
 {
   test_return_value = TET_PASS;
 }
@@ -137,47 +144,6 @@ int UtcDaliSceneViewCameraTransition(void)
 
   DALI_TEST_CHECK(sceneView.GetCamera() == destination);
   DALI_TEST_CHECK(renderTask.GetCameraActor().GetParent() == destination);
-  END_TEST;
-}
-
-int UtcDaliCamera3DProjectionProperties(void)
-{
-  UiTestApplication application;
-  Camera3D          camera = Camera3D::New();
-
-  DALI_TEST_CHECK(Camera3D::DownCast(View3D(camera)) == camera);
-  DALI_TEST_CHECK(!Camera3D::DownCast(Actor::New()));
-
-  camera.SetProjectionMode(Camera3D::ProjectionMode::ORTHOGRAPHIC);
-  DALI_TEST_CHECK(camera.GetProjectionMode() == Camera3D::ProjectionMode::ORTHOGRAPHIC);
-
-  camera.SetProjectionMode(Camera3D::ProjectionMode::PERSPECTIVE);
-  camera.SetFieldOfView(Radian(0.75f));
-  camera.SetNearClippingPlane(2.0f);
-  camera.SetFarClippingPlane(100.0f);
-  DALI_TEST_CHECK(camera.GetProjectionMode() == Camera3D::ProjectionMode::PERSPECTIVE);
-  DALI_TEST_EQUALS(camera.GetFieldOfView().radian, 0.75f, TEST_LOCATION);
-  DALI_TEST_EQUALS(camera.GetNearClippingPlane(), 2.0f, TEST_LOCATION);
-  DALI_TEST_EQUALS(camera.GetFarClippingPlane(), 100.0f, TEST_LOCATION);
-  END_TEST;
-}
-
-int UtcDaliView3DAddNonView3DChildN(void)
-{
-  UiTestApplication application;
-  Camera3D          camera = Camera3D::New();
-  View3D            view   = View3D::DownCast(camera);
-  Actor             actor  = Actor::New();
-
-  try
-  {
-    view.Add(actor);
-    DALI_TEST_CHECK(false);
-  }
-  catch(Dali::DaliException&)
-  {
-    DALI_TEST_CHECK(true);
-  }
   END_TEST;
 }
 

@@ -49,12 +49,6 @@ public:
    */
   using ResourceReadySignalType = Signal<void(View3D)>;
 
-  /**
-   * @brief End index for View3D property registration range.
-   * @SINCE_3_0.4
-   */
-  static constexpr Dali::Property::Index SCENE_ACTOR_PROPERTY_END_INDEX = Dali::PROPERTY_REGISTRATION_START_INDEX + 1000;
-
 public: // Creation & Destruction
   /**
    * @brief Creates an uninitialized View3D handle.
