@@ -35,7 +35,7 @@ $RepoRoot = Split-Path -Parent $TestRoot
 $WorkspaceRoot = Split-Path -Parent $RepoRoot
 $WindowsDependenciesRoot = Join-Path $WorkspaceRoot "windows-dependencies"
 $CommonScript = Join-Path $WindowsDependenciesRoot "vcpkg-script\dali-build-common.ps1"
-$SupportedModules = @("dali-ui-foundation", "dali-ui-foundation-internal", "dali-ui-components")
+$SupportedModules = @("dali-ui-foundation", "dali-ui-foundation-internal", "dali-ui-components", "dali-ui-scene3d")
 
 if($Modules.Count -gt 0)
 {
@@ -64,6 +64,7 @@ $TestRunners = @(
   [pscustomobject]@{ Module = "dali-ui-foundation"; Executable = Join-Path $Context.InstallPrefix "bin\tct-dali-ui-foundation-core.exe" }
   [pscustomobject]@{ Module = "dali-ui-foundation-internal"; Executable = Join-Path $Context.InstallPrefix "bin\tct-dali-ui-foundation-internal-core.exe" }
   [pscustomobject]@{ Module = "dali-ui-components"; Executable = Join-Path $Context.InstallPrefix "bin\tct-dali-ui-components-core.exe" }
+  [pscustomobject]@{ Module = "dali-ui-scene3d"; Executable = Join-Path $Context.InstallPrefix "bin\tct-dali-ui-scene3d-core.exe" }
 )
 if($Modules.Count -gt 0)
 {
