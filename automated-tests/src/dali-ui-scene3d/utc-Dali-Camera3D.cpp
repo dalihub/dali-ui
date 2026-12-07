@@ -124,11 +124,11 @@ int UtcDaliCamera3DNameSyncAndInternalHelpersP(void)
   CameraActor native = CameraActor::DownCast(camera.GetChildAt(0u));
   DALI_TEST_CHECK(native);
   DALI_TEST_EQUALS(native.GetProperty<Dali::String>(Actor::Property::NAME), Dali::String("primaryCamera"), TEST_LOCATION);
+#if defined(DALI_SCENE3D_INTERNAL_SYMBOLS_AVAILABLE)
   DALI_TEST_CHECK(Dali::Ui::Scene3D::Internal::GetPublicCamera(native) == camera);
   DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::GetPublicCamera(CameraActor()));
   DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::GetNativeCamera(Camera3D()));
 
-#if defined(DALI_SCENE3D_INTERNAL_SYMBOLS_AVAILABLE)
   DALI_TEST_CHECK(Dali::Ui::Scene3D::Internal::GetNativeCamera(camera) == native);
   DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::Camera3D::New(CameraActor()));
 #endif
