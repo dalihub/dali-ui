@@ -88,24 +88,6 @@ public:
   {
   }
 
-  /**
-   * @copydoc Scene3D::View3D::IsResourceReady()
-   */
-  virtual bool IsResourceReady() const
-  {
-    return true;
-  }
-
-  /**
-   * @brief Emits ResourceReadySignal if all resources are ready and listeners are connected.
-   */
-  void SetResourceReady();
-
-  /**
-   * @copydoc Scene3D::View3D::ResourceReadySignal()
-   */
-  Scene3D::View3D::ResourceReadySignalType& ResourceReadySignal();
-
 protected:
   /**
    * @brief Constructs a new View3D implementation.
@@ -116,8 +98,5 @@ protected:
    * @brief Destructor. A reference-counted object may only be deleted via Unreference().
    */
   ~View3D() override = default;
-
-private:
-  Scene3D::View3D::ResourceReadySignalType mResourceReadySignal;
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

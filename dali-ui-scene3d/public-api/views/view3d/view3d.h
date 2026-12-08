@@ -20,7 +20,6 @@
 #include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 #include <dali/public-api/actors/custom-actor-impl.h>
 #include <dali/public-api/actors/custom-actor.h>
-#include <dali/public-api/signals/dali-signal.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
@@ -42,13 +41,6 @@ class View3D;
  */
 class DALI_UI_SCENE3D_API View3D : public Dali::CustomActor
 {
-public:
-  /**
-   * @brief Signal type emitted when the View3D's resources are ready.
-   * @SINCE_3_0.4
-   */
-  using ResourceReadySignalType = Signal<void(View3D)>;
-
 public: // Creation & Destruction
   /**
    * @brief Creates an uninitialized View3D handle.
@@ -117,23 +109,6 @@ public: // Static Methods
    * @return A handle to a View3D or an uninitialized handle
    */
   static View3D DownCast(BaseHandle handle);
-
-public: // Resources
-  /**
-   * @brief Queries whether all resources required by this View3D are ready.
-   *
-   * @SINCE_3_0.4
-   * @return True if resources are ready, false otherwise
-   */
-  bool IsResourceReady() const;
-
-  /**
-   * @brief Returns the signal emitted when this View3D's resources are ready.
-   *
-   * @SINCE_3_0.4
-   * @return A reference to the ResourceReady signal
-   */
-  ResourceReadySignalType& ResourceReadySignal();
 
 public: // Not intended for application developers
   /// @cond internal

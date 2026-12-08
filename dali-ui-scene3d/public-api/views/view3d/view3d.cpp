@@ -23,14 +23,6 @@
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
-namespace
-{
-Internal::View3D& Impl(const View3D& actor)
-{
-  return static_cast<Internal::View3D&>(const_cast<View3D&>(actor).GetImplementation());
-}
-} // namespace
-
 View3D::View3D()                             = default;
 View3D::~View3D()                            = default;
 View3D::View3D(const View3D&)                = default;
@@ -51,15 +43,5 @@ View3D::View3D(Dali::Internal::CustomActor* impl)
 View3D View3D::DownCast(BaseHandle handle)
 {
   return DownCast<View3D, Internal::View3D>(handle);
-}
-
-bool View3D::IsResourceReady() const
-{
-  return Impl(*this).IsResourceReady();
-}
-
-View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
-{
-  return Impl(*this).ResourceReadySignal();
 }
 } // namespace DALI_NAMESPACE::Ui::Scene3D

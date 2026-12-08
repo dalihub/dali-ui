@@ -58,18 +58,4 @@ void View3D::OnChildAdd(Actor& child)
 {
   DALI_ASSERT_ALWAYS(Scene3D::View3D::DownCast(child) && "View3D can only have View3D children");
 }
-
-void View3D::SetResourceReady()
-{
-  if(IsResourceReady() && !mResourceReadySignal.Empty())
-  {
-    Scene3D::View3D handle(GetOwner());
-    mResourceReadySignal.Emit(handle);
-  }
-}
-
-Scene3D::View3D::ResourceReadySignalType& View3D::ResourceReadySignal()
-{
-  return mResourceReadySignal;
-}
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

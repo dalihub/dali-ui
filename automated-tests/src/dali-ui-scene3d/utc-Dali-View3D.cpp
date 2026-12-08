@@ -15,7 +15,6 @@
  *
  */
 
-#include <dali-ui-scene3d/internal/views/view3d/view3d-impl.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
@@ -41,15 +40,6 @@ void utc_dali_view3d_cleanup(void)
 {
   test_return_value = TET_PASS;
 }
-
-namespace
-{
-struct ResourceReadyData
-{
-  int    count{0};
-  View3D view;
-};
-} // namespace
 
 int UtcDaliView3DHandleOperationsP(void)
 {
@@ -87,34 +77,6 @@ int UtcDaliView3DTypeRegistryP(void)
 
   BaseHandle handle = typeInfo.CreateInstance();
   DALI_TEST_CHECK(!handle);
-  END_TEST;
-}
-
-int UtcDaliView3DResourceReadyP(void)
-{
-  UiTestApplication application;
-  Camera3D          camera = Camera3D::New();
-  View3D            view   = View3D::DownCast(camera);
-  DALI_TEST_CHECK(view.IsResourceReady());
-
-  ResourceReadyData data;
-  view.ResourceReadySignal().Connect(&application, [&data](View3D readyView)
-  {
-    ++data.count;
-    data.view = readyView;
-  });
-  DALI_TEST_EQUALS(data.count, 0, TEST_LOCATION);
-
-#if defined(DALI_SCENE3D_INTERNAL_SYMBOLS_AVAILABLE)
-  auto& impl = static_cast<Dali::Ui::Scene3D::Internal::View3D&>(view.GetImplementation());
-  impl.SetResourceReady();
-  DALI_TEST_EQUALS(data.count, 1, TEST_LOCATION);
-  DALI_TEST_CHECK(data.view == view);
-
-  Camera3D unconnectedCamera = Camera3D::New();
-  View3D   unconnectedView   = View3D::DownCast(unconnectedCamera);
-  static_cast<Dali::Ui::Scene3D::Internal::View3D&>(unconnectedView.GetImplementation()).SetResourceReady();
-#endif
   END_TEST;
 }
 
