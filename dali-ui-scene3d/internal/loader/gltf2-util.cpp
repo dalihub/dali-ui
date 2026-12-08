@@ -1,0 +1,967 @@
+/*
+ * Copyright (c) 2026 Samsung Electronics Co., Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+// CLASS HEADER
+#include <dali-ui-scene3d/internal/loader/gltf2-util.h>
+
+// EXTERNAL INCLUDES
+#include <dali/integration-api/debug.h>
+#include <dali/public-api/common/dali-utility.h>
+#include <dali/public-api/math/math-utils.h>
+#include <locale>
+#include <sstream>
+#include <stdexcept>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/loader/resource-bundle.h>
+#include <dali-ui-scene3d/internal/loader/scene-definition.h>
+#include <dali-ui-scene3d/internal/loader/utils.h>
+
+namespace DALI_NAMESPACE::Ui::Scene3D::Loader::Gltf2Util
+{
+namespace
+{
+constexpr Dali::Geometry::Type GLTF_TO_DALI_PRIMITIVE_MODES[]{
+  Dali::Geometry::POINTS,
+  Dali::Geometry::LINES,
+  Dali::Geometry::LINE_LOOP,
+  Dali::Geometry::LINE_STRIP,
+  Dali::Geometry::TRIANGLES,
+  Dali::Geometry::TRIANGLE_STRIP,
+  Dali::Geometry::TRIANGLE_FAN,
+};
+
+template<typename T, size_t ExpectedCount>
+T ReadFixedFloatVector(const Json::Node& node)
+{
+  const std::vector<float> values = Json::Read::Array<float, Json::Read::Number<float>>(node);
+  if(values.size() != ExpectedCount)
+  {
+    throw std::runtime_error("Invalid glTF float vector length");
+  }
+  T result;
+  std::copy(values.begin(), values.end(), result.AsFloat());
+  return result;
+}
+
+Dali::Quaternion ReadQuaternion(const Json::Node& node)
+{
+  Dali::Quaternion rotation(ReadFixedFloatVector<Dali::Vector4, 4u>(node));
+  if(!Dali::EqualsZero(rotation.LengthSquared()))
+  {
+    rotation.Normalize();
+  }
+  else
+  {
+    rotation = Dali::Quaternion::IDENTITY;
+  }
+  return rotation;
+}
+
+Dali::Matrix ReadMatrix4(const Json::Node& node)
+{
+  const std::vector<float> values = Json::Read::Array<float, Json::Read::Number<float>>(node);
+  if(values.size() != 16u)
+  {
+    throw std::runtime_error("Invalid glTF 4x4 matrix length");
+  }
+  return Dali::Matrix(values.data());
+}
+
+Gltf2::AccessorType ReadAccessorType(const Json::Node& node)
+{
+  const Gltf2::AccessorType parsed = Gltf2::AccessorTypeFromString(Json::Read::StringView(node));
+  if(parsed == Gltf2::AccessorType::INVALID)
+  {
+    throw std::runtime_error("Invalid glTF accessor type");
+  }
+  return parsed;
+}
+
+MaterialAlphaMode ReadAlphaMode(const Json::Node& node)
+{
+  MaterialAlphaMode mode = MaterialAlphaMode::OPAQUE;
+  if(!Gltf2::AlphaModeFromString(Json::Read::StringView(node), mode))
+  {
+    throw std::runtime_error("Invalid glTF material alphaMode");
+  }
+  return mode;
+}
+
+Gltf2::Mesh::Primitive::Mode ReadPrimitiveMode(const Json::Node& node)
+{
+  const uint32_t rawMode = Json::Read::Number<uint32_t>(node);
+  return (rawMode < Gltf2::Mesh::Primitive::INVALID)
+           ? static_cast<Gltf2::Mesh::Primitive::Mode>(rawMode)
+           : Gltf2::Mesh::Primitive::INVALID;
+}
+
+std::vector<std::pair<Gltf2::AttributeSemantic, Index>> ReadPrimitiveAttributes(const Json::Node& node)
+{
+  const auto&                                             obj = Json::Object(node);
+  std::vector<std::pair<Gltf2::AttributeSemantic, Index>> attributes;
+  attributes.reserve(obj.Size());
+  for(auto it = obj.CBegin(); it != obj.CEnd(); ++it)
+  {
+    auto entry = *it;
+    if(!entry.first)
+    {
+      continue;
+    }
+    const auto semantic    = Gltf2::AttributeFromString(std::string_view(entry.first));
+    const auto accessorIdx = Json::Read::Number<Index>(entry.second);
+    attributes.emplace_back(semantic, accessorIdx);
+  }
+  return attributes;
+}
+
+Gltf2::Buffer ReadBuffer(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Buffer> reader;
+    reader.RegisterMember("byteLength", Json::Read::Number<uint32_t>, &Gltf2::Buffer::mByteLength);
+    reader.RegisterMember("uri", Json::Read::StringView, &Gltf2::Buffer::mUri);
+    return reader;
+  }();
+  Gltf2::Buffer result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::BufferView ReadBufferView(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::BufferView> reader;
+    reader.RegisterMember("buffer", Json::Read::Number<Index>, &Gltf2::BufferView::mBuffer);
+    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteOffset);
+    reader.RegisterMember("byteLength", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteLength);
+    reader.RegisterMember("byteStride", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteStride);
+    reader.RegisterMember("target", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mTarget);
+    return reader;
+  }();
+  Gltf2::BufferView result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Accessor ReadAccessor(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Accessor> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Accessor::mName);
+    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::mBufferView);
+    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::mByteOffset);
+    reader.RegisterMember("componentType", Json::Read::Enum<Gltf2::ComponentType>, &Gltf2::Accessor::mComponentType);
+    reader.RegisterMember("normalized", Json::Read::Boolean, &Gltf2::Accessor::mNormalized);
+    reader.RegisterMember("count", Json::Read::Number<uint32_t>, &Gltf2::Accessor::mCount);
+    reader.RegisterMember("type", ReadAccessorType, &Gltf2::Accessor::mType);
+    reader.RegisterMember("min", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMin);
+    reader.RegisterMember("max", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMax);
+    return reader;
+  }();
+  Gltf2::Accessor result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Image ReadImage(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Image> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Image::mName);
+    reader.RegisterMember("uri", Json::Read::StringView, &Gltf2::Image::mUri);
+    reader.RegisterMember("mimeType", Json::Read::StringView, &Gltf2::Image::mMimeType);
+    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Image::mBufferView);
+    return reader;
+  }();
+  Gltf2::Image result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Sampler ReadSampler(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Sampler> reader;
+    reader.RegisterMember("minFilter", Json::Read::Enum<Gltf2::FilterType>, &Gltf2::Sampler::mMinFilter);
+    reader.RegisterMember("magFilter", Json::Read::Enum<Gltf2::FilterType>, &Gltf2::Sampler::mMagFilter);
+    reader.RegisterMember("wrapS", Json::Read::Enum<Gltf2::WrapType>, &Gltf2::Sampler::mWrapS);
+    reader.RegisterMember("wrapT", Json::Read::Enum<Gltf2::WrapType>, &Gltf2::Sampler::mWrapT);
+    return reader;
+  }();
+  Gltf2::Sampler result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Texture ReadTexture(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Texture> reader;
+    reader.RegisterMember("source", Json::Read::Number<Index>, &Gltf2::Texture::mSource);
+    reader.RegisterMember("sampler", Json::Read::Number<Index>, &Gltf2::Texture::mSampler);
+    return reader;
+  }();
+  Gltf2::Texture result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::TextureTransform ReadTextureTransform(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::TextureTransform> reader;
+    reader.RegisterMember("offset", ReadFixedFloatVector<Dali::Vector2, 2u>, &Gltf2::TextureTransform::mUvOffset);
+    reader.RegisterMember("rotation", Json::Read::Number<float>, &Gltf2::TextureTransform::mRotation);
+    reader.RegisterMember("scale", ReadFixedFloatVector<Dali::Vector2, 2u>, &Gltf2::TextureTransform::mUvScale);
+    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::TextureTransform::mTexCoord);
+    return reader;
+  }();
+  Gltf2::TextureTransform result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::TextureExtensions ReadTextureExtensions(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::TextureExtensions> reader;
+    reader.RegisterSetter("KHR_texture_transform", ReadTextureTransform, &Gltf2::TextureExtensions::SetTextureTransform);
+    return reader;
+  }();
+  Gltf2::TextureExtensions result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::TextureInfo ReadTextureInfo(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::TextureInfo> reader;
+    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::TextureInfo::mIndex);
+    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::TextureInfo::mTexCoord);
+    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::TextureInfo::mExtensions);
+    return reader;
+  }();
+  Gltf2::TextureInfo result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Material::PbrMetallicRoughness ReadMaterialPbr(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Material::PbrMetallicRoughness> reader;
+    reader.RegisterMember("baseColorFactor", ReadFixedFloatVector<Dali::Vector4, 4u>, &Gltf2::Material::PbrMetallicRoughness::mBaseColorFactor);
+    reader.RegisterMember("baseColorTexture", ReadTextureInfo, &Gltf2::Material::PbrMetallicRoughness::mBaseColorTexture);
+    reader.RegisterMember("metallicFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mMetallicFactor);
+    reader.RegisterMember("roughnessFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mRoughnessFactor);
+    return reader;
+  }();
+  Gltf2::Material::PbrMetallicRoughness result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Material ReadMaterial(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Material> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Material::mName);
+    reader.RegisterMember("pbrMetallicRoughness", ReadMaterialPbr, &Gltf2::Material::mPbrMetallicRoughness);
+    reader.RegisterMember("alphaMode", ReadAlphaMode, &Gltf2::Material::mAlphaMode);
+    reader.RegisterMember("alphaCutoff", Json::Read::Number<float>, &Gltf2::Material::mAlphaCutoff);
+    reader.RegisterMember("doubleSided", Json::Read::Boolean, &Gltf2::Material::mDoubleSided);
+    return reader;
+  }();
+  Gltf2::Material result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Mesh::Primitive ReadMeshPrimitive(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Mesh::Primitive> reader;
+    reader.RegisterMember("attributes", ReadPrimitiveAttributes, &Gltf2::Mesh::Primitive::mAttributes);
+    reader.RegisterMember("indices", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mIndices);
+    reader.RegisterMember("material", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mMaterial);
+    reader.RegisterMember("mode", ReadPrimitiveMode, &Gltf2::Mesh::Primitive::mMode);
+    return reader;
+  }();
+  Gltf2::Mesh::Primitive result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Mesh ReadMesh(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Mesh> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Mesh::mName);
+    reader.RegisterMember("primitives", Json::Read::Array<Gltf2::Mesh::Primitive, ReadMeshPrimitive>, &Gltf2::Mesh::mPrimitives);
+    return reader;
+  }();
+  Gltf2::Mesh result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Node ReadNode(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Node> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Node::mName);
+    reader.RegisterMember("translation", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Node::mTranslation);
+    reader.RegisterMember("rotation", ReadQuaternion, &Gltf2::Node::mRotation);
+    reader.RegisterMember("scale", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Node::mScale);
+    reader.RegisterSetter("matrix", ReadMatrix4, &Gltf2::Node::SetMatrix);
+    reader.RegisterMember("children", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Node::mChildren);
+    reader.RegisterMember("mesh", Json::Read::Number<Index>, &Gltf2::Node::mMesh);
+    return reader;
+  }();
+  Gltf2::Node result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Scene ReadScene(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Scene> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Scene::mName);
+    reader.RegisterMember("nodes", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Scene::mNodes);
+    return reader;
+  }();
+  Gltf2::Scene result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+const Json::Reader<Gltf2::Document>& GetDocumentReader()
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Document> reader;
+    reader.RegisterMember("buffers", Json::Read::Array<Gltf2::Buffer, ReadBuffer>, &Gltf2::Document::mBuffers);
+    reader.RegisterMember("bufferViews", Json::Read::Array<Gltf2::BufferView, ReadBufferView>, &Gltf2::Document::mBufferViews);
+    reader.RegisterMember("accessors", Json::Read::Array<Gltf2::Accessor, ReadAccessor>, &Gltf2::Document::mAccessors);
+    reader.RegisterMember("images", Json::Read::Array<Gltf2::Image, ReadImage>, &Gltf2::Document::mImages);
+    reader.RegisterMember("samplers", Json::Read::Array<Gltf2::Sampler, ReadSampler>, &Gltf2::Document::mSamplers);
+    reader.RegisterMember("textures", Json::Read::Array<Gltf2::Texture, ReadTexture>, &Gltf2::Document::mTextures);
+    reader.RegisterMember("materials", Json::Read::Array<Gltf2::Material, ReadMaterial>, &Gltf2::Document::mMaterials);
+    reader.RegisterMember("meshes", Json::Read::Array<Gltf2::Mesh, ReadMesh>, &Gltf2::Document::mMeshes);
+    reader.RegisterMember("nodes", Json::Read::Array<Gltf2::Node, ReadNode>, &Gltf2::Document::mNodes);
+    reader.RegisterMember("scenes", Json::Read::Array<Gltf2::Scene, ReadScene>, &Gltf2::Document::mScenes);
+    reader.RegisterMember("scene", Json::Read::Number<Index>, &Gltf2::Document::mScene);
+    reader.RegisterMember("extensionsUsed", Json::Read::Array<std::string_view, Json::Read::StringView>, &Gltf2::Document::mExtensionsUsed);
+    reader.RegisterMember("extensionsRequired", Json::Read::Array<std::string_view, Json::Read::StringView>, &Gltf2::Document::mExtensionsRequired);
+    return reader;
+  }();
+  return sReader;
+}
+
+bool ValidateDocumentStructure(const Gltf2::Document& doc)
+{
+  if(doc.mAsset.mVersion.empty() || doc.mAsset.mVersion[0] != '2')
+  {
+    DALI_LOG_ERROR("Unsupported or missing glTF asset version\n");
+    return false;
+  }
+
+  for(std::string_view ext : doc.mExtensionsRequired)
+  {
+    if(ext != "KHR_texture_transform" && ext != "KHR_mesh_quantization")
+    {
+      DALI_LOG_ERROR("Unsupported required glTF extension: %.*s\n", static_cast<int>(ext.size()), ext.data());
+      return false;
+    }
+  }
+
+  for(const auto& buf : doc.mBuffers)
+  {
+    if(buf.mByteLength == 0u)
+    {
+      return false;
+    }
+  }
+
+  for(const auto& view : doc.mBufferViews)
+  {
+    if(view.mBuffer >= doc.mBuffers.size() || view.mByteLength == 0u)
+    {
+      return false;
+    }
+    const auto& buffer = doc.mBuffers[view.mBuffer];
+    if(static_cast<uint64_t>(view.mByteOffset) + view.mByteLength > buffer.mByteLength)
+    {
+      return false;
+    }
+  }
+
+  for(const auto& acc : doc.mAccessors)
+  {
+    const uint32_t compSize  = Gltf2::GetComponentByteSize(acc.mComponentType);
+    const uint32_t elemCount = Gltf2::GetAccessorElementCount(acc.mType);
+    if(acc.mCount == 0u || compSize == 0u || elemCount == 0u || acc.mBufferView >= doc.mBufferViews.size())
+    {
+      return false;
+    }
+    const auto&    view     = doc.mBufferViews[acc.mBufferView];
+    const uint32_t elemSize = compSize * elemCount;
+    const uint32_t stride   = (view.mByteStride == 0u) ? elemSize : view.mByteStride;
+    if(stride < elemSize)
+    {
+      return false;
+    }
+    const uint64_t requiredBytes = static_cast<uint64_t>(acc.mByteOffset) +
+                                   static_cast<uint64_t>(acc.mCount - 1u) * stride + elemSize;
+    if(requiredBytes > view.mByteLength)
+    {
+      return false;
+    }
+  }
+
+  for(const auto& img : doc.mImages)
+  {
+    if(img.mUri.empty() && img.mBufferView >= doc.mBufferViews.size())
+    {
+      return false;
+    }
+  }
+
+  for(const auto& tex : doc.mTextures)
+  {
+    if(tex.mSource >= doc.mImages.size() ||
+       (tex.mSampler != INVALID_INDEX && tex.mSampler >= doc.mSamplers.size()))
+    {
+      return false;
+    }
+  }
+
+  for(const auto& mat : doc.mMaterials)
+  {
+    const Index texIdx = mat.mPbrMetallicRoughness.mBaseColorTexture.mIndex;
+    if(texIdx != INVALID_INDEX && texIdx >= doc.mTextures.size())
+    {
+      return false;
+    }
+  }
+
+  for(const auto& mesh : doc.mMeshes)
+  {
+    for(const auto& prim : mesh.mPrimitives)
+    {
+      if(prim.mMode >= Gltf2::Mesh::Primitive::INVALID ||
+         (prim.mMaterial != INVALID_INDEX && prim.mMaterial >= doc.mMaterials.size()))
+      {
+        return false;
+      }
+      if(prim.mIndices != INVALID_INDEX)
+      {
+        if(prim.mIndices >= doc.mAccessors.size())
+        {
+          return false;
+        }
+        const auto& idxAcc = doc.mAccessors[prim.mIndices];
+        if(idxAcc.mType != Gltf2::AccessorType::SCALAR ||
+           (idxAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_BYTE &&
+            idxAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_SHORT &&
+            idxAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_INT))
+        {
+          return false;
+        }
+      }
+
+      bool hasPositions = false;
+      for(const auto& [semantic, accIdx] : prim.mAttributes)
+      {
+        if(accIdx >= doc.mAccessors.size())
+        {
+          return false;
+        }
+        if(semantic == Gltf2::AttributeSemantic::POSITION)
+        {
+          if(doc.mAccessors[accIdx].mType != Gltf2::AccessorType::VEC3)
+          {
+            return false;
+          }
+          hasPositions = true;
+        }
+      }
+      if(!hasPositions)
+      {
+        return false;
+      }
+    }
+  }
+
+  for(const auto& node : doc.mNodes)
+  {
+    if(node.mMesh != INVALID_INDEX && node.mMesh >= doc.mMeshes.size())
+    {
+      return false;
+    }
+    for(Index childIdx : node.mChildren)
+    {
+      if(childIdx >= doc.mNodes.size())
+      {
+        return false;
+      }
+    }
+  }
+
+  if(doc.mScene != INVALID_INDEX && doc.mScene >= doc.mScenes.size())
+  {
+    return false;
+  }
+  for(const auto& scene : doc.mScenes)
+  {
+    for(Index rootNodeIdx : scene.mNodes)
+    {
+      if(rootNodeIdx >= doc.mNodes.size())
+      {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+Dali::WrapMode::Type ToDaliWrapMode(Gltf2::WrapType wrap) noexcept
+{
+  switch(wrap)
+  {
+    case Gltf2::WrapType::CLAMP_TO_EDGE:
+      return Dali::WrapMode::CLAMP_TO_EDGE;
+    case Gltf2::WrapType::MIRRORED_REPEAT:
+      return Dali::WrapMode::MIRRORED_REPEAT;
+    case Gltf2::WrapType::REPEAT:
+    default:
+      return Dali::WrapMode::REPEAT;
+  }
+}
+
+Dali::FilterMode::Type ToDaliMinFilterMode(Gltf2::FilterType filter) noexcept
+{
+  switch(filter)
+  {
+    case Gltf2::FilterType::NEAREST:
+      return Dali::FilterMode::NEAREST;
+    case Gltf2::FilterType::NEAREST_MIPMAP_NEAREST:
+      return Dali::FilterMode::NEAREST_MIPMAP_NEAREST;
+    case Gltf2::FilterType::LINEAR_MIPMAP_NEAREST:
+      return Dali::FilterMode::LINEAR_MIPMAP_NEAREST;
+    case Gltf2::FilterType::NEAREST_MIPMAP_LINEAR:
+      return Dali::FilterMode::NEAREST_MIPMAP_LINEAR;
+    case Gltf2::FilterType::LINEAR_MIPMAP_LINEAR:
+      return Dali::FilterMode::LINEAR_MIPMAP_LINEAR;
+    case Gltf2::FilterType::LINEAR:
+    default:
+      return Dali::FilterMode::LINEAR;
+  }
+}
+
+SamplerFlags::Type ConvertSamplerFlags(const Gltf2::Document& doc, Index samplerIdx) noexcept
+{
+  if(samplerIdx == INVALID_INDEX || samplerIdx >= doc.mSamplers.size())
+  {
+    return SamplerFlags::DEFAULT;
+  }
+  const auto&                  s         = doc.mSamplers[samplerIdx];
+  const Dali::FilterMode::Type minFilter = ToDaliMinFilterMode(s.mMinFilter);
+  const Dali::FilterMode::Type magFilter = (s.mMagFilter == Gltf2::FilterType::NEAREST)
+                                             ? Dali::FilterMode::NEAREST
+                                             : Dali::FilterMode::LINEAR;
+  return SamplerFlags::Encode(minFilter, magFilter, ToDaliWrapMode(s.mWrapS), ToDaliWrapMode(s.mWrapT));
+}
+
+bool MapComponentStorage(Gltf2::ComponentType gltfType, MeshDefinition::ComponentStorage& outStorage) noexcept
+{
+  switch(gltfType)
+  {
+    case Gltf2::ComponentType::FLOAT:
+      outStorage = MeshDefinition::ComponentStorage::FLOAT;
+      return true;
+    case Gltf2::ComponentType::BYTE:
+      outStorage = MeshDefinition::ComponentStorage::S8;
+      return true;
+    case Gltf2::ComponentType::UNSIGNED_BYTE:
+      outStorage = MeshDefinition::ComponentStorage::U8;
+      return true;
+    case Gltf2::ComponentType::SHORT:
+      outStorage = MeshDefinition::ComponentStorage::S16;
+      return true;
+    case Gltf2::ComponentType::UNSIGNED_SHORT:
+      outStorage = MeshDefinition::ComponentStorage::U16;
+      return true;
+    case Gltf2::ComponentType::UNSIGNED_INT:
+      outStorage = MeshDefinition::ComponentStorage::U32;
+      return true;
+    case Gltf2::ComponentType::INVALID:
+      return false;
+  }
+  return false;
+}
+
+bool ConvertMeshAccessor(const Gltf2::Document& doc, Index accessorIdx, MeshDefinition::Accessor& outAccessor)
+{
+  const auto& src  = doc.mAccessors[accessorIdx];
+  const auto& view = doc.mBufferViews[src.mBufferView];
+
+  MeshDefinition::ComponentStorage storage = MeshDefinition::ComponentStorage::FLOAT;
+  if(!MapComponentStorage(src.mComponentType, storage))
+  {
+    return false;
+  }
+
+  outAccessor.mBufferIdx        = view.mBuffer;
+  outAccessor.mByteOffset       = view.mByteOffset + src.mByteOffset;
+  outAccessor.mCount            = src.mCount;
+  outAccessor.mByteStride       = view.mByteStride;
+  outAccessor.mComponentStorage = storage;
+  outAccessor.mComponentCount   = Gltf2::GetAccessorElementCount(src.mType);
+  outAccessor.mNormalized       = src.mNormalized;
+  outAccessor.mMin              = src.mMin;
+  outAccessor.mMax              = src.mMax;
+  return true;
+}
+
+struct MeshPrimitiveRange
+{
+  Index    mFirstMeshEntry{0u};
+  uint32_t mPrimitiveCount{0u};
+};
+
+void ConvertGltfNodeRecursive(const Gltf2::Document&                 doc,
+                              const std::vector<MeshPrimitiveRange>& meshRanges,
+                              Index                                  gltfNodeIdx,
+                              Index                                  parentRuntimeIdx,
+                              std::vector<bool>&                     visitedGltfNodes,
+                              Index&                                 defaultMaterialIdx,
+                              LoadResult&                            outResult)
+{
+  if(gltfNodeIdx >= doc.mNodes.size() || visitedGltfNodes[gltfNodeIdx])
+  {
+    return;
+  }
+  visitedGltfNodes[gltfNodeIdx] = true;
+
+  const auto&    gltfNode = doc.mNodes[gltfNodeIdx];
+  NodeDefinition nodeDef;
+  nodeDef.mParentIdx   = parentRuntimeIdx;
+  nodeDef.mPosition    = gltfNode.mTranslation;
+  nodeDef.mOrientation = gltfNode.mRotation;
+  nodeDef.mScale       = gltfNode.mScale;
+
+  if(!gltfNode.mName.empty())
+  {
+    nodeDef.mName = std::string(gltfNode.mName);
+  }
+  else
+  {
+    std::ostringstream nameStream;
+    nameStream.imbue(std::locale::classic());
+    nameStream << "node_" << outResult.mScene.GetNodeCount();
+    nodeDef.mName = nameStream.str();
+  }
+
+  if(gltfNode.mMesh != INVALID_INDEX && gltfNode.mMesh < meshRanges.size())
+  {
+    const auto& gltfMesh = doc.mMeshes[gltfNode.mMesh];
+    const auto& range    = meshRanges[gltfNode.mMesh];
+    nodeDef.mRenderables.reserve(range.mPrimitiveCount);
+
+    for(uint32_t p = 0u; p < range.mPrimitiveCount; ++p)
+    {
+      Index matIdx = gltfMesh.mPrimitives[p].mMaterial;
+      if(matIdx == INVALID_INDEX)
+      {
+        if(defaultMaterialIdx == INVALID_INDEX)
+        {
+          defaultMaterialIdx = static_cast<Index>(outResult.mResources.mMaterials.size());
+          outResult.mResources.mMaterials.push_back(ResourceBundle::MaterialEntry{});
+        }
+        matIdx = defaultMaterialIdx;
+      }
+      nodeDef.mRenderables.push_back(Renderable{range.mFirstMeshEntry + p, matIdx});
+    }
+  }
+
+  const Index runtimeIdx = outResult.mScene.AddNode(std::move(nodeDef));
+  for(Index childGltfIdx : gltfNode.mChildren)
+  {
+    ConvertGltfNodeRecursive(doc, meshRanges, childGltfIdx, runtimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+  }
+}
+} // namespace
+
+bool ParseDocument(const Json::JsonDocument& jsonDoc, Gltf2::Document& outDocument)
+{
+  const Json::Node* rootNode = jsonDoc.GetRoot();
+  if(!rootNode || rootNode->GetType() != Json::Node::OBJECT)
+  {
+    return false;
+  }
+
+  try
+  {
+    const Json::Node* assetNode = Json::FindObjectChild("asset", *rootNode);
+    if(!assetNode || assetNode->GetType() != Json::Node::OBJECT)
+    {
+      return false;
+    }
+    if(const Json::Node* versionNode = Json::FindObjectChild("version", *assetNode))
+    {
+      outDocument.mAsset.mVersion = Json::Read::StringView(*versionNode);
+    }
+    if(const Json::Node* generatorNode = Json::FindObjectChild("generator", *assetNode))
+    {
+      outDocument.mAsset.mGenerator = Json::Read::StringView(*generatorNode);
+    }
+
+    GetDocumentReader().ReadObject(*rootNode, outDocument);
+  }
+  catch(const std::exception& e)
+  {
+    DALI_LOG_ERROR("glTF JSON deserialization error: %s\n", e.what());
+    return false;
+  }
+
+  return ValidateDocumentStructure(outDocument);
+}
+
+bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
+                                 const std::string&     resourceDirectoryUrl,
+                                 Dali::Vector<uint8_t>* embeddedBinChunk,
+                                 LoadResult&            outResult)
+{
+  auto& outBuffers = outResult.mResources.mBuffers;
+  outBuffers.reserve(document.mBuffers.size());
+  for(size_t i = 0u; i < document.mBuffers.size(); ++i)
+  {
+    const auto& srcBuf = document.mBuffers[i];
+    if(i == 0u && srcBuf.mUri.empty() && embeddedBinChunk != nullptr)
+    {
+      if(embeddedBinChunk->Count() < srcBuf.mByteLength)
+      {
+        DALI_LOG_ERROR("GLB BIN chunk shorter than declared buffer[0].byteLength\n");
+        return false;
+      }
+      outBuffers.emplace_back(std::move(*embeddedBinChunk));
+    }
+    else if(!srcBuf.mUri.empty())
+    {
+      outBuffers.emplace_back(resourceDirectoryUrl, std::string(srcBuf.mUri), srcBuf.mByteLength);
+    }
+    else
+    {
+      DALI_LOG_ERROR("glTF buffer[%zu] missing URI and embedded BIN chunk\n", i);
+      return false;
+    }
+  }
+
+  auto& outMaterials = outResult.mResources.mMaterials;
+  outMaterials.reserve(document.mMaterials.size());
+  for(const auto& srcMat : document.mMaterials)
+  {
+    MaterialDefinition matDef;
+    matDef.mBaseColorFactor = srcMat.mPbrMetallicRoughness.mBaseColorFactor;
+    matDef.mMetallicFactor  = srcMat.mPbrMetallicRoughness.mMetallicFactor;
+    matDef.mRoughnessFactor = srcMat.mPbrMetallicRoughness.mRoughnessFactor;
+    matDef.mAlphaMode       = srcMat.mAlphaMode;
+    matDef.mAlphaCutoff     = Dali::Clamp(srcMat.mAlphaCutoff, 0.0f, 1.0f);
+    matDef.mDoubleSided     = srcMat.mDoubleSided;
+
+    const auto& texInfo = srcMat.mPbrMetallicRoughness.mBaseColorTexture;
+    if(texInfo.mIndex != INVALID_INDEX)
+    {
+      const auto&       srcTex = document.mTextures[texInfo.mIndex];
+      const auto&       srcImg = document.mImages[srcTex.mSource];
+      TextureDefinition texDef;
+      texDef.mSamplerFlags = ConvertSamplerFlags(document, srcTex.mSampler);
+
+      if(texInfo.mExtensions.mHasTextureTransform)
+      {
+        texDef.mTransform    = texInfo.mExtensions.mTextureTransform.GetTransform();
+        texDef.mHasTransform = (texDef.mTransform != Dali::Matrix3::IDENTITY);
+      }
+
+      if(!srcImg.mUri.empty())
+      {
+        texDef.mImageUri = std::string(srcImg.mUri);
+      }
+      else if(srcImg.mBufferView != INVALID_INDEX)
+      {
+        const auto& view = document.mBufferViews[srcImg.mBufferView];
+        if(view.mBuffer >= outBuffers.size() || !outBuffers[view.mBuffer].IsAvailable())
+        {
+          DALI_LOG_ERROR("Unavailable image bufferView buffer %u\n", view.mBuffer);
+          return false;
+        }
+        auto& stream = outBuffers[view.mBuffer].GetBufferStream();
+        stream.imbue(std::locale::classic());
+        stream.clear();
+        texDef.mTextureBuffer.Resize(view.mByteLength);
+        if(view.mByteLength > 0u &&
+           (!stream.seekg(static_cast<std::streamoff>(view.mByteOffset), std::ios::beg) ||
+            !stream.read(reinterpret_cast<char*>(texDef.mTextureBuffer.Data()), static_cast<std::streamsize>(view.mByteLength))))
+        {
+          DALI_LOG_ERROR("Failed reading embedded image bytes from bufferView\n");
+          return false;
+        }
+      }
+
+      matDef.mHasBaseColorTexture = true;
+      matDef.mBaseColorTexture    = std::move(texDef);
+    }
+
+    outMaterials.push_back(ResourceBundle::MaterialEntry{std::move(matDef), MaterialResource{}});
+  }
+
+  auto&                           outMeshes = outResult.mResources.mMeshes;
+  std::vector<MeshPrimitiveRange> meshRanges;
+  meshRanges.reserve(document.mMeshes.size());
+
+  uint32_t totalPrimitives = 0u;
+  for(const auto& srcMesh : document.mMeshes)
+  {
+    totalPrimitives += static_cast<uint32_t>(srcMesh.mPrimitives.size());
+  }
+  outMeshes.reserve(totalPrimitives);
+
+  for(const auto& srcMesh : document.mMeshes)
+  {
+    const Index firstEntry = static_cast<Index>(outMeshes.size());
+    for(const auto& srcPrim : srcMesh.mPrimitives)
+    {
+      MeshDefinition meshDef;
+      meshDef.mPrimitiveType = GLTF_TO_DALI_PRIMITIVE_MODES[srcPrim.mMode];
+
+      if(srcPrim.mIndices != INVALID_INDEX && !ConvertMeshAccessor(document, srcPrim.mIndices, meshDef.mIndices))
+      {
+        return false;
+      }
+
+      for(const auto& [semantic, accIdx] : srcPrim.mAttributes)
+      {
+        switch(semantic)
+        {
+          case Gltf2::AttributeSemantic::POSITION:
+            if(!ConvertMeshAccessor(document, accIdx, meshDef.mPositions))
+            {
+              return false;
+            }
+            break;
+          case Gltf2::AttributeSemantic::NORMAL:
+            if(!ConvertMeshAccessor(document, accIdx, meshDef.mNormals))
+            {
+              return false;
+            }
+            break;
+          case Gltf2::AttributeSemantic::TEXCOORD_0:
+            if(!ConvertMeshAccessor(document, accIdx, meshDef.mTexCoords))
+            {
+              return false;
+            }
+            break;
+          case Gltf2::AttributeSemantic::TANGENT:
+            if(!ConvertMeshAccessor(document, accIdx, meshDef.mTangents))
+            {
+              return false;
+            }
+            break;
+          case Gltf2::AttributeSemantic::IGNORED:
+            break;
+        }
+      }
+
+      outMeshes.push_back(ResourceBundle::MeshEntry{std::move(meshDef), MeshDefinition::RawData{}, MeshGeometry{}});
+    }
+    meshRanges.push_back(MeshPrimitiveRange{firstEntry, static_cast<uint32_t>(srcMesh.mPrimitives.size())});
+  }
+
+  Index             defaultMaterialIdx = INVALID_INDEX;
+  std::vector<bool> visitedGltfNodes(document.mNodes.size(), false);
+
+  if(!document.mScenes.empty())
+  {
+    const Index activeSceneIdx = (document.mScene != INVALID_INDEX) ? document.mScene : 0u;
+    const auto& activeScene    = document.mScenes[activeSceneIdx];
+    if(activeScene.mNodes.size() == 1u)
+    {
+      const Index rootRuntimeIdx = outResult.mScene.GetNodeCount();
+      ConvertGltfNodeRecursive(document, meshRanges, activeScene.mNodes[0], INVALID_INDEX, visitedGltfNodes, defaultMaterialIdx, outResult);
+      if(outResult.mScene.GetNodeCount() > rootRuntimeIdx)
+      {
+        outResult.mScene.AddRootNode(rootRuntimeIdx);
+      }
+    }
+    else if(activeScene.mNodes.size() > 1u)
+    {
+      NodeDefinition sceneRoot;
+      sceneRoot.mName            = "GLTF_SCENE_ROOT";
+      const Index rootRuntimeIdx = outResult.mScene.AddNode(std::move(sceneRoot));
+      outResult.mScene.AddRootNode(rootRuntimeIdx);
+      for(Index rootGltfIdx : activeScene.mNodes)
+      {
+        ConvertGltfNodeRecursive(document, meshRanges, rootGltfIdx, rootRuntimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+      }
+    }
+  }
+  else if(!document.mNodes.empty())
+  {
+    std::vector<bool> isChild(document.mNodes.size(), false);
+    for(const auto& n : document.mNodes)
+    {
+      for(Index c : n.mChildren)
+      {
+        isChild[c] = true;
+      }
+    }
+    NodeDefinition sceneRoot;
+    sceneRoot.mName            = "GLTF_SCENE_ROOT";
+    const Index rootRuntimeIdx = outResult.mScene.AddNode(std::move(sceneRoot));
+    outResult.mScene.AddRootNode(rootRuntimeIdx);
+    for(Index i = 0u; i < static_cast<Index>(document.mNodes.size()); ++i)
+    {
+      if(!isChild[i])
+      {
+        ConvertGltfNodeRecursive(document, meshRanges, i, rootRuntimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+      }
+    }
+  }
+
+  return true;
+}
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Loader::Gltf2Util

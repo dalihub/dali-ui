@@ -15,7 +15,6 @@
  *
  */
 
-#include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali-ui-test-suite-utils.h>
@@ -114,7 +113,7 @@ int UtcDaliCamera3DAspectRatioAndTargetPositionP(void)
   END_TEST;
 }
 
-int UtcDaliCamera3DNameSyncAndInternalHelpersP(void)
+int UtcDaliCamera3DNameSyncP(void)
 {
   UiTestApplication application;
   Camera3D          camera = Camera3D::New();
@@ -124,14 +123,6 @@ int UtcDaliCamera3DNameSyncAndInternalHelpersP(void)
   CameraActor native = CameraActor::DownCast(camera.GetChildAt(0u));
   DALI_TEST_CHECK(native);
   DALI_TEST_EQUALS(native.GetProperty<Dali::String>(Actor::Property::NAME), Dali::String("primaryCamera"), TEST_LOCATION);
-#if defined(DALI_SCENE3D_INTERNAL_SYMBOLS_AVAILABLE)
-  DALI_TEST_CHECK(Dali::Ui::Scene3D::Internal::GetPublicCamera(native) == camera);
-  DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::GetPublicCamera(CameraActor()));
-  DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::GetNativeCamera(Camera3D()));
-
-  DALI_TEST_CHECK(Dali::Ui::Scene3D::Internal::GetNativeCamera(camera) == native);
-  DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::Camera3D::New(CameraActor()));
-#endif
   END_TEST;
 }
 

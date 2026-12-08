@@ -23,5 +23,6 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>

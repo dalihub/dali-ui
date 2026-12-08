@@ -1,0 +1,308 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "dali-ui-scene3d-gen-assets"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "name": "TexturedCubeTurntable",
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "TurntableRoot",
+      "rotation": [
+        0.1505098,
+        0.2842963,
+        0.0501699,
+        0.9455186
+      ],
+      "children": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "name": "CenterTexturedCube",
+      "scale": [
+        1.25,
+        1.25,
+        1.25
+      ],
+      "mesh": 0
+    },
+    {
+      "name": "SatelliteCoralCube",
+      "translation": [
+        -1.45,
+        0.65,
+        0.35
+      ],
+      "rotation": [
+        0.0,
+        0.2314948,
+        0.1157474,
+        0.9659258
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ],
+      "mesh": 1
+    },
+    {
+      "name": "SatelliteCyanCube",
+      "translation": [
+        1.45,
+        0.55,
+        -0.25
+      ],
+      "rotation": [
+        0.2791983,
+        0.1116793,
+        0.0,
+        0.953717
+      ],
+      "scale": [
+        0.48,
+        0.48,
+        0.48
+      ],
+      "mesh": 2
+    },
+    {
+      "name": "SatellitePedestalPlinth",
+      "translation": [
+        0.0,
+        -1.05,
+        0.0
+      ],
+      "scale": [
+        2.2,
+        0.22,
+        2.2
+      ],
+      "mesh": 3
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "textured-cube-scene.bin",
+      "byteLength": 840
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 288,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 576,
+      "byteLength": 192,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 768,
+      "byteLength": 72,
+      "target": 34963
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "byteOffset": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 3,
+      "byteOffset": 0,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    }
+  ],
+  "images": [
+    {
+      "uri": "checker.png"
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "sampler": 0,
+      "source": 0
+    }
+  ],
+  "materials": [
+    {
+      "name": "CenterCheckerMaterial",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.1,
+        "roughnessFactor": 0.7
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "name": "CoralTintedTexturedMaterial",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          0.58,
+          0.52,
+          1.0
+        ],
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.2,
+        "roughnessFactor": 0.5
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "name": "CyanSolidMaterial",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.28,
+          0.82,
+          0.96,
+          1.0
+        ],
+        "metallicFactor": 0.1,
+        "roughnessFactor": 0.4
+      },
+      "alphaMode": "OPAQUE"
+    },
+    {
+      "name": "SlatePlinthMaterial",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.26,
+          0.32,
+          0.44,
+          1.0
+        ],
+        "metallicFactor": 0.3,
+        "roughnessFactor": 0.8
+      },
+      "alphaMode": "OPAQUE"
+    }
+  ],
+  "meshes": [
+    {
+      "name": "CenterCubeMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "CoralSatelliteMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "name": "CyanSatelliteMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 2
+        }
+      ]
+    },
+    {
+      "name": "PlinthMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "indices": 3,
+          "material": 3
+        }
+      ]
+    }
+  ]
+}

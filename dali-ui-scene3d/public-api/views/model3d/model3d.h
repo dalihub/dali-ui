@@ -1,0 +1,169 @@
+#pragma once
+
+/*
+ * Copyright (c) 2026 Samsung Electronics Co., Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+#include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/signals/dali-signal.h>
+
+namespace DALI_NAMESPACE::Ui::Scene3D
+{
+namespace Internal
+{
+class Model3D;
+}
+
+/**
+ * @brief A 3D view that asynchronously loads and renders glTF 2.0 / GLB models.
+ *
+ * Model3D inherits from View3D and must be added to a SceneView hierarchy to be
+ * displayed. When an explicit Size is set on Model3D, the loaded model is
+ * uniformly scaled and centered to fit within that bounding size.
+ * @SINCE_3_0.4
+ */
+class DALI_UI_SCENE3D_API Model3D : public View3D
+{
+public:
+  /**
+   * @brief Signal type emitted when all resources of this Model3D are ready.
+   * @SINCE_3_0.4
+   */
+  using ResourceReadySignalType = Signal<void(Model3D)>;
+
+public: // Creation & Destruction
+  /**
+   * @brief Creates an initialized empty Model3D.
+   *
+   * @SINCE_3_0.4
+   * @return A handle to a newly allocated Model3D
+   */
+  static Model3D New();
+
+  /**
+   * @brief Creates an initialized Model3D and starts loading the model asynchronously.
+   *
+   * @SINCE_3_0.4
+   * @param[in] modelUrl File path to the model file (.glb or .gltf)
+   * @param[in] resourceDirectoryUrl Optional directory path for external buffers and textures; defaults to the parent directory of @p modelUrl when empty
+   * @return A handle to a newly allocated Model3D
+   */
+  static Model3D New(const Dali::String& modelUrl, const Dali::String& resourceDirectoryUrl = Dali::String());
+
+  /**
+   * @brief Creates an uninitialized Model3D handle.
+   *
+   * Calling member functions with an uninitialized handle is not allowed.
+   * @SINCE_3_0.4
+   */
+  Model3D();
+
+  /**
+   * @brief Non-virtual destructor.
+   *
+   * Model3D is a handle type and must not contain data or virtual methods.
+   * @SINCE_3_0.4
+   */
+  ~Model3D();
+
+  /**
+   * @brief Copy constructor.
+   *
+   * Creates another handle that points to the same real object.
+   *
+   * @SINCE_3_0.4
+   * @param[in] other Handle to copy
+   */
+  Model3D(const Model3D& other);
+
+  /**
+   * @brief Move constructor.
+   *
+   * @SINCE_3_0.4
+   * @param[in] rhs Handle to move
+   */
+  Model3D(Model3D&& rhs) noexcept;
+
+public: // Operators
+  /**
+   * @brief Copy assignment operator.
+   *
+   * Changes this handle to point to another real object.
+   *
+   * @SINCE_3_0.4
+   * @param[in] other Object to assign this to
+   * @return Reference to this
+   */
+  Model3D& operator=(const Model3D& other);
+
+  /**
+   * @brief Move assignment operator.
+   *
+   * @SINCE_3_0.4
+   * @param[in] rhs Object to assign this to
+   * @return Reference to this
+   */
+  Model3D& operator=(Model3D&& rhs) noexcept;
+
+public: // Static Methods
+  /**
+   * @brief Downcasts a handle to a Model3D handle.
+   *
+   * If @p handle points to a Model3D, the downcast produces a valid handle.
+   * If not, the returned handle is left uninitialized.
+   *
+   * @SINCE_3_0.4
+   * @param[in] handle Handle to an object
+   * @return A handle to a Model3D or an uninitialized handle
+   */
+  static Model3D DownCast(BaseHandle handle);
+
+public: // Resources
+  /**
+   * @brief Queries whether all resources required by this Model3D are ready.
+   *
+   * @SINCE_3_0.4
+   * @return True if resources are ready, false otherwise
+   */
+  bool IsResourceReady() const;
+
+  /**
+   * @brief Returns the signal emitted when this Model3D's resources are ready.
+   *
+   * @SINCE_3_0.4
+   * @return A reference to the ResourceReady signal
+   */
+  ResourceReadySignalType& ResourceReadySignal();
+
+public: // Not intended for application developers
+  /// @cond internal
+  /**
+   * @brief Creates a handle using the Internal implementation.
+   *
+   * @param[in] implementation The Model3D implementation
+   */
+  explicit DALI_INTERNAL Model3D(Internal::Model3D& implementation);
+
+  /**
+   * @brief Allows the creation of this Model3D from an Internal::CustomActor pointer.
+   *
+   * @param[in] internal A pointer to the internal CustomActor
+   */
+  explicit DALI_INTERNAL Model3D(Dali::Internal::CustomActor* internal);
+  /// @endcond
+};
+} // namespace DALI_NAMESPACE::Ui::Scene3D
