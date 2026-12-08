@@ -36,4 +36,21 @@ namespace Test
  */
 void EmitFramePresented(Dali::Window window);
 
+/**
+ * @brief Returns the minimum size last set on a window.
+ *
+ * The stub window stores the size given to Window::SetMinimumSize() instead of
+ * passing it to a window system, so a test can read what a component asked for.
+ * It is 0 x 0 when none was set.
+ */
+Dali::Window::WindowSize GetWindowMinimumSize(Dali::Window window);
+
+/**
+ * @brief Returns the maximum size last set on a window.
+ *
+ * The stub window stores the size given to Window::SetMaximumSize() in the same
+ * way. It is 0 x 0 when none was set.
+ */
+Dali::Window::WindowSize GetWindowMaximumSize(Dali::Window window);
+
 } // namespace Test

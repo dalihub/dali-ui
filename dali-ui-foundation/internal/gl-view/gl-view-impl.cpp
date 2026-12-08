@@ -156,7 +156,7 @@ void GlViewImpl::Terminate(Dali::Callback<void()> onTerminated)
 
   // Created before the terminate is requested: the rendering thread must never reach the
   // terminate invocation and find no trigger to fire.
-  mEventTrigger = std::make_unique<EventThreadCallback>(MakeCallback(this, &GlViewImpl::OnTerminateCompleted));
+  mEventTrigger = std::make_unique<Dali::Extension::EventThreadCallback>(Dali::Callback<void()>::New(this, &GlViewImpl::OnTerminateCompleted));
 
   // The application can be shut down before the rendering side reports back, and nothing
   // reaches the event thread from that point on. This is where the sequence is completed

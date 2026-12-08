@@ -33,6 +33,7 @@ namespace WebCookieManager
 /**
  * @brief Signal emitted without arguments when this profile's cookies change.
  * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
  */
 using CookieChangedSignalType = Dali::Signal<void()>;
 

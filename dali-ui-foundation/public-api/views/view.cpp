@@ -402,7 +402,7 @@ void View::SetBackgroundColor(const UiColor& color)
   GetImpl(*this).SetBackgroundColor(color);
 }
 
-UiColor View::GetBackgroundColor()
+UiColor View::GetBackgroundColor() const
 {
   return GetImpl(*this).GetBackgroundColor();
 }
@@ -412,9 +412,19 @@ void View::SetBackgroundImage(const Dali::String& url)
   GetImpl(*this).SetBackgroundImage(url);
 }
 
+Dali::String View::GetBackgroundImage() const
+{
+  return GetImpl(*this).GetBackgroundImage();
+}
+
 void View::SetBackgroundGradient(const Gradient::Base& gradient)
 {
   GetImpl(*this).SetBackgroundGradient(gradient);
+}
+
+Gradient::Base View::GetBackgroundGradient() const
+{
+  return GetImpl(*this).GetBackgroundGradient();
 }
 
 void View::SetShadow(const Shadow& shadow)
@@ -557,7 +567,7 @@ void View::SetBorderlineWidth(float width)
   GetImpl(*this).SetBorderlineWidth(width);
 }
 
-UiColor View::GetBorderlineColor()
+UiColor View::GetBorderlineColor() const
 {
   return GetImpl(*this).GetBorderlineColor();
 }

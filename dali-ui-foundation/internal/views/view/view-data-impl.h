@@ -337,7 +337,9 @@ public:
 
   UiColor            GetBackgroundColor() const;
   void               SetBackgroundColor(const UiColor& color);
+  Dali::String       GetBackgroundImage() const;
   void               SetBackgroundImage(const Dali::String& url);
+  Gradient::Base     GetBackgroundGradient() const;
   void               SetBackgroundGradient(const Gradient::Base& gradient);
   UiColor            GetColorMultiplier() const;
   void               SetColorMultiplier(const UiColor& multiplier);

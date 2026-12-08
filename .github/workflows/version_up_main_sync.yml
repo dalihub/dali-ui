@@ -1,0 +1,199 @@
+name: "Sync main on version-up"
+
+on:
+  pull_request_target:
+    types: [closed]
+    branches:
+      - devel
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: 'devel commit to merge into main (must be reachable from devel)'
+        required: true
+
+# Serialize runs so that consecutive version-up merges reach main in order.
+concurrency:
+  group: version-up-main-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-main:
+    if: >
+      github.repository == 'NUI/dali-ui' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.pull_request.merged == true &&
+        contains(github.event.pull_request.labels.*.name, 'version-up')))
+    runs-on: code-linux
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout main
+        uses: code-actions/checkout@v3
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Git config
+        run: |
+          git config --global user.name "github-action[bot]"
+          git config --global user.email "github-action[bot]@users.noreply.com"
+
+      - name: Fast-forward main to the version-up PR commit
+        id: sync
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          INPUT_SHA: ${{ github.event.inputs.source_commit }}
+        run: |
+          set -euo pipefail
+
+          # Fast-forward up to the commit produced by the version-up PR, not
+          # the current devel head, so later devel commits are not pulled in.
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SOURCE_SHA=$INPUT_SHA
+          else
+            SOURCE_SHA=$PR_MERGE_SHA
+          fi
+
+          if [ -z "$SOURCE_SHA" ]; then
+            echo "::error::Failed to resolve the commit to sync"
+            exit 1
+          fi
+
+          git fetch origin devel
+          if ! git cat-file -e "$SOURCE_SHA^{commit}" 2>/dev/null ||
+             ! git merge-base --is-ancestor "$SOURCE_SHA" origin/devel; then
+            echo "::error::$SOURCE_SHA is not reachable from devel"
+            exit 1
+          fi
+
+          echo "source_sha=$SOURCE_SHA" >> $GITHUB_OUTPUT
+
+          if git merge-base --is-ancestor "$SOURCE_SHA" HEAD; then
+            echo "main already contains $SOURCE_SHA; skipping the fast-forward"
+            echo "- main already contains \`$SOURCE_SHA\`; nothing to sync" >> $GITHUB_STEP_SUMMARY
+            exit 0
+          fi
+
+          # Fast-forward only: main must be an ancestor of the source commit.
+          # On failure, report the reason in the job annotations and summary,
+          # then fail the job.
+          if ! MERGE_OUTPUT=$(git merge --ff-only "$SOURCE_SHA" 2>&1); then
+            echo "$MERGE_OUTPUT"
+            MAIN_ONLY=$(git log --oneline "$SOURCE_SHA"..HEAD | head -20)
+            MESSAGE="Cannot fast-forward main to $SOURCE_SHA. main has commits that are not in devel (main has diverged). Reconcile main with devel manually."
+            echo "::error title=main sync failed (not fast-forward)::$MESSAGE"
+            {
+              echo "### :x: main sync failed (not fast-forward)"
+              echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- main head: \`$(git rev-parse HEAD)\`"
+              echo "- $MESSAGE"
+              if [ -n "$MAIN_ONLY" ]; then
+                echo "- Commits only on main (up to 20):"
+                echo '```'
+                echo "$MAIN_ONLY"
+                echo '```'
+              fi
+              echo
+              echo '```'
+              echo "$MERGE_OUTPUT"
+              echo '```'
+            } >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          if ! PUSH_OUTPUT=$(git push origin HEAD:refs/heads/main 2>&1); then
+            echo "$PUSH_OUTPUT"
+            MESSAGE="Failed to push the merge of $SOURCE_SHA to main. main may have been updated or the push was rejected. Re-run this workflow."
+            echo "::error title=main sync failed (push)::$MESSAGE"
+            {
+              echo "### :x: main sync failed (push)"
+              echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- $MESSAGE"
+              echo
+              echo '```'
+              echo "$PUSH_OUTPUT"
+              echo '```'
+            } >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+
+          {
+            echo "- Synced main to \`$(git rev-parse HEAD)\`"
+            echo "- Source commit on devel: \`$SOURCE_SHA\`"
+          } >> $GITHUB_STEP_SUMMARY
+
+      - name: Tag the release and push the tag to origin and public
+        env:
+          SOURCE_SHA: ${{ steps.sync.outputs.source_sha }}
+          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          fail()
+          {
+            echo "::error title=release tag failed::$1"
+            {
+              echo "### :x: release tag failed"
+              echo "- Source commit on devel: \`$SOURCE_SHA\`"
+              echo "- $1"
+              echo "- main has already been synced. Resolve the tag and re-run this workflow."
+            } >> $GITHUB_STEP_SUMMARY
+            exit 1
+          }
+
+          # Print the commit a remote tag points to (peeled for annotated tags).
+          remote_tag_commit()
+          {
+            git ls-remote "$1" "refs/tags/$2" "refs/tags/$2^{}" |
+              awk -v ref="refs/tags/$2" '$2 == ref { tag = $1 } $2 == ref "^{}" { peeled = $1 } END { print (peeled ? peeled : tag) }'
+          }
+
+          VERSION=$(git show "$SOURCE_SHA:version.txt" | grep -Ev '^[[:space:]]*(#|$)') ||
+            fail "Cannot read the version from version.txt at $SOURCE_SHA"
+          if ! [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            fail "Invalid version '$VERSION' in version.txt at $SOURCE_SHA (expected X.Y.Z)"
+          fi
+          TAG="dali_$VERSION"
+
+          # Origin: create the annotated tag unless it already points to the source commit.
+          ORIGIN_COMMIT=$(remote_tag_commit origin "$TAG")
+          if [ -z "$ORIGIN_COMMIT" ]; then
+            git tag -a "$TAG" -m "DALi Version $VERSION" "$SOURCE_SHA"
+            git push origin "refs/tags/$TAG:refs/tags/$TAG" ||
+              fail "Failed to push $TAG to origin"
+            ORIGIN_RESULT="created"
+          elif [ "$ORIGIN_COMMIT" = "$SOURCE_SHA" ]; then
+            git fetch origin "+refs/tags/$TAG:refs/tags/$TAG"
+            ORIGIN_RESULT="already exists"
+          else
+            fail "Tag $TAG already exists on origin and points to $ORIGIN_COMMIT, not $SOURCE_SHA"
+          fi
+
+          # Public: push only this tag.
+          PUBLIC_URL="https://rabbitfor:${PAT_TOKEN}@github.com/dalihub/dali-ui.git"
+          PUBLIC_COMMIT=$(remote_tag_commit "$PUBLIC_URL" "$TAG") ||
+            fail "Cannot query public for $TAG"
+          if [ -z "$PUBLIC_COMMIT" ]; then
+            PUSHED=false
+            for ATTEMPT in 1 2 3; do
+              if git push "$PUBLIC_URL" "refs/tags/$TAG:refs/tags/$TAG"; then
+                PUSHED=true
+                break
+              fi
+              echo "Retry after 5 sec..."
+              sleep 5
+            done
+            [ "$PUSHED" = true ] || fail "Failed to push $TAG to public. Run the Repo sync workflow to recover."
+            PUBLIC_RESULT="created"
+          elif [ "$PUBLIC_COMMIT" = "$SOURCE_SHA" ]; then
+            PUBLIC_RESULT="already exists"
+          else
+            fail "Tag $TAG already exists on public and points to $PUBLIC_COMMIT, not $SOURCE_SHA"
+          fi
+
+          {
+            echo "- Tag \`$TAG\` -> \`$SOURCE_SHA\`"
+            echo "  - origin: $ORIGIN_RESULT"
+            echo "  - public: $PUBLIC_RESULT"
+          } >> $GITHUB_STEP_SUMMARY

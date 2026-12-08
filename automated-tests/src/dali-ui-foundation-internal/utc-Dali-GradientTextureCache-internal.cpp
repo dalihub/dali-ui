@@ -176,6 +176,7 @@ int UtcDaliGradientTextureSingleTexelSegments(void)
       DALI_TEST_EQUALS(cached.GetWidth(), 512u, TEST_LOCATION);
       DALI_TEST_EQUALS(cached.GetHeight(), 1u, TEST_LOCATION);
       DALI_TEST_EQUALS(cached.GetPixelFormat(), alpha < 1.0f ? Pixel::RGBA8888 : Pixel::RGB888, TEST_LOCATION);
+      DALI_TEST_CHECK(cached.IsAlphaPreMultiplied()); // The lookup colors are pre-multiplied.
       application.SendNotification();
       application.Render();
       // TexImage2D also allocates storage; count generated textures separately.

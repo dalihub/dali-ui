@@ -1294,9 +1294,9 @@ public: // View configuration & hierarchy (continued: focus, appearance, traits,
    * color is returned.
    *
    * @SINCE_3_0.0
-   * @return The background color
+   * @return The background color, or a UiColor with no color value if the background is not a color
    */
-  UiColor GetBackgroundColor();
+  UiColor GetBackgroundColor() const;
 
   /**
    * @brief Sets an image background from a resource URL.
@@ -1304,9 +1304,17 @@ public: // View configuration & hierarchy (continued: focus, appearance, traits,
    * This replaces any color or gradient background previously set on this View.
    *
    * @SINCE_3_0.0
-   * @param[in] url The image resource URL
+   * @param[in] url The image resource URL. An empty URL clears the background.
    */
   void SetBackgroundImage(const Dali::String& url);
+
+  /**
+   * @brief Gets the background image URL.
+   *
+   * @SINCE_3_0.4
+   * @return The image resource URL, or an empty string if the background is not an image
+   */
+  Dali::String GetBackgroundImage() const;
 
   /**
    * @brief Sets a gradient background.
@@ -1314,9 +1322,22 @@ public: // View configuration & hierarchy (continued: focus, appearance, traits,
    * This replaces any color or image background previously set on this View.
    *
    * @SINCE_3_0.0
-   * @param[in] gradient The gradient value used to configure the background
+   * @param[in] gradient The gradient value used to configure the background. A value whose type is
+   * Gradient::Type::NONE, or that has fewer than two stop nodes, clears the background.
    */
   void SetBackgroundGradient(const Gradient::Base& gradient);
+
+  /**
+   * @brief Gets the background gradient.
+   *
+   * If a stop color was set from a token UiColor, the original token
+   * color is returned.
+   *
+   * @SINCE_3_0.4
+   * @return The background gradient, or a value whose type is Gradient::Type::NONE
+   * if the background is not a gradient
+   */
+  Gradient::Base GetBackgroundGradient() const;
 
   /**
    * @brief Clears the background.
@@ -1542,7 +1563,7 @@ public: // View configuration & hierarchy (continued: focus, appearance, traits,
    * @SINCE_3_0.0
    * @return The borderline color
    */
-  UiColor GetBorderlineColor();
+  UiColor GetBorderlineColor() const;
 
   // @ANIMATABLE(View::Property::BORDERLINE_COLOR, UiColor)
   /**

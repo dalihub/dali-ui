@@ -17,6 +17,8 @@
 #include <dali-ui-components/public-api/window/window-frame.h>
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali-ui-foundation/extension-api/layout-scale-manager.h>
+#include <dali-ui-foundation/extension-api/view.h>
 #include <dali/devel-api/adaptor-framework/application.h>
 
 #include <algorithm>
@@ -611,7 +613,8 @@ private:
    * @brief Applies a minimum the installed frame can actually lay out.
    *
    * Each frame has its own floor, so the minimum is set after installing rather
-   * than once at startup. DefaultWindowDecoration reports its own through
+   * than once at startup, and again after a window scale change because it is in
+   * surface pixels. DefaultWindowDecoration reports its own through
    * GetMinimumFrameSize(); the custom frame below computes its own the same way,
    * and both grow past what the application content alone would need.
    */
@@ -621,8 +624,11 @@ private:
     {
       return;
     }
-    Vector2       minimum(APP_MINIMUM_FRAME_WIDTH, APP_MINIMUM_FRAME_HEIGHT);
-    const Vector2 required = mDefaultDecoration ? mDefaultDecoration.GetMinimumFrameSize() : CustomFrameMinimumSize();
+    // Frame constraints are surface pixels. The application minimum and the custom frame's
+    // columns are natural units; DefaultWindowDecoration already reports pixels.
+    const float   scale    = Dali::Ui::Extension::View::GetEffectiveLayoutScale(Dali::Ui::GetImpl(mWindowFrame.GetContentRoot()));
+    Vector2       minimum  = Vector2(APP_MINIMUM_FRAME_WIDTH, APP_MINIMUM_FRAME_HEIGHT) * scale;
+    const Vector2 required = mDefaultDecoration ? mDefaultDecoration.GetMinimumFrameSize() : CustomFrameMinimumSize() * scale;
     minimum.width          = std::max(minimum.width, required.width);
     minimum.height         = std::max(minimum.height, required.height);
     mWindowFrame.SetMinimumFrameSize(minimum);
@@ -676,13 +682,15 @@ private:
     UpdateWindowControlIcons();
     UpdateContentInsets();
 
-    const Vector2 frameSize = mWindowFrame.GetFrameSize();
+    // The thresholds below are natural units; the frame reports surface pixels.
+    const float   scale     = Dali::Ui::Extension::View::GetEffectiveLayoutScale(Dali::Ui::GetImpl(mWindowFrame.GetContentRoot()));
+    const Vector2 frameSize = mWindowFrame.GetFrameSize() / scale;
     if(mMoveRegion)
     {
       mMoveRegion.SetVisible(frameSize.width >= 300.0f);
     }
 
-    const Vector2 contentSize = mWindowFrame.GetContentSize();
+    const Vector2 contentSize = mWindowFrame.GetContentSize() / scale;
     if(mContentHeading) mContentHeading.SetVisible(contentSize.width >= 344.0f && contentSize.height >= 54.0f);
     if(mContentDescription) mContentDescription.SetVisible(contentSize.width >= 344.0f && contentSize.height >= 80.0f);
     if(mContentAccent) mContentAccent.SetVisible(contentSize.width >= 144.0f && contentSize.height >= 93.0f);
@@ -722,7 +730,10 @@ private:
     // drawn on top of it, so the background deliberately stays full size and
     // extends under the title bar. Only the text that has to stay readable is
     // moved clear of the decoration.
-    const Insets obscured = mWindowFrame.GetGeometry().GetDecorationOverlayInsets();
+    // The geometry is in surface pixels; the content rows are laid out in natural units.
+    const float  scale    = Dali::Ui::Extension::View::GetEffectiveLayoutScale(Dali::Ui::GetImpl(mWindowFrame.GetContentRoot()));
+    const Insets overlay  = mWindowFrame.GetGeometry().GetDecorationOverlayInsets();
+    const Insets obscured(overlay.start / scale, overlay.end / scale, overlay.top / scale, overlay.bottom / scale);
     PlaceContentRow(mContentHeading, 24.0f, 16.0f, 320.0f, 38.0f, obscured);
     PlaceContentRow(mContentDescription, 24.0f, 52.0f, 320.0f, 28.0f, obscured);
     PlaceContentRow(mContentAccent, 24.0f, 88.0f, 120.0f, 5.0f, obscured);
@@ -767,6 +778,17 @@ private:
     else if(event.GetKeyName() == "m" || event.GetKeyName() == "M")
     {
       mWindowFrame.ToggleMaximize();
+    }
+    else if(event.GetKeyName() == "1")
+    {
+      // The frame minimum is in surface pixels at the current scale, so it follows the new one.
+      Ui::Extension::LayoutScaleManager::Get().SetWindowScale(mWindow, 1.0f);
+      ApplyFrameMinimumSize();
+    }
+    else if(event.GetKeyName() == "2")
+    {
+      Ui::Extension::LayoutScaleManager::Get().SetWindowScale(mWindow, 2.0f);
+      ApplyFrameMinimumSize();
     }
   }
 

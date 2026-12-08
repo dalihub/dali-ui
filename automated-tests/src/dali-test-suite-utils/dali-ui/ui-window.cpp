@@ -467,6 +467,16 @@ void EmitFramePresented(Dali::Window window)
   Dali::GetImplementation(window).EmitFramePresented();
 }
 
+Dali::Window::WindowSize GetWindowMinimumSize(Dali::Window window)
+{
+  return Dali::GetImplementation(window).mMinimumSize;
+}
+
+Dali::Window::WindowSize GetWindowMaximumSize(Dali::Window window)
+{
+  return Dali::GetImplementation(window).mMaximumSize;
+}
+
 } // namespace Test
 
 namespace DALI_NAMESPACE

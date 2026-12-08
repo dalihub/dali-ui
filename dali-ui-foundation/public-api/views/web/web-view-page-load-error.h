@@ -30,6 +30,11 @@ namespace DALI_NAMESPACE
 namespace Ui
 {
 
+namespace Integration DALI_INTERNAL
+{
+class WebViewImpl;
+} //namespace Integration DALI_INTERNAL
+
 /**
  * @brief Holds an immutable snapshot of a page load failure.
  *
@@ -37,6 +42,9 @@ namespace Ui
  * valid only for the duration of the signal callback. Copy the value to retain
  * the error after the callback returns.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
  */
 class DALI_UI_API WebViewPageLoadError
 {
@@ -44,62 +52,102 @@ public:
   /**
    * @brief Creates an empty page load error.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadError();
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   ~WebViewPageLoadError();
 
   /**
    * @brief Creates an independent copy of a page load error.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadError(const WebViewPageLoadError& error);
 
   /**
    * @brief Moves a page load error.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadError(WebViewPageLoadError&& error) noexcept;
 
   /**
    * @brief Replaces this value with an independent copy of a page load error.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadError& operator=(const WebViewPageLoadError& error);
 
   /**
    * @brief Moves a page load error into this value.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadError& operator=(WebViewPageLoadError&& error) noexcept;
 
   /**
    * @brief Gets the URL that failed to load.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetUrl() const;
 
   /**
    * @brief Gets the error code.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadErrorCode GetCode() const;
 
   /**
    * @brief Gets the human-readable error description.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetDescription() const;
 
   /**
    * @brief Gets the error type.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebViewPageLoadErrorType GetType() const;
+
+  /**
+   * @brief Returns whether this load error was reported as a cancellation.
+   *
+   * The cancellation flag is independent of GetCode() and GetType().
+   * @SINCE_3_0.3
+   * @return True if cancellation was reported, false otherwise or if unavailable
+   * @supported TIZEN_CHROMIUM
+   */
+  bool IsCancellation() const;
 
 public: // Not intended for application developers
   /// @cond internal
@@ -110,6 +158,14 @@ public: // Not intended for application developers
   /// @endcond
 
 private:
+  friend class Integration::WebViewImpl;
+
+  DALI_INTERNAL WebViewPageLoadError(Dali::String             url,
+                                     WebViewPageLoadErrorCode code,
+                                     Dali::String             description,
+                                     WebViewPageLoadErrorType type,
+                                     bool                     isCancellation);
+
   struct Impl;
   Dali::UniquePtr<Impl> mImpl;
 };

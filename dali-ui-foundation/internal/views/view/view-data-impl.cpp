@@ -65,6 +65,7 @@
 #include <dali-ui-foundation/integration-api/ui-constraint-tag-ranges.h>
 #include <dali-ui-foundation/integration-api/visual-factory/visual-factory.h>
 #include <dali-ui-foundation/integration-api/visuals/color-visual-properties-integ.h>
+#include <dali-ui-foundation/integration-api/visuals/image-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-actions-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
 #include <dali-ui-foundation/internal/common/attachment-container.h>
@@ -238,6 +239,28 @@ void SetAccessibilityCallback(ViewDataImpl& viewDataImpl, TraitId id, Callback<S
 
   IntrusivePtr<TraitObject> object(AccessibilityCallbackObject<Signature>::New(std::move(callback)));
   viewDataImpl.SetTrait(id, object);
+}
+
+/**
+ * @brief Whether the visual type is one the visual factory creates from an image URL.
+ */
+bool IsImageVisualType(Ui::Integration::InternalVisualType type)
+{
+  switch(type)
+  {
+    case Ui::Integration::InternalVisualType::IMAGE:
+    case Ui::Integration::InternalVisualType::ANIMATED_IMAGE:
+    case Ui::Integration::InternalVisualType::LOTTIE_ANIMATION:
+    case Ui::Integration::InternalVisualType::N_PATCH:
+    case Ui::Integration::InternalVisualType::SVG:
+    {
+      return true;
+    }
+    default:
+    {
+      return false;
+    }
+  }
 }
 
 bool IsValidAccessibilityRole(Accessibility::Role role)
@@ -3052,6 +3075,19 @@ void ViewDataImpl::SetBackgroundColor(const UiColor& color)
   SetBackgroundColorInternal(color.GetRgba());
 }
 
+Dali::String ViewDataImpl::GetBackgroundImage() const
+{
+  const Ui::Internal::Visual::Base* visualImplPtr = GetVisualImplPtr(Ui::Integration::View::Property::BACKGROUND);
+  if(!visualImplPtr || !IsImageVisualType(visualImplPtr->GetType()))
+  {
+    return Dali::String();
+  }
+
+  Property::Map map;
+  visualImplPtr->CreatePropertyMap(map);
+  return map[Ui::Integration::ImageVisual::Property::URL].Get<Dali::String>();
+}
+
 void ViewDataImpl::SetBackgroundImage(const Dali::String& url)
 {
   if(url.Empty())
@@ -3062,6 +3098,26 @@ void ViewDataImpl::SetBackgroundImage(const Dali::String& url)
 
   ClearBackgroundBinding();
   SetBackground(Internal::CreateImageVisualPropertyMap(url));
+}
+
+Gradient::Base ViewDataImpl::GetBackgroundGradient() const
+{
+  const Ui::Internal::Visual::Base* visualImplPtr = GetVisualImplPtr(Ui::Integration::View::Property::BACKGROUND);
+  if(!visualImplPtr || visualImplPtr->GetType() != Ui::Integration::InternalVisualType::GRADIENT)
+  {
+    return Gradient::Base();
+  }
+
+  Property::Map map;
+  visualImplPtr->CreatePropertyMap(map);
+  Gradient::Base gradient = Internal::CreateGradientFromVisualPropertyMap(map);
+
+  // The visual only holds resolved colors, so the token colors come from the binding.
+  if(const Gradient::Base* authoredGradient = Internal::ViewGradientColorBinding::Find(mViewImpl, BACKGROUND_GRADIENT_BINDING_ID))
+  {
+    gradient.SetStopNodes(authoredGradient->GetStopNodes());
+  }
+  return gradient;
 }
 
 void ViewDataImpl::SetBackgroundGradient(const Gradient::Base& gradient)

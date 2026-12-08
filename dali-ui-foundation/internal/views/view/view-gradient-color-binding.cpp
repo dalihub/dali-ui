@@ -66,6 +66,11 @@ public:
     mGradient = gradient;
   }
 
+  const Gradient::Base& GetGradient() const
+  {
+    return mGradient;
+  }
+
   void Invoke()
   {
     mCallback.Invoke(mGradient);
@@ -154,6 +159,12 @@ void ApplyAll(ViewImpl& viewImpl)
   {
     data.Invoke();
   }
+}
+
+const Gradient::Base* Find(ViewImpl& viewImpl, StringView bindingId)
+{
+  const GradientColorBindingData* data = FindData(viewImpl, bindingId);
+  return data ? &data->GetGradient() : nullptr;
 }
 
 bool Clear(ViewImpl& viewImpl, StringView bindingId)

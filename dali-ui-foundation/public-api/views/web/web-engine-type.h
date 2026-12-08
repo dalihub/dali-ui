@@ -31,11 +31,25 @@ namespace Ui
  * The selected engine is process-wide because all WebView instances share
  * the same web engine plugin library.
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
  */
 enum class WebEngineType
 {
-  CHROMIUM = 0, ///< Chromium web engine @SINCE_3_0.0
-  LWE      = 1  ///< Lightweight web engine @SINCE_3_0.0
+  /**
+   * @brief Chromium web engine
+   * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   */
+  CHROMIUM = 0,
+  /**
+   * @brief Lightweight web engine
+   * @SINCE_3_0.0
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
+  LWE = 1
 };
 
 } // namespace Ui

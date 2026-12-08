@@ -81,7 +81,7 @@ UNIFORM_BLOCK Borderline
 vec4 ComputeVertexPosition()
 {
   highp float effectiveScale = mix(1.0, viewEffectiveScale, visualTransformUseEffectiveScale);
-  highp vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw) + extraSize * effectiveScale;
+  highp vec2 visualSize = mix(size * uSize.xy, size * effectiveScale, offsetSizeMode.zw) + extraSize * viewEffectiveScale;
   highp vec2 visualOffset = mix(offset * uSize.xy, offset * effectiveScale, offsetSizeMode.xy);
 
 #if defined(IS_REQUIRED_DEBUG_VISUAL_SHADER) || defined(IS_REQUIRED_ROUNDED_CORNER) || defined(IS_REQUIRED_BORDERLINE)

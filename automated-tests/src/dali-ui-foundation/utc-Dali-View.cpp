@@ -1446,6 +1446,264 @@ int UtcDaliViewBackgroundGradientTokenBindingRefreshP(void)
   END_TEST;
 }
 
+int UtcDaliViewGetBackgroundImageP(void)
+{
+  UiTestApplication  application;
+  View               view = View::New();
+  const Dali::String imageUrl("background-image.png");
+
+  Gradient::Linear gradient(Vector2(-0.5f, -0.5f), Vector2(0.5f, 0.5f));
+  gradient.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+
+  DALI_TEST_CHECK(view.GetBackgroundImage().Empty());
+
+  view.SetBackgroundImage(imageUrl);
+  DALI_TEST_EQUALS(view.GetBackgroundImage(), imageUrl, TEST_LOCATION);
+
+  // A background of another kind is not an image.
+  view.SetBackgroundColor(UiColor(Color::RED));
+  DALI_TEST_CHECK(view.GetBackgroundImage().Empty());
+
+  view.SetBackgroundImage(imageUrl);
+  DALI_TEST_EQUALS(view.GetBackgroundImage(), imageUrl, TEST_LOCATION);
+  view.SetBackgroundGradient(gradient);
+  DALI_TEST_CHECK(view.GetBackgroundImage().Empty());
+
+  view.SetBackgroundImage(imageUrl);
+  DALI_TEST_EQUALS(view.GetBackgroundImage(), imageUrl, TEST_LOCATION);
+  view.ClearBackground();
+  DALI_TEST_CHECK(view.GetBackgroundImage().Empty());
+
+  // An empty URL clears the background.
+  view.SetBackgroundImage(imageUrl);
+  view.SetBackgroundImage(Dali::String());
+  DALI_TEST_CHECK(view.GetBackgroundImage().Empty());
+  END_TEST;
+}
+
+int UtcDaliViewGetBackgroundImageVisualTypesP(void)
+{
+  // The URL decides which visual draws the background; each of them is an image background.
+  UiTestApplication application;
+  View              view = View::New();
+
+  const std::pair<const char*, Ui::Integration::InternalVisualType> testCases[] = {
+    {"background-image.png", Ui::Integration::InternalVisualType::IMAGE},
+    {"../samples/image-view/res/button-up-1.9.png", Ui::Integration::InternalVisualType::N_PATCH},
+    {"../samples/image-view/res/svg-blocks.svg", Ui::Integration::InternalVisualType::SVG},
+    {"test.gif", Ui::Integration::InternalVisualType::ANIMATED_IMAGE},
+    {"test.json", Ui::Integration::InternalVisualType::LOTTIE_ANIMATION},
+  };
+
+  for(const auto& testCase : testCases)
+  {
+    tet_printf("Background image url : %s\n", testCase.first);
+    view.SetBackgroundImage(Dali::String(testCase.first));
+    DALI_TEST_EQUALS(GetVisualType(GetBackgroundPropertyMap(view)), static_cast<int>(testCase.second), TEST_LOCATION);
+    DALI_TEST_EQUALS(view.GetBackgroundImage(), Dali::String(testCase.first), TEST_LOCATION);
+  }
+  END_TEST;
+}
+
+int UtcDaliViewGetBackgroundGradientP(void)
+{
+  UiTestApplication application;
+  View              view = View::New();
+
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::NONE, TEST_LOCATION);
+
+  Gradient::Linear linear(Vector2(-0.5f, -0.25f), Vector2(0.5f, 0.25f));
+  linear.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {0.5f, UiColor(Color::GREEN)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+  linear.SetUnits(Gradient::Units::USER_SPACE);
+  linear.SetSpreadMethod(Gradient::SpreadMethod::REFLECT);
+  linear.SetStartOffset(0.25f);
+  view.SetBackgroundGradient(linear);
+
+  Gradient::Base gradient = view.GetBackgroundGradient();
+  DALI_TEST_EQUALS(gradient.GetType(), Gradient::Type::LINEAR, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetUnits(), Gradient::Units::USER_SPACE, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetSpreadMethod(), Gradient::SpreadMethod::REFLECT, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetStartOffset(), 0.25f, TEST_LOCATION);
+
+  Gradient::Linear retrievedLinear = Gradient::Linear::DownCast(gradient);
+  DALI_TEST_EQUALS(retrievedLinear.GetStartPosition(), Vector2(-0.5f, -0.25f), TEST_LOCATION);
+  DALI_TEST_EQUALS(retrievedLinear.GetEndPosition(), Vector2(0.5f, 0.25f), TEST_LOCATION);
+
+  Dali::Vector<Gradient::StopNode> stopNodes = gradient.GetStopNodes();
+  DALI_TEST_EQUALS(stopNodes.Count(), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[0].GetOffset(), 0.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[0].GetColor().GetRgba(), Color::RED, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[1].GetOffset(), 0.5f, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[1].GetColor().GetRgba(), Color::GREEN, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[2].GetOffset(), 1.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[2].GetColor().GetRgba(), Color::BLUE, TEST_LOCATION);
+  DALI_TEST_CHECK(!stopNodes[0].GetColor().HasColorId());
+
+  Gradient::Radial radial(Vector2(0.25f, -0.25f), 0.75f);
+  radial.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+  view.SetBackgroundGradient(radial);
+
+  gradient = view.GetBackgroundGradient();
+  DALI_TEST_EQUALS(gradient.GetType(), Gradient::Type::RADIAL, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetUnits(), Gradient::Units::OBJECT_BOUNDING_BOX, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetSpreadMethod(), Gradient::SpreadMethod::PAD, TEST_LOCATION);
+  DALI_TEST_EQUALS(gradient.GetStopNodes().Count(), 2u, TEST_LOCATION);
+
+  Gradient::Radial retrievedRadial = Gradient::Radial::DownCast(gradient);
+  DALI_TEST_EQUALS(retrievedRadial.GetCenter(), Vector2(0.25f, -0.25f), TEST_LOCATION);
+  DALI_TEST_EQUALS(retrievedRadial.GetRadius(), 0.75f, TEST_LOCATION);
+
+  Gradient::Conic conic(Vector2(0.5f, 0.5f), Dali::Radian(Math::PI_2));
+  conic.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+  view.SetBackgroundGradient(conic);
+
+  gradient = view.GetBackgroundGradient();
+  DALI_TEST_EQUALS(gradient.GetType(), Gradient::Type::CONIC, TEST_LOCATION);
+
+  Gradient::Conic retrievedConic = Gradient::Conic::DownCast(gradient);
+  DALI_TEST_EQUALS(retrievedConic.GetCenter(), Vector2(0.5f, 0.5f), TEST_LOCATION);
+  DALI_TEST_EQUALS(retrievedConic.GetStartAngle(), Dali::Radian(Math::PI_2), TEST_LOCATION);
+
+  // A background of another kind is not a gradient.
+  view.SetBackgroundColor(UiColor(Color::RED));
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::NONE, TEST_LOCATION);
+
+  view.SetBackgroundGradient(linear);
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::LINEAR, TEST_LOCATION);
+  view.SetBackgroundImage(Dali::String("background-image.png"));
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::NONE, TEST_LOCATION);
+
+  view.SetBackgroundGradient(linear);
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::LINEAR, TEST_LOCATION);
+  view.ClearBackground();
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::NONE, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliViewGetBackgroundGradientTokenP(void)
+{
+  UiTestApplication application;
+  UiColorManager    manager = UiColorManager::Get();
+  View              view    = View::New();
+
+  gUseAlternateBackgroundColors = false;
+  manager.SetColorOverride(OverrideBackgroundColors);
+
+  view.SetBackgroundGradient(CreateBackgroundTokenGradient());
+
+  Gradient::Base gradient = view.GetBackgroundGradient();
+  DALI_TEST_EQUALS(gradient.GetType(), Gradient::Type::LINEAR, TEST_LOCATION);
+
+  Dali::Vector<Gradient::StopNode> stopNodes = gradient.GetStopNodes();
+  DALI_TEST_EQUALS(stopNodes.Count(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[0].GetColor().GetColorId(), BACKGROUND_GRADIENT_START_TOKEN, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[1].GetColor().GetColorId(), BACKGROUND_GRADIENT_END_TOKEN, TEST_LOCATION);
+
+  // The token colors survive a color table change.
+  gUseAlternateBackgroundColors = true;
+  manager.SetColorOverride(OverrideBackgroundColors);
+  DALI_TEST_EQUALS(GetBackgroundGradientStopColor(view, 0u), BACKGROUND_GRADIENT_START_B, TEST_LOCATION);
+
+  stopNodes = view.GetBackgroundGradient().GetStopNodes();
+  DALI_TEST_EQUALS(stopNodes.Count(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[0].GetColor().GetColorId(), BACKGROUND_GRADIENT_START_TOKEN, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[1].GetColor().GetColorId(), BACKGROUND_GRADIENT_END_TOKEN, TEST_LOCATION);
+
+  // A gradient without token colors replaces the token gradient.
+  Gradient::Linear plainGradient(Vector2(-0.5f, -0.5f), Vector2(0.5f, 0.5f));
+  plainGradient.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+  view.SetBackgroundGradient(plainGradient);
+
+  stopNodes = view.GetBackgroundGradient().GetStopNodes();
+  DALI_TEST_EQUALS(stopNodes.Count(), 2u, TEST_LOCATION);
+  DALI_TEST_CHECK(!stopNodes[0].GetColor().HasColorId());
+  DALI_TEST_CHECK(!stopNodes[1].GetColor().HasColorId());
+  DALI_TEST_EQUALS(stopNodes[0].GetColor().GetRgba(), Color::RED, TEST_LOCATION);
+  DALI_TEST_EQUALS(stopNodes[1].GetColor().GetRgba(), Color::BLUE, TEST_LOCATION);
+
+  manager.ClearColorOverride();
+  gUseAlternateBackgroundColors = false;
+
+  END_TEST;
+}
+
+int UtcDaliViewGetBackgroundGradientStartOffsetAnimationP(void)
+{
+  // An animated start offset is reported the same way with and without token colors.
+  UiTestApplication application;
+  UiColorManager    manager = UiColorManager::Get();
+
+  gUseAlternateBackgroundColors = false;
+  manager.SetColorOverride(OverrideBackgroundColors);
+
+  Gradient::Linear plainGradient(Vector2(-0.5f, -0.5f), Vector2(0.5f, 0.5f));
+  plainGradient.SetStopNodes({
+    {0.0f, UiColor(Color::RED)},
+    {1.0f, UiColor(Color::BLUE)},
+  });
+
+  View plainView = View::New();
+  plainView.SetBackgroundGradient(plainGradient);
+  View tokenView = View::New();
+  tokenView.SetBackgroundGradient(CreateBackgroundTokenGradient());
+
+  application.GetScene().Add(plainView);
+  application.GetScene().Add(tokenView);
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_EQUALS(plainView.GetBackgroundGradient().GetStartOffset(), 0.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(tokenView.GetBackgroundGradient().GetStartOffset(), 0.0f, TEST_LOCATION);
+
+  Animation animation = Animation::New(1.0f);
+  plainView.Animate(animation).BackgroundGradientStartOffset(0.75f, Duration(1.0f));
+  tokenView.Animate(animation).BackgroundGradientStartOffset(0.75f, Duration(1.0f));
+  animation.Play();
+  application.SendNotification();
+  application.Render(1100);
+  application.SendNotification();
+
+  DALI_TEST_EQUALS(plainView.GetBackgroundGradient().GetStartOffset(), 0.75f, 0.0001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(tokenView.GetBackgroundGradient().GetStartOffset(), 0.75f, 0.0001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(tokenView.GetBackgroundGradient().GetStopNodes()[0].GetColor().GetColorId(), BACKGROUND_GRADIENT_START_TOKEN, TEST_LOCATION);
+
+  manager.ClearColorOverride();
+  gUseAlternateBackgroundColors = false;
+
+  END_TEST;
+}
+
+int UtcDaliViewGetBackgroundGradientWithoutGeometryN(void)
+{
+  // A gradient visual that was given no geometry describes no gradient.
+  UiTestApplication application;
+  View              view = View::New();
+
+  Property::Map map;
+  map.Insert(Ui::Integration::Visual::Property::TYPE, Ui::Integration::InternalVisualType::GRADIENT);
+  view.SetProperty(Ui::Integration::View::Property::BACKGROUND, map);
+
+  DALI_TEST_EQUALS(GetVisualType(GetBackgroundPropertyMap(view)), static_cast<int>(Ui::Integration::InternalVisualType::GRADIENT), TEST_LOCATION);
+  DALI_TEST_EQUALS(view.GetBackgroundGradient().GetType(), Gradient::Type::NONE, TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliViewShadowValueTypeP(void)
 {
   UiTestApplication application;

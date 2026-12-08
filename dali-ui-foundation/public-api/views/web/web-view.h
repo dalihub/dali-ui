@@ -19,8 +19,10 @@
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali-ui-foundation/public-api/views/web/web-back-forward-list.h>
+#include <dali-ui-foundation/public-api/views/web/web-console-message.h>
 #include <dali-ui-foundation/public-api/views/web/web-engine-type.h>
 #include <dali-ui-foundation/public-api/views/web/web-profile.h>
+#include <dali-ui-foundation/public-api/views/web/web-response-policy-decision.h>
 #include <dali-ui-foundation/public-api/views/web/web-settings.h>
 #include <dali-ui-foundation/public-api/views/web/web-view-page-load-error.h>
 #include <dali-ui-foundation/public-api/views/web/web-view-types.h>
@@ -36,13 +38,43 @@ namespace DALI_NAMESPACE
 {
 namespace Ui
 {
-/** @brief Result of configuring process-wide web engine arguments. @SINCE_3_0.1 */
+/**
+ * @brief Result of configuring process-wide web engine arguments.
+ * @SINCE_3_0.1
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
+ */
 enum class WebEngineArgumentsResult : uint8_t
 {
-  SUCCESS,             ///< Settings stored; engine initialization and switch support are not guaranteed.
-  INVALID_ARGUMENT,    ///< Invalid count, array, or argument pointer.
-  ALREADY_INITIALIZED, ///< Initialization has started, including a failed attempt.
-  BACKEND_UNAVAILABLE  ///< Plugin loading or required feature access failed.
+  /**
+   * @brief Settings stored; engine initialization and switch support are not guaranteed.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
+  SUCCESS,
+  /**
+   * @brief Invalid count, array, or argument pointer.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
+  INVALID_ARGUMENT,
+  /**
+   * @brief Initialization has started, including a failed attempt.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
+  ALREADY_INITIALIZED,
+  /**
+   * @brief Plugin loading or required feature access failed.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
+  BACKEND_UNAVAILABLE
 };
 
 namespace Integration DALI_INTERNAL
@@ -56,12 +88,17 @@ class WebViewImpl;
  * This enables embedding web pages in the application.
  * For a working WebView, a web engine plugin for the target platform must be provided.
  * Engine callbacks are canceled when the WebView is destroyed.
+ * Engine support denotes DALi backend integration and does not guarantee
+ * the behavior of the underlying engine library.
  *
  * @code
  * WebView view = WebView::New();
  * view.LoadUrl("https://www.example.com");
  * @endcode
  * @SINCE_3_0.0
+ * @supported TIZEN_CHROMIUM
+ * @supported TIZEN_LWE
+ * @supported WINDOWS_LWE
  */
 class DALI_UI_API WebView : public View
 {
@@ -70,90 +107,165 @@ public:
    * @brief Specifies the rendering path selected when creating a WebView.
    * Each WebView selects its rendering mode independently. The mode cannot be changed after creation.
    * @SINCE_3_0.2
+   * @note Only NATIVE_IMAGE is currently available on the listed engines.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   enum class RenderingMode
   {
-    NATIVE_IMAGE,    ///< Uses native-image rendering, the default for all engines. @SINCE_3_0.2
-    DIRECT_RENDERING ///< Requires backend support and a GLES window target with resource-context support. @SINCE_3_0.2
+    /**
+     * @brief Uses native-image rendering, the default for all engines.
+     * @SINCE_3_0.2
+     * @supported TIZEN_CHROMIUM
+     * @supported TIZEN_LWE
+     * @supported WINDOWS_LWE
+     */
+    NATIVE_IMAGE,
+    /**
+     * @brief Requires backend support and a GLES window target with resource-context support.
+     * @SINCE_3_0.2
+     * @note No current backend supports this rendering mode.
+     * @supported None
+     */
+    DIRECT_RENDERING
   };
 
 public: // Callback types
   /// @brief Callback for JavaScript result or message.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using JavaScriptCallback = Callback<void(const Dali::String&)>;
 
   /// @brief Callback for JavaScript alert dialog.
   /// @SINCE_3_0.0
+  /// @note LWE delivers alert notifications without using the callback return value.
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using JavaScriptAlertCallback = Callback<bool(const Dali::String&)>;
 
   /// @brief Callback for JavaScript confirm dialog.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using JavaScriptConfirmCallback = Callback<bool(const Dali::String&)>;
 
   /// @brief Callback for JavaScript prompt dialog.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using JavaScriptPromptCallback = Callback<bool(const Dali::String&, const Dali::String&)>;
   /// @brief Callback for screenshot captured asynchronously.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using ScreenshotCapturedCallback = Callback<void(Dali::Ui::ImageView)>;
 
   /// @brief Callback for plain text retrieval.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using PlainTextCallback = Callback<void(const Dali::String&)>;
 
   /// @brief Callback for video playing status check.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using VideoPlayingCallback = Callback<void(bool)>;
+
+  /**
+   * @brief Callback type for synchronous response policy decisions.
+   *
+   * The first argument is the originating view. The second argument is the
+   * decision object, which is valid only for the duration of the callback.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  using ResponsePolicyCallback = Callback<void(WebView, WebResponsePolicyDecision&)>;
 
 public: // Signal types
   /// @brief Signal type for page load started events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using PageLoadStartedSignalType = Signal<void(WebView, const Dali::String&)>;
 
   /// @brief Signal type for page load in progress events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using PageLoadInProgressSignalType = Signal<void(WebView, const Dali::String&)>;
 
   /// @brief Signal type for page load finished events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using PageLoadFinishedSignalType = Signal<void(WebView, const Dali::String&)>;
   /// @brief Signal type for page load error events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using PageLoadErrorSignalType = Signal<void(WebView, const WebViewPageLoadError&)>;
   /// @brief Signal type for URL changes.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using UrlChangedSignalType = Signal<void(WebView, const Dali::String&)>;
   /// @brief Signal type for frame rendered events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
+  /// @supported TIZEN_LWE
+  /// @supported WINDOWS_LWE
   using FrameRenderedSignalType = Signal<void(WebView)>;
   /// @brief Signal type for scroll edge reached events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using ScrollEdgeReachedSignalType = Signal<void(WebView, WebViewScrollEdge)>;
 
   /// @brief Signal type for over-scroll events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using OverScrolledSignalType = Signal<void(WebView, WebViewOverScrolled)>;
   /// @brief Signal type for fullscreen enter events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using FullscreenEnteredSignalType = Signal<void(WebView)>;
 
   /// @brief Signal type for fullscreen exit events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using FullscreenExitedSignalType = Signal<void(WebView)>;
   /// @brief Signal type for text search results.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using TextFoundSignalType = Signal<void(WebView, uint32_t)>;
   /// @brief Signal type for geolocation permission requests.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using GeolocationPermissionSignalType = Signal<bool(WebView, const Dali::String&, const Dali::String&)>;
   /// @brief Signal type for web process crash events.
   /// @SINCE_3_0.0
+  /// @supported TIZEN_CHROMIUM
   using WebProcessCrashedSignalType = Signal<void(WebView)>;
+
+  /**
+   * @brief Signal type for web console messages.
+   *
+   * The first argument is the originating view. The second argument is the
+   * console message. Copy the message to retain it after the handler returns.
+   * @SINCE_3_0.3
+   * @supported TIZEN_CHROMIUM
+   */
+  using ConsoleMessageReceivedSignalType = Signal<void(WebView, const WebConsoleMessage&)>;
 
 public: // Creation & Destruction
   /**
    * @brief Creates an uninitialized WebView handle.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebView();
 
@@ -163,6 +275,9 @@ public: // Creation & Destruction
    * Uses the default native-image rendering path for all engines.
    * @SINCE_3_0.0
    * @return A new handle, or an empty handle when engine initialization fails
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView New();
 
@@ -171,24 +286,36 @@ public: // Creation & Destruction
    * @SINCE_3_0.0
    * @param[in] url The URL to load
    * @return A new handle, or an empty handle when engine initialization fails
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView New(const Dali::String& url);
 
   /**
    * @brief Destructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   ~WebView();
 
   /**
    * @brief Copy constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebView(const WebView& webView);
 
   /**
    * @brief Move constructor.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebView(WebView&& rhs) noexcept;
 
@@ -196,21 +323,39 @@ public: // Operators
   /**
    * @brief Copy assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebView& operator=(const WebView& webView);
 
   /**
    * @brief Move assignment operator.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebView& operator=(WebView&& rhs) noexcept;
 
+  /**
+   * @brief Invokes an action with this WebView and forwards additional arguments.
+   * @param[in] action The action to invoke
+   * @param[in] args Additional arguments forwarded to the action
+   * @return The result returned by the action
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
+   */
   DALI_UI_VIEW_WITH(WebView)
 
 public: // Static Methods
   /**
    * @brief Downcasts a handle to WebView.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView DownCast(BaseHandle handle);
 
@@ -220,6 +365,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] userAgent The user agent string
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void SetUserAgent(const Dali::String& userAgent);
 
@@ -228,6 +376,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] url The URL to load
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void LoadUrl(const Dali::String& url);
 
@@ -236,6 +387,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] htmlString The HTML string to load
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void LoadHtmlString(const Dali::String& htmlString);
 
@@ -243,6 +397,9 @@ public: // Setters & actions
    * @brief Reloads the current page.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void Reload();
 
@@ -250,6 +407,9 @@ public: // Setters & actions
    * @brief Stops loading the current page.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void StopLoading();
 
@@ -257,6 +417,9 @@ public: // Setters & actions
    * @brief Suspends the web view.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void Suspend();
 
@@ -264,6 +427,9 @@ public: // Setters & actions
    * @brief Resumes the web view.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void Resume();
 
@@ -271,6 +437,9 @@ public: // Setters & actions
    * @brief Navigates forward in history.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void GoForward();
 
@@ -278,6 +447,9 @@ public: // Setters & actions
    * @brief Navigates backward in history.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void GoBack();
 
@@ -285,6 +457,9 @@ public: // Setters & actions
    * @brief Clears the navigation history.
    *
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void ClearHistory();
 
@@ -293,6 +468,8 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] zoomFactor The zoom factor
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
    */
   void SetPageZoomFactor(float zoomFactor);
 
@@ -301,6 +478,7 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] zoomFactor The zoom factor
+   * @supported TIZEN_CHROMIUM
    */
   void SetTextZoomFactor(float zoomFactor);
 
@@ -309,6 +487,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] enabled True to enable mouse events
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void SetMouseEventsEnabled(bool enabled);
 
@@ -317,6 +498,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] enabled True to enable key events
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void SetKeyEventsEnabled(bool enabled);
 
@@ -325,6 +509,7 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] enabled True to enable video hole
+   * @supported TIZEN_CHROMIUM
    */
   void SetVideoHoleEnabled(bool enabled);
 
@@ -333,6 +518,9 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] color The background color
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void SetDocumentBackgroundColor(const Dali::Vector4& color);
 
@@ -341,6 +529,7 @@ public: // Setters & actions
    *
    * @SINCE_3_0.0
    * @param[in] enabled True to enable cursor by client
+   * @supported TIZEN_CHROMIUM
    */
   void SetCursorEnabledByClient(bool enabled);
 
@@ -350,6 +539,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The current URL
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetUrl() const;
 
@@ -358,6 +550,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The user agent string
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetUserAgent() const;
 
@@ -366,6 +561,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The current scroll position
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::Vector2 GetScrollPosition() const;
 
@@ -374,6 +572,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The scroll size
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Vector2 GetScrollSize() const;
 
@@ -382,6 +581,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The content size
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Vector2 GetContentSize() const;
 
@@ -390,6 +590,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The page title
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   Dali::String GetTitle() const;
 
@@ -398,6 +601,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The load progress percentage (0.0 - 100.0)
+   * @supported TIZEN_CHROMIUM
    */
   float GetLoadProgressPercentage() const;
 
@@ -406,6 +610,8 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The page zoom factor
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
    */
   float GetPageZoomFactor() const;
 
@@ -414,6 +620,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The text zoom factor
+   * @supported TIZEN_CHROMIUM
    */
   float GetTextZoomFactor() const;
 
@@ -422,6 +629,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return True if mouse events are enabled
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool IsMouseEventsEnabled() const;
 
@@ -430,6 +640,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return True if key events are enabled
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool IsKeyEventsEnabled() const;
 
@@ -438,6 +651,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return True if video hole is enabled
+   * @supported TIZEN_CHROMIUM
    */
   bool IsVideoHoleEnabled() const;
 
@@ -446,6 +660,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The selected text
+   * @supported TIZEN_CHROMIUM
    */
   Dali::String GetSelectedText() const;
 
@@ -454,6 +669,7 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The scale factor
+   * @supported TIZEN_CHROMIUM
    */
   float GetScaleFactor() const;
 
@@ -466,6 +682,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The browsing profile associated with this WebView
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebProfile GetProfile() const;
 
@@ -474,6 +693,9 @@ public: // Getters
    *
    * @SINCE_3_0.0
    * @return The settings for this WebView
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   WebSettings GetSettings() const;
 
@@ -483,6 +705,9 @@ public: // Query methods
    *
    * @SINCE_3_0.0
    * @return True if can go forward
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool CanGoForward() const;
 
@@ -491,6 +716,9 @@ public: // Query methods
    *
    * @SINCE_3_0.0
    * @return True if can go back
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool CanGoBack() const;
 
@@ -502,6 +730,7 @@ public: // Query methods
    * @param[in] basicUri The base URI
    * @param[in] unreachableUrl The unreachable URL
    * @return True on success
+   * @supported TIZEN_CHROMIUM
    */
   bool LoadHtmlStringOverrideCurrentEntry(const Dali::String& html, const Dali::String& basicUri, const Dali::String& unreachableUrl);
 
@@ -515,6 +744,7 @@ public: // Query methods
    * @param[in] encoding The encoding
    * @param[in] baseUri The base URI
    * @return True on success
+   * @supported TIZEN_CHROMIUM
    */
   bool LoadContents(const int8_t* contents, uint32_t contentSize, const Dali::String& mimeType, const Dali::String& encoding, const Dali::String& baseUri);
 
@@ -523,6 +753,9 @@ public: // Query methods
    *
    * @SINCE_3_0.0
    * @return True on success
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool ReloadWithoutCache();
 
@@ -533,6 +766,7 @@ public: // Query methods
    * @param[in] name The header name
    * @param[in] value The header value
    * @return True on success
+   * @supported TIZEN_CHROMIUM
    */
   bool AddCustomHeader(const Dali::String& name, const Dali::String& value);
 
@@ -542,6 +776,7 @@ public: // Query methods
    * @SINCE_3_0.0
    * @param[in] name The header name
    * @return True on success
+   * @supported TIZEN_CHROMIUM
    */
   bool RemoveCustomHeader(const Dali::String& name);
 
@@ -552,6 +787,9 @@ public: // Actions
    * @SINCE_3_0.0
    * @param[in] deltaX The horizontal scroll delta
    * @param[in] deltaY The vertical scroll delta
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void ScrollBy(int32_t deltaX, int32_t deltaY);
 
@@ -562,18 +800,21 @@ public: // Actions
    * @param[in] deltaX The horizontal scroll delta
    * @param[in] deltaY The vertical scroll delta
    * @return True on success
+   * @supported TIZEN_CHROMIUM
    */
   bool ScrollEdgeBy(int32_t deltaX, int32_t deltaY);
 
   /**
    * @brief Exits fullscreen mode.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   void ExitFullscreen();
 
   /**
    * @brief Clears all tiles resources.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   void ClearAllTilesResources();
 
@@ -584,6 +825,9 @@ public: // Actions
    * is shared by every WebView using the same profile, so those WebViews are
    * affected as well.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void ClearCache();
 
@@ -594,18 +838,22 @@ public: // Actions
    * @c GetProfile().GetCookieManager().ClearAllCookies(). The cookie store is
    * shared by every WebView using the same profile.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported WINDOWS_LWE
    */
   void ClearCookies();
 
   /**
    * @brief Suspends network loading.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   void SuspendNetworkLoading();
 
   /**
    * @brief Resumes network loading.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   void ResumeNetworkLoading();
 
@@ -615,6 +863,7 @@ public: // Actions
    * @SINCE_3_0.0
    * @param[in] scaleFactor The scale factor
    * @param[in] point The point to scale around
+   * @supported TIZEN_CHROMIUM
    */
   void SetScaleFactor(float scaleFactor, Dali::Vector2 point);
 
@@ -626,6 +875,9 @@ public: // Actions
    * @param[in] step The wheel step
    * @param[in] x The X coordinate
    * @param[in] y The Y coordinate
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void FeedMouseWheel(bool yDirection, int step, int x, int y);
 
@@ -638,6 +890,9 @@ public: // Actions
    * @SINCE_3_0.0
    * @param[in] keyEvent The key event to feed
    * @return True if the event was consumed by the web engine
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool FeedKeyEvent(const KeyEvent& keyEvent);
 
@@ -650,6 +905,9 @@ public: // Actions
    * @SINCE_3_0.0
    * @param[in] touchEvent The touch event to feed
    * @return True if the event was consumed by the web engine
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   bool FeedTouchEvent(const TouchEvent& touchEvent);
 
@@ -661,6 +919,7 @@ public: // Screenshot & Page Info
    * @param[in] viewArea The view area
    * @param[in] scaleFactor The scale factor
    * @return An ImageView containing the screenshot
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Ui::ImageView GetScreenshot(Dali::BoundsInteger viewArea, float scaleFactor);
 
@@ -672,6 +931,7 @@ public: // Screenshot & Page Info
    * @param[in] scaleFactor The scale factor
    * @param[in] callback The callback to receive the screenshot
    * @return True if the operation started successfully
+   * @supported TIZEN_CHROMIUM
    */
   bool GetScreenshotAsynchronously(Dali::BoundsInteger viewArea, float scaleFactor, ScreenshotCapturedCallback callback);
 
@@ -680,6 +940,7 @@ public: // Screenshot & Page Info
    *
    * @SINCE_3_0.0
    * @return An ImageView containing the favicon
+   * @supported TIZEN_CHROMIUM
    */
   Dali::Ui::ImageView GetFavicon() const;
 
@@ -688,6 +949,7 @@ public: // Screenshot & Page Info
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback to receive the plain text
+   * @supported TIZEN_CHROMIUM
    */
   void GetPlainTextAsynchronously(PlainTextCallback callback);
 
@@ -697,6 +959,7 @@ public: // Screenshot & Page Info
    * @SINCE_3_0.0
    * @param[in] callback The callback to receive the result
    * @return True if the operation started successfully
+   * @supported TIZEN_CHROMIUM
    */
   bool CheckVideoPlayingAsynchronously(VideoPlayingCallback callback);
 
@@ -706,6 +969,9 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] script The JavaScript code to evaluate
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void EvaluateJavaScript(const Dali::String& script);
 
@@ -715,6 +981,9 @@ public: // JavaScript
    * @SINCE_3_0.0
    * @param[in] script The JavaScript code to evaluate
    * @param[in] callback The callback to receive the result
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void EvaluateJavaScript(const Dali::String& script, JavaScriptCallback callback);
 
@@ -724,6 +993,9 @@ public: // JavaScript
    * @SINCE_3_0.0
    * @param[in] exposedObjectName The exposed object name
    * @param[in] callback The callback to handle messages
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void AddJavaScriptMessageHandler(const Dali::String& exposedObjectName, Callback<void(const Dali::String& message)> callback);
 
@@ -741,6 +1013,9 @@ public: // JavaScript
    * @SINCE_3_0.0
    * @param[in] exposedObjectName The exposed object name
    * @param[in] callback The callback receiving the exposed object name and message body
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void AddJavaScriptMessageHandler(const Dali::String& exposedObjectName, Callback<void(const Dali::String& exposedObjectName, const Dali::String& message)> callback);
 
@@ -749,6 +1024,9 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] exposedObjectName The exposed object name to remove
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void RemoveJavaScriptMessageHandler(const Dali::String& exposedObjectName);
 
@@ -757,12 +1035,17 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback for alert dialogs
+   * @note LWE delivers alert notifications without using the callback return value.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void RegisterJavaScriptAlertCallback(JavaScriptAlertCallback callback);
 
   /**
    * @brief Replies to a JavaScript alert.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   void JavaScriptAlertReply();
 
@@ -771,6 +1054,7 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback for confirm dialogs
+   * @supported TIZEN_CHROMIUM
    */
   void RegisterJavaScriptConfirmCallback(JavaScriptConfirmCallback callback);
 
@@ -779,6 +1063,7 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] confirmed The confirmation result
+   * @supported TIZEN_CHROMIUM
    */
   void JavaScriptConfirmReply(bool confirmed);
 
@@ -787,6 +1072,7 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback for prompt dialogs
+   * @supported TIZEN_CHROMIUM
    */
   void RegisterJavaScriptPromptCallback(JavaScriptPromptCallback callback);
 
@@ -795,6 +1081,7 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] result The prompt result
+   * @supported TIZEN_CHROMIUM
    */
   void JavaScriptPromptReply(const Dali::String& result);
 
@@ -809,6 +1096,7 @@ public: // Text search
    * @param[in] options The find options (combine WebViewFindOption values with bitwise OR)
    * @param[in] maxMatchCount The maximum number of matches to highlight
    * @return True if the search was started successfully
+   * @supported TIZEN_CHROMIUM
    */
   bool FindText(const Dali::String& text, WebViewFindOption options, uint32_t maxMatchCount);
 
@@ -816,18 +1104,25 @@ public: // Signals
   /**
    * @brief Signal emitted when page load starts.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   PageLoadStartedSignalType& PageLoadStartedSignal();
 
   /**
    * @brief Signal emitted while page is loading.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   PageLoadInProgressSignalType& PageLoadInProgressSignal();
 
   /**
    * @brief Signal emitted when page load finishes.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   PageLoadFinishedSignalType& PageLoadFinishedSignal();
 
@@ -837,60 +1132,76 @@ public: // Signals
    * The error reference is valid only for the duration of the signal callback.
    * Copy the error to retain it after the callback returns.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   PageLoadErrorSignalType& PageLoadErrorSignal();
 
   /**
    * @brief Signal emitted when URL changes.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   UrlChangedSignalType& UrlChangedSignal();
 
   /**
    * @brief Signal emitted when scroll edge is reached.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   ScrollEdgeReachedSignalType& ScrollEdgeReachedSignal();
 
   /**
    * @brief Signal emitted when over-scroll occurs.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   OverScrolledSignalType& OverScrolledSignal();
 
   /**
    * @brief Signal emitted when a frame is rendered.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   FrameRenderedSignalType& FrameRenderedSignal();
 
   /**
    * @brief Signal emitted when entering fullscreen.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   FullscreenEnteredSignalType& FullscreenEnteredSignal();
 
   /**
    * @brief Signal emitted when exiting fullscreen.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   FullscreenExitedSignalType& FullscreenExitedSignal();
 
   /**
    * @brief Signal emitted when text is found.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   TextFoundSignalType& TextFoundSignal();
 
   /**
    * @brief Signal emitted for geolocation permission request.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   GeolocationPermissionSignalType& GeolocationPermissionSignal();
 
   /**
    * @brief Signal emitted when web process crashes.
    * @SINCE_3_0.0
+   * @supported TIZEN_CHROMIUM
    */
   WebProcessCrashedSignalType& WebProcessCrashedSignal();
 
@@ -904,6 +1215,9 @@ public: // Additional APIs
    *
    * @SINCE_3_0.0
    * @param[in] position The horizontal and vertical scroll offsets
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   void SetScrollPosition(const Dali::Vector2& position);
 
@@ -915,6 +1229,7 @@ public: // Additional APIs
    *
    * @SINCE_3_0.0
    * @return The back-forward list
+   * @supported TIZEN_CHROMIUM
    */
   WebBackForwardList GetBackForwardList() const;
 
@@ -929,6 +1244,9 @@ public: // Additional APIs
    *
    * @SINCE_3_0.0
    * @param[in] type The web engine type
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static void SetWebEngineType(WebEngineType type);
 
@@ -945,6 +1263,9 @@ public: // Additional APIs
    * @param[in] argc Argument count, within the native int range
    * @param[in] argv Argument array with argc non-null entries when argc > 0
    * @return The storage result
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebEngineArgumentsResult SetWebEngineArguments(uint32_t argc, char** argv);
 
@@ -954,6 +1275,9 @@ public: // Additional APIs
    * @SINCE_3_0.1
    * @param[in] profile An initialized profile; an empty handle is an assertion error
    * @return The new view, or an empty handle on backend failure; no default fallback
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView New(const WebProfile& profile);
 
@@ -965,6 +1289,10 @@ public:
    * @SINCE_3_0.2
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
+   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView New(RenderingMode renderingMode);
 
@@ -977,8 +1305,37 @@ public:
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
    * @pre The profile is initialized.
+   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
+   * @supported TIZEN_CHROMIUM
+   * @supported TIZEN_LWE
+   * @supported WINDOWS_LWE
    */
   static WebView New(const WebProfile& profile, RenderingMode renderingMode);
+
+  /**
+   * @brief Sets or replaces this view's synchronous response policy callback.
+   *
+   * Call on the DALi event thread. The callback is invoked synchronously on that
+   * thread when a response handling decision is requested. Which responses
+   * produce this callback depends on the web engine.
+   * The decision is valid only during the callback. If the callback
+   * leaves the response undecided, the engine applies its default policy.
+   * A callback already executing may finish after replacement or removal.
+   * @SINCE_3_0.3
+   * @param[in] callback Callback to take ownership of, or empty to unregister.
+   * @supported TIZEN_CHROMIUM
+   */
+  void SetResponsePolicyCallback(ResponsePolicyCallback callback);
+
+  /**
+   * @brief Returns the signal emitted on the DALi event thread for a web console message.
+   *
+   * Copy the message to retain it beyond the signal handler.
+   * @SINCE_3_0.3
+   * @return The console message signal
+   * @supported TIZEN_CHROMIUM
+   */
+  ConsoleMessageReceivedSignalType& ConsoleMessageReceivedSignal();
 
 public: // Not intended for application developers
   /// @cond internal

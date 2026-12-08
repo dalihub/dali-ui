@@ -17,8 +17,11 @@
  *
  */
 
+#include <dali-ui-foundation/extension-api/web-request-cancellation-info.h>
+#include <dali-ui-foundation/extension-api/web-request.h>
 #include <dali-ui-foundation/public-api/views/web/web-profile.h>
 #include <dali/public-api/common/dali-vector.h>
+#include <dali/public-api/signals/callback.h>
 #include <cstdint>
 
 namespace DALI_NAMESPACE
@@ -185,6 +188,67 @@ DALI_UI_API void SetMaxRefreshRate(Ui::WebProfile profile, int32_t rate);
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void RegisterUrlSchemesAsCorsEnabled(Ui::WebProfile profile, const Dali::Vector<Dali::String>& schemes);
+
+/**
+ * @brief Callback type for intercepted requests from this profile.
+ *
+ * Invoked on the engine IO thread with the intercepted request by value.
+ * Copy the request to retain it for a later response.
+ * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
+ */
+using RequestInterceptedCallback = Dali::Callback<void(Extension::WebRequest)>;
+
+/**
+ * @brief Callback type for interrupted pending response handling.
+ *
+ * Invoked on the engine IO thread with the cancellation information by const
+ * reference. Copy the information to retain it after the callback returns.
+ * @SINCE_3_0.3
+ * @supported TIZEN_CHROMIUM
+ */
+using RequestCancelledCallback = Dali::Callback<void(const Extension::WebRequestCancellationInfo&)>;
+
+/**
+ * @brief Sets the profile-wide asynchronous request handler.
+ *
+ * Call on the DALi event thread, outside callbacks of this profile.
+ * Replacement or removal returns only after the previous callback has finished
+ * and will not be invoked again. IO callbacks must not synchronously wait for
+ * UI work or access UI handles.
+ * The callback receives a WebRequest value that can be copied and retained
+ * for worker responses. Requests reported by the web engine are passed to the
+ * callback without additional URL scheme restrictions.
+ * An empty callback lets new requests load normally. Previously retained
+ * requests can still be answered while they remain active.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @param[in] callback Owning callback, or empty to remove
+ * @return True if the callback was installed or removed, false if unsupported,
+ * unavailable, or the engine has terminated
+ * @note Asynchronous request interception requires a Tizen TV build.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool SetRequestInterceptedCallback(Ui::WebProfile profile, RequestInterceptedCallback callback);
+
+/**
+ * @brief Sets the profile's pending-request cancellation observer.
+ *
+ * Same thread/removal restrictions as SetRequestInterceptedCallback().
+ * Removing the observer does not affect outstanding requests; response writes
+ * are still rejected when those requests end.
+ * Notifications report interrupted pending response handling, without a reason
+ * or delivery result. A full response submission or an explicit chunked response
+ * finish is not followed by this notification; neither guarantees delivery.
+ * @SINCE_3_0.3
+ * @param[in] profile An initialized profile
+ * @param[in] callback Owning observer, or empty to remove
+ * @return True if the callback was installed or removed, false if unsupported,
+ * unavailable, or the engine has terminated
+ * @note Asynchronous request interception requires a Tizen TV build.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool SetRequestCancelledCallback(Ui::WebProfile profile, RequestCancelledCallback callback);
 
 } // namespace WebProfile
 } // namespace Extension

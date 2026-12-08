@@ -25,15 +25,18 @@
 #include <dali-ui-foundation/integration-api/visuals/visual-transform.h>
 #include <dali-ui-foundation/internal/views/view/view-data-impl.h>
 #include <dali-ui-foundation/internal/visuals/visual-base-impl.h>
+#include <dali-ui-foundation/internal/visuals/visual-factory-cache.h>
 #include <dali-ui-foundation/internal/visuals/visual-factory-impl.h>
 #include <dali-ui-foundation/public-api/configuration/ui-config.h>
 #include <dali-ui-foundation/public-api/image-loader/image-url.h>
 #include <dali-ui-foundation/public-api/layouts/layout-controller.h>
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
+#include <dali-ui-foundation/public-api/views/image/lottie-animation-view.h>
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 #include <dali-ui-foundation/public-api/visuals/visual-types.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali.h>
+#include <dali/integration-api/string-utils.h>
 #include <ui-event-thread-callback.h>
 #include <string>
 
@@ -834,6 +837,125 @@ int UtcDaliImageViewPlaceholderEmptyUrlLifecycle(void)
     view.SetPlaceholderUrl(Dali::String());
     DALI_TEST_CHECK(!DataOf(view).GetVisual(ImageView::Property::PLACEHOLDER_IMAGE));
     DALI_TEST_EQUALS(view.GetNaturalSize(), Vector3::ZERO, TEST_LOCATION);
+  }
+  END_TEST;
+}
+
+int UtcDaliImageViewBrokenImageBlendFollowsTextureP(void)
+{
+  tet_infoline("A failed image shows the broken image, and blends it the way its texture holds the pixels");
+
+  UiTestApplication application(CreatePlaceholderFailureConfig());
+
+  // The broken image of this configuration is uploaded as it is loaded, so it is not pre-multiplied.
+  // An image and an n-patch take different paths to it.
+  for(const char* url : {DALI_UI_FOUNDATION_INTERNAL_TEST_RESOURCE_DIR "/missing-broken-blend.png",
+                         DALI_UI_FOUNDATION_INTERNAL_TEST_RESOURCE_DIR "/missing-broken-blend.9.png"})
+  {
+    for(const bool synchronous : {true, false})
+    {
+      ImageView view = ImageView::New();
+      view.SetRequestedWidth(160.0f);
+      view.SetRequestedHeight(100.0f);
+      view.SetSynchronousLoading(synchronous);
+      application.GetScene().Add(view);
+      view.SetResourceUrl(url);
+      application.SendNotification();
+      application.Render();
+      for(int i = 0; i < 8 && view.GetLoadingStatus() != Ui::Visual::ResourceStatus::FAILED; ++i)
+      {
+        Test::WaitForEventThreadTrigger(1, 1);
+        application.SendNotification();
+        application.Render();
+      }
+      tet_printf("url:%s synchronous:%d\n", url, synchronous);
+      DALI_TEST_EQUALS(view.GetLoadingStatus(), Ui::Visual::ResourceStatus::FAILED, TEST_LOCATION);
+      DALI_TEST_CHECK(view.GetRendererCount() > 0u);
+
+      Renderer   renderer = view.GetRendererAt(0u);
+      TextureSet textures = renderer.GetTextures();
+      DALI_TEST_CHECK(textures && textures.GetTexture(0u));
+      DALI_TEST_CHECK(!textures.GetTexture(0u).IsAlphaPreMultiplied());
+      DALI_TEST_EQUALS(renderer.GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA), false, TEST_LOCATION);
+
+      view.Unparent();
+      application.SendNotification();
+      application.Render();
+    }
+  }
+  END_TEST;
+}
+
+int UtcDaliVectorViewsBrokenImageBlendFollowsTextureP(void)
+{
+  tet_infoline("A failed SVG or Lottie shows the broken image, and blends it the way its texture holds the pixels");
+
+  UiTestApplication application;
+
+  // The build system always spells this path with forward slashes; __FILE__ has back slashes on Windows.
+  const std::string resourceDir(DALI_UI_FOUNDATION_INTERNAL_TEST_RESOURCE_DIR);
+  const std::size_t marker = resourceDir.find("/automated-tests/");
+  DALI_TEST_CHECK(marker != std::string::npos);
+  const std::string root       = resourceDir.substr(0u, marker);
+  std::string       defaultUrl = root + "/samples/text/res/cursor_handle.png";
+  const std::string patchUrl   = root + "/samples/image-view/res/button-up-1.9.png";
+
+  auto  visualFactory = Ui::Integration::VisualFactory::Get();
+  auto& factoryCache  = Dali::Ui::GetImplementation(visualFactory).GetFactoryCache();
+
+  // A plain broken image is uploaded as it is loaded, so it is not pre-multiplied.
+  // An n-patch broken image is loaded the way the visual factory pre-multiplies, so it is.
+  for(const bool nPatchBrokenImage : {false, true})
+  {
+    if(nPatchBrokenImage)
+    {
+      factoryCache.SetBrokenImageUrl(defaultUrl, {Dali::Integration::ToDaliString(patchUrl)});
+    }
+    else
+    {
+      factoryCache.SetBrokenImageUrl(defaultUrl, {});
+    }
+
+    ImageView svgView = ImageView::New();
+    svgView.SetResourceUrl(nPatchBrokenImage ? DALI_UI_FOUNDATION_INTERNAL_TEST_RESOURCE_DIR "/missing-broken-blend-1.svg"
+                                             : DALI_UI_FOUNDATION_INTERNAL_TEST_RESOURCE_DIR "/missing-broken-blend-0.svg");
+    LottieAnimationView lottieView = LottieAnimationView::New("invalid.json");
+
+    auto checkBrokenImage = [&](auto view, bool isLottie)
+    {
+      view.SetRequestedWidth(400.0f);
+      view.SetRequestedHeight(400.0f);
+      view.SetSynchronousLoading(true);
+      application.GetScene().Add(view);
+      application.SendNotification();
+      application.Render();
+      for(int i = 0; i < 8 && view.GetLoadingStatus() != Ui::Visual::ResourceStatus::FAILED; ++i)
+      {
+        Test::WaitForEventThreadTrigger(1, 1);
+        application.SendNotification();
+        application.Render();
+      }
+      tet_printf("nPatchBrokenImage:%d lottie:%d\n", nPatchBrokenImage, isLottie);
+      DALI_TEST_EQUALS(view.GetLoadingStatus(), Ui::Visual::ResourceStatus::FAILED, TEST_LOCATION);
+      DALI_TEST_CHECK(view.GetRendererCount() > 0u);
+
+      Renderer   renderer = view.GetRendererAt(0u);
+      TextureSet textures = renderer.GetTextures();
+      DALI_TEST_CHECK(textures && textures.GetTexture(0u));
+      DALI_TEST_EQUALS(textures.GetTexture(0u).IsAlphaPreMultiplied(), nPatchBrokenImage, TEST_LOCATION);
+      DALI_TEST_EQUALS(renderer.GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA), nPatchBrokenImage, TEST_LOCATION);
+
+      // The shader takes the texture as pre-multiplied unless the renderer says otherwise.
+      const Property::Index uniformIndex = renderer.GetPropertyIndex("premultipliedAlpha");
+      DALI_TEST_CHECK(uniformIndex != Property::INVALID_INDEX);
+      DALI_TEST_EQUALS(renderer.GetProperty<float>(uniformIndex), nPatchBrokenImage ? 1.0f : 0.0f, TEST_LOCATION);
+
+      view.Unparent();
+      application.SendNotification();
+      application.Render();
+    };
+    checkBrokenImage(svgView, false);
+    checkBrokenImage(lottieView, true);
   }
   END_TEST;
 }

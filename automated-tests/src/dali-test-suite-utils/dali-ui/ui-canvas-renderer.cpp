@@ -40,6 +40,7 @@
 // modelled - GetRasterizedTexture() hands back an empty texture of the requested size, and
 // GetBoundingBox() has no geometry to measure.
 
+#include <dali/integration-api/texture-integ.h>
 #include <dali/public-api/adaptor-framework/canvas-renderer/canvas-renderer-drawable-group.h>
 #include <dali/public-api/adaptor-framework/canvas-renderer/canvas-renderer-drawable.h>
 #include <dali/public-api/adaptor-framework/canvas-renderer/canvas-renderer-gradient.h>
@@ -672,6 +673,8 @@ public:
     mSize(size),
     mViewBox(size)
   {
+    // The real renderer rasterizes pre-multiplied colors and declares it on its texture.
+    Dali::Integration::SetTextureAlphaPreMultiplied(mTexture, true);
   }
 
   bool Commit()

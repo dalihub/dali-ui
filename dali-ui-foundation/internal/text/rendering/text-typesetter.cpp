@@ -190,6 +190,22 @@ void CombineImageBuffer(PixelBuffer& __restrict__ topPixelBuffer,
   }
 }
 
+/**
+ * @brief Declares that a rasterized color buffer holds pre-multiplied colors.
+ *
+ * Text and style colors are multiplied by their alpha while they are rasterized.
+ * A single channel buffer holds no colors, so it declares nothing.
+ *
+ * @param[in,out] buffer The rasterized buffer. It can be empty.
+ */
+void DeclarePreMultipliedColors(PixelBuffer& buffer)
+{
+  if(buffer && Pixel::RGBA8888 == buffer.GetPixelFormat())
+  {
+    buffer.SetAlphaPreMultiplied(true);
+  }
+}
+
 } // namespace
 
 TypesetterPtr Typesetter::New(const ModelInterface* const model)
@@ -229,6 +245,8 @@ PixelData Typesetter::Render(const Vector2& size, Direction textDirection,
 {
   PixelBuffer result =
     RenderWithPixelBuffer(size, textDirection, behaviour, ignoreHorizontalAlignment, pixelFormat, originSize, gradientContext);
+  DeclarePreMultipliedColors(result);
+
   PixelData pixelData = result ? PixelBuffer::Convert(result) : PixelData{};
 
   return pixelData;
@@ -447,6 +465,7 @@ PixelData Typesetter::RenderTextGradientPreserved(const Vector2& size, Direction
   PixelBuffer result =
     mImpl->CreateTextGradientPreservedImageBuffer(bufferWidth, bufferHeight, ignoreHorizontalAlignment, pixelFormat,
                                                   penX, penY, 0u, endIndexOfGlyphs, gradientContext);
+  DeclarePreMultipliedColors(result);
 
   return result ? PixelBuffer::Convert(result) : PixelData{};
 }
@@ -883,6 +902,10 @@ bool Typesetter::RenderCutoutPlanes(const Vector2& size, CutoutRenderData& plane
   {
     return false;
   }
+  DeclarePreMultipliedColors(coverage);
+  DeclarePreMultipliedColors(style);
+  DeclarePreMultipliedColors(overlay);
+
   CutoutRenderData result;
   result.controlSize = size;
   result.rect        = Vector4(origin.x, origin.y, rasterSize.x, rasterSize.y);

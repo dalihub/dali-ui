@@ -15,8 +15,13 @@
  *
  */
 
+#include <dali-ui-foundation/extension-api/web-request.h>
+#include <dali-ui-foundation/extension-api/web-request-cancellation-info.h>
 #include <atomic>
 #include <thread>
+#include <type_traits>
+#include <vector>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-console-message.h>
 #include <dali-ui-test-suite-utils.h>
 #include <test-native-image.h>
 #include <ui-event-thread-callback.h>
@@ -30,6 +35,7 @@
 #include <dali-ui-foundation/public-api/views/web/web-view.h>
 #include <dali-ui-foundation/internal/web-profile-registry.h>
 #include <dali-ui-foundation/integration-api/web-profile-impl.h>
+#include <dali-ui-foundation/integration-api/web-integ.h>
 #include <ui-web-engine.h>
 
 #define private public
@@ -1510,6 +1516,39 @@ int UtcDaliWebViewFrameRenderedNativeImageInterfaceP(void)
   END_TEST;
 }
 
+int UtcDaliWebViewFrameFollowsNativeImagePreMultipliedP(void)
+{
+  tet_infoline("The web view blends a frame as the web engine's native image declares it");
+
+  UiTestApplication application;
+
+  // A web engine declares its frames as pre-multiplied; an image that declares nothing is not.
+  for(const bool declared : {true, false})
+  {
+    WebView view = WebView::New();
+    view.SetRequestedWidth(160.0f);
+    view.SetRequestedHeight(90.0f);
+    application.GetScene().Add(view);
+    application.SendNotification();
+    application.Render();
+
+    auto& impl                       = GetWebViewImpl(view);
+    auto  nativeImage                = TestNativeImage::New(160u, 90u);
+    nativeImage->mAlphaPreMultiplied = declared;
+    Test::WebEngine::SetNativeImageInterface(impl.mWebEngine, nativeImage);
+    impl.OnFrameRendered();
+    application.SendNotification();
+    application.Render();
+
+    DALI_TEST_EQUALS(view.GetRendererCount(), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(view.GetRendererAt(0u).GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA), declared, TEST_LOCATION);
+
+    application.GetScene().Remove(view);
+  }
+
+  END_TEST;
+}
+
 int UtcDaliWebViewVerboseDiagnosticsP(void)
 {
   UiTestApplication application;
@@ -2484,5 +2523,489 @@ int UtcDaliWebCookieManagerSignalReleasesLastProfileHandleP(void)
   DALI_TEST_EQUALS(calls, 1, TEST_LOCATION);
   DALI_TEST_CHECK(!Test::WebEngine::CaptureCookieWatch(native));
   DALI_TEST_EQUALS(subscriber.GetConnectionCount(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewResponsePolicyCallbackP(void)
+{
+  static_assert(!std::is_copy_constructible_v<WebResponsePolicyDecision>);
+  static_assert(!std::is_move_constructible_v<WebResponsePolicyDecision>);
+
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& impl = GetWebViewImpl(view);
+  auto emit = Test::WebEngine::CaptureResponsePolicyCallback(impl.mWebEngine);
+  std::weak_ptr<int> lifetime = impl.mCallbackLifetime;
+  Test::WebEngine::ResponsePolicyState state;
+  emit(state);
+  DALI_TEST_EQUALS(state.useCalls, 0, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.ignoreCalls, 0, TEST_LOCATION);
+
+  int inspected = 0;
+  view.SetResponsePolicyCallback(WebView::ResponsePolicyCallback::New(
+    [&](WebView, WebResponsePolicyDecision&) { ++inspected; }));
+  emit(state);
+  DALI_TEST_EQUALS(inspected, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.useCalls, 0, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.ignoreCalls, 0, TEST_LOCATION);
+
+  int callbacks = 0;
+  view.SetResponsePolicyCallback(WebView::ResponsePolicyCallback::New(
+    [&](WebView source, WebResponsePolicyDecision& decision)
+    {
+      DALI_TEST_EQUALS(source, view, TEST_LOCATION);
+      DALI_TEST_EQUALS(decision.GetUrl(), Dali::String("http://test.html"), TEST_LOCATION);
+      DALI_TEST_EQUALS(decision.GetStatusCode(), 500, TEST_LOCATION);
+      source.SetResponsePolicyCallback(WebView::ResponsePolicyCallback::New(
+        [&](WebView current, WebResponsePolicyDecision& nextDecision)
+        {
+          DALI_TEST_EQUALS(nextDecision.GetStatusCode(), -1, TEST_LOCATION);
+          current.SetResponsePolicyCallback({});
+          view.Reset();
+          DALI_TEST_CHECK(!nextDecision.Ignore());
+          ++callbacks;
+        }));
+      DALI_TEST_CHECK(decision.Use());
+      ++callbacks;
+    }));
+
+  emit(state);
+  DALI_TEST_EQUALS(state.useCalls, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(callbacks, 1, TEST_LOCATION);
+  state.statusCode = 0;
+  state.ignoreResult = false;
+  emit(state);
+  DALI_TEST_EQUALS(state.ignoreCalls, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(callbacks, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(!view);
+  DALI_TEST_CHECK(!lifetime.expired());
+  application.RunIdles();
+  DALI_TEST_CHECK(lifetime.expired());
+  emit(state);
+  DALI_TEST_EQUALS(callbacks, 2, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewConsoleMessageSnapshotP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto emit = Test::WebEngine::CaptureConsoleMessageCallback(GetWebViewImpl(view).mWebEngine);
+  using EngineLevel = Dali::WebEngineConsoleMessage::SeverityLevel;
+  WebConsoleMessage retained;
+  int notifications = 0;
+
+  view.ConsoleMessageReceivedSignal().Connect(&application, [&](WebView source, const WebConsoleMessage& message)
+  {
+    DALI_TEST_EQUALS(source, view, TEST_LOCATION);
+    retained = message;
+  });
+  view.ConsoleMessageReceivedSignal().Connect(&application, [&](WebView, const WebConsoleMessage&)
+  {
+    ++notifications;
+  });
+
+  emit(static_cast<int>(EngineLevel::WARNING));
+  WebConsoleMessage copy(retained);
+  emit(7); // Unrecognized value within the engine enum's range.
+  DALI_TEST_EQUALS(notifications, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(retained.GetLevel() == WebConsoleMessageLevel::UNKNOWN);
+  const std::pair<EngineLevel, WebConsoleMessageLevel> levels[] = {
+    {EngineLevel::LOG, WebConsoleMessageLevel::LOG},
+    {EngineLevel::WARNING, WebConsoleMessageLevel::WARNING},
+    {EngineLevel::ERROR, WebConsoleMessageLevel::ERROR},
+    {EngineLevel::DEBUG, WebConsoleMessageLevel::DEBUG},
+    {EngineLevel::INFO, WebConsoleMessageLevel::INFO},
+    {EngineLevel::EMPTY, WebConsoleMessageLevel::UNKNOWN}};
+  for(const auto& level : levels)
+  {
+    emit(static_cast<int>(level.first));
+    DALI_TEST_CHECK(retained.GetLevel() == level.second);
+  }
+  view.Reset();
+  WebConsoleMessage moved(std::move(copy));
+  DALI_TEST_CHECK(copy.GetText().Empty());
+  DALI_TEST_EQUALS(moved.GetText(), Dali::String("This is a text."), TEST_LOCATION);
+  DALI_TEST_EQUALS(moved.GetSource(), Dali::String("source"), TEST_LOCATION);
+  DALI_TEST_EQUALS(moved.GetLineNumber(), 10u, TEST_LOCATION);
+  DALI_TEST_CHECK(moved.GetLevel() == WebConsoleMessageLevel::WARNING);
+  WebConsoleMessage assigned;
+  assigned = std::move(moved);
+  DALI_TEST_CHECK(moved.GetText().Empty());
+  DALI_TEST_EQUALS(assigned.GetText(), Dali::String("This is a text."), TEST_LOCATION);
+  DALI_TEST_CHECK(assigned.GetLevel() == WebConsoleMessageLevel::WARNING);
+  END_TEST;
+}
+
+int UtcDaliWebViewPageLoadErrorCancellationSnapshotP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto emit = Test::WebEngine::CapturePageLoadErrorCallback(GetWebViewImpl(view).mWebEngine);
+  WebViewPageLoadError retained;
+  ConnectionTracker subscriber;
+  view.PageLoadErrorSignal().Connect(&subscriber, [&](WebView source, const WebViewPageLoadError& error)
+  {
+    DALI_TEST_EQUALS(source, view, TEST_LOCATION);
+    retained = error;
+  });
+
+  DALI_TEST_CHECK(!retained.IsCancellation());
+  emit(true, true);
+  DALI_TEST_CHECK(retained.GetCode() == WebViewPageLoadErrorCode::UNKNOWN);
+  DALI_TEST_CHECK(retained.IsCancellation());
+  WebViewPageLoadError cancelled(retained);
+
+  emit(true, false);
+  DALI_TEST_CHECK(!retained.IsCancellation());
+
+  emit(false, true);
+  DALI_TEST_CHECK(!retained.IsCancellation());
+  DALI_TEST_EQUALS(retained.GetUrl(), Dali::String("url"), TEST_LOCATION);
+
+  view.Reset();
+  DALI_TEST_CHECK(cancelled.IsCancellation());
+  END_TEST;
+}
+
+namespace
+{
+class TestAsyncRequest : public Dali::WebEngineAsyncRequest
+{
+public:
+  uint64_t GetRequestId() const override { return 42; }
+  uint32_t GetWebViewId() const override { return 123; }
+  std::string GetUrl() const override { return "url"; }
+  std::string GetMethod() const override { return "GET"; }
+  Dali::Property::Map GetHeaders() const override { return {}; }
+  bool Ignore() override { return false; }
+  bool SetResponseStatus(int32_t, const std::string&) override { return true; }
+  bool AddResponseHeader(const std::string&, const std::string&) override { return true; }
+  bool AddResponseHeaders(const Dali::Property::Map&) override { return true; }
+  bool SetResponse(const std::string&, const uint8_t*, uint32_t) override { return true; }
+  bool SetResponseBody(const uint8_t*, uint32_t) override { return true; }
+  bool WriteResponseChunk(const uint8_t*, uint32_t length) override { return length != 0; }
+};
+
+class RecordingAsyncRequest : public TestAsyncRequest
+{
+public:
+  bool result = true;
+  int32_t statusCode = 0;
+  std::string statusText;
+  std::string headerName;
+  std::string headerValue;
+  Dali::Property::Map headers;
+  std::string responseHeaders;
+  std::vector<uint8_t> responseBody;
+  std::vector<std::vector<uint8_t>> chunks;
+
+  bool Ignore() override
+  {
+    return result;
+  }
+  bool SetResponseStatus(int32_t code, const std::string& text) override
+  {
+    statusCode = code;
+    statusText = text;
+    return result;
+  }
+  bool AddResponseHeader(const std::string& name, const std::string& value) override
+  {
+    headerName = name;
+    headerValue = value;
+    return result;
+  }
+  bool AddResponseHeaders(const Dali::Property::Map& values) override
+  {
+    headers = values;
+    return result;
+  }
+  bool SetResponse(const std::string& values, const uint8_t* body, uint32_t length) override
+  {
+    responseHeaders = values;
+    return SetResponseBody(body, length);
+  }
+  bool SetResponseBody(const uint8_t* body, uint32_t length) override
+  {
+    responseBody.clear();
+    if(length) responseBody.assign(body, body + length);
+    return result;
+  }
+  bool WriteResponseChunk(const uint8_t* body, uint32_t length) override
+  {
+    chunks.emplace_back();
+    if(length) chunks.back().assign(body, body + length);
+    return result && length != 0;
+  }
+};
+}
+
+int UtcDaliWebProfileAsyncRequestSnapshotsP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Async");
+  auto view = WebView::New(profile);
+  auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
+  auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
+  DALI_TEST_EQUALS(callbacks.viewId, view.GetId(), TEST_LOCATION);
+  Ui::Extension::WebRequest retained;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
+    {
+      retained = request;
+    })));
+  callbacks.intercepted(std::make_shared<TestAsyncRequest>());
+  DALI_TEST_EQUALS(retained.GetRequestId(), uint64_t(42), TEST_LOCATION);
+  Ui::Extension::WebRequest workerCopy(retained);
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile, {}));
+  DALI_TEST_CHECK(!callbacks.intercepted);
+  std::thread worker([&]
+  {
+    DALI_TEST_EQUALS(workerCopy.GetUrl(), Dali::String("url"), TEST_LOCATION);
+    DALI_TEST_CHECK(workerCopy.SetResponse("headers", nullptr, 0));
+  });
+  worker.join();
+
+  Ui::Extension::WebRequestCancellationInfo saved;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile,
+    Ui::Extension::WebProfile::RequestCancelledCallback::New([&](const Ui::Extension::WebRequestCancellationInfo& info)
+    {
+      saved = info;
+    })));
+  Dali::Property::Map headers;
+  headers.Insert("request", "snapshot");
+  callbacks.cancelled(42, 123, "url", "GET", headers);
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile, {}));
+  view.Reset();
+  profile.Reset();
+  DALI_TEST_EQUALS(saved.GetRequestId(), uint64_t(42), TEST_LOCATION);
+  DALI_TEST_EQUALS(saved.GetWebViewId(), 123u, TEST_LOCATION);
+  DALI_TEST_EQUALS(saved.GetMethod(), Dali::String("GET"), TEST_LOCATION);
+  DALI_TEST_EQUALS(saved.GetHeaders().Count(), 1u, TEST_LOCATION);
+  END_TEST;
+}
+
+namespace
+{
+struct NativeViewForTest
+{
+};
+struct NativeContextForTest
+{
+};
+}
+
+int UtcDaliWebNativeHandlesEmptyP(void)
+{
+  UiTestApplication application;
+  const auto& state = Test::WebEngine::GetRuntimeState();
+  const int initializationCalls = state.initializationCalls;
+  const int profileCreates = state.profileCreates;
+  const int viewCreates = state.viewCreates;
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(WebView{}).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(WebProfile{}).Empty());
+  DALI_TEST_EQUALS(state.initializationCalls, initializationCalls, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.profileCreates, profileCreates, TEST_LOCATION);
+  DALI_TEST_EQUALS(state.viewCreates, viewCreates, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesProfileIdentityP(void)
+{
+  UiTestApplication application;
+  auto normal = WebProfile::New("Native normal");
+  auto privateProfile = WebProfile::New("Native private", true);
+  NativeContextForTest first;
+  NativeContextForTest second;
+  auto* firstContext = Dali::Ui::Integration::GetImpl(normal).GetEngineProfile()->GetContext();
+  auto* secondContext = Dali::Ui::Integration::GetImpl(privateProfile).GetEngineProfile()->GetContext();
+  Test::WebEngine::SetNativeContextHandle(firstContext, &first);
+  Test::WebEngine::SetNativeContextHandle(secondContext, &second);
+  const int viewCreates = Test::WebEngine::GetRuntimeState().viewCreates;
+  auto firstHandle = Dali::Ui::Integration::GetNativeHandle(normal);
+  auto secondHandle = Dali::Ui::Integration::GetNativeHandle(privateProfile);
+  DALI_TEST_CHECK(firstHandle.IsType<NativeContextForTest*>());
+  DALI_TEST_CHECK(!firstHandle.IsType<void*>());
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(firstHandle) == &first);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(secondHandle) == &second);
+  DALI_TEST_EQUALS(Test::WebEngine::GetRuntimeState().viewCreates, viewCreates, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesViewsAndTerminationP(void)
+{
+  UiTestApplication application;
+  Test::WebEngine::GetRuntimeState().nativeHandles = true;
+  Test::WebEngine::SetDirectRenderingSupported(true);
+  auto profile = WebProfile::New("Shared native");
+  auto imageView = WebView::New(profile, WebView::RenderingMode::NATIVE_IMAGE);
+  auto directView = WebView::New(profile, WebView::RenderingMode::DIRECT_RENDERING);
+  NativeViewForTest first;
+  NativeViewForTest second;
+  NativeContextForTest context;
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(imageView).mWebEngine, &first);
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(directView).mWebEngine, &second);
+  Test::WebEngine::SetNativeContextHandle(Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext(), &context);
+  auto firstHandle = Dali::Ui::Integration::GetNativeHandle(imageView);
+  auto secondHandle = Dali::Ui::Integration::GetNativeHandle(directView);
+  DALI_TEST_CHECK(firstHandle.IsType<NativeViewForTest*>());
+  DALI_TEST_CHECK(!firstHandle.IsType<void*>());
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(firstHandle) == &first);
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(secondHandle) == &second);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(Dali::Ui::Integration::GetNativeHandle(imageView.GetProfile())) == &context);
+  DALI_TEST_CHECK(AnyCast<NativeContextForTest*>(Dali::Ui::Integration::GetNativeHandle(directView.GetProfile())) == &context);
+  Test::WebEngine::SetNativeHandle(GetWebViewImpl(imageView).mWebEngine, {});
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(imageView).Empty());
+  Test::WebEngine::TerminateRuntime();
+  DALI_TEST_CHECK(imageView && directView && profile);
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(imageView).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(directView).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(profile).Empty());
+  // Previously returned Any values retain only the pointer value, not the native lifetime.
+  DALI_TEST_CHECK(AnyCast<NativeViewForTest*>(secondHandle) == &second);
+  END_TEST;
+}
+
+int UtcDaliWebNativeHandlesLegacyBackendP(void)
+{
+  UiTestApplication application;
+  Test::WebEngine::GetRuntimeState().legacyContext = true;
+  auto profile = WebProfile::New("Legacy native");
+  auto view = WebView::New(profile);
+  DALI_TEST_CHECK(view && profile);
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(view).Empty());
+  DALI_TEST_CHECK(Dali::Ui::Integration::GetNativeHandle(profile).Empty());
+  END_TEST;
+}
+
+int UtcDaliWebRequestResponseOperationsP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Response operations");
+  auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
+  auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
+  Ui::Extension::WebRequest retained;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
+    {
+      retained = std::move(request);
+    })));
+
+  auto full = std::make_shared<RecordingAsyncRequest>();
+  callbacks.intercepted(full);
+  DALI_TEST_EQUALS(retained.GetWebViewId(), 123u, TEST_LOCATION);
+  DALI_TEST_EQUALS(retained.GetMethod(), Dali::String("GET"), TEST_LOCATION);
+  DALI_TEST_EQUALS(retained.GetHeaders().Count(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(retained.SetResponseStatus(206, "Partial Content"));
+  DALI_TEST_EQUALS(full->statusCode, 206, TEST_LOCATION);
+  DALI_TEST_EQUALS(full->statusText, std::string("Partial Content"), TEST_LOCATION);
+  DALI_TEST_CHECK(retained.AddResponseHeader("Content-Type", "application/octet-stream"));
+  DALI_TEST_EQUALS(full->headerName, std::string("Content-Type"), TEST_LOCATION);
+  DALI_TEST_EQUALS(full->headerValue, std::string("application/octet-stream"), TEST_LOCATION);
+  Dali::Property::Map headers;
+  headers.Insert("X-Request", "shared");
+  DALI_TEST_CHECK(retained.AddResponseHeaders(headers));
+  DALI_TEST_EQUALS(full->headers.Count(), 1u, TEST_LOCATION);
+  const auto* recordedHeader = full->headers.Find("X-Request");
+  DALI_TEST_CHECK(recordedHeader && *recordedHeader == Dali::Property::Value("shared"));
+
+  Ui::Extension::WebRequest copy(retained);
+  Ui::Extension::WebRequest moved;
+  moved = std::move(copy);
+  DALI_TEST_EQUALS(copy.GetRequestId(), uint64_t(0), TEST_LOCATION);
+  DALI_TEST_EQUALS(moved.GetRequestId(), retained.GetRequestId(), TEST_LOCATION);
+  const uint8_t binary[] = {1, 0, 255};
+  bool submitted = false;
+  std::thread worker([&]
+  {
+    submitted = moved.SetResponse("HTTP/1.1 206 Partial Content\r\n\r\n", binary, sizeof(binary));
+  });
+  worker.join();
+  DALI_TEST_CHECK(submitted);
+  DALI_TEST_EQUALS(full->responseHeaders, std::string("HTTP/1.1 206 Partial Content\r\n\r\n"), TEST_LOCATION);
+  DALI_TEST_CHECK(full->responseBody == std::vector<uint8_t>({1, 0, 255}));
+
+  auto body = std::make_shared<RecordingAsyncRequest>();
+  callbacks.intercepted(body);
+  DALI_TEST_CHECK(retained.SetResponseBody(binary, sizeof(binary)));
+  DALI_TEST_CHECK(body->responseBody == std::vector<uint8_t>({1, 0, 255}));
+
+  auto stream = std::make_shared<RecordingAsyncRequest>();
+  callbacks.intercepted(stream);
+  DALI_TEST_CHECK(retained.WriteResponseChunk(binary, sizeof(binary)));
+  DALI_TEST_CHECK(!retained.WriteResponseChunk(nullptr, 0));
+  DALI_TEST_EQUALS(stream->chunks.size(), size_t(2), TEST_LOCATION);
+  DALI_TEST_CHECK(stream->chunks.front() == std::vector<uint8_t>({1, 0, 255}));
+  DALI_TEST_CHECK(stream->chunks.back().empty());
+
+  bool ignored = false;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
+    {
+      ignored = request.Ignore();
+    })));
+  callbacks.intercepted(std::make_shared<RecordingAsyncRequest>());
+  DALI_TEST_CHECK(ignored);
+  END_TEST;
+}
+
+int UtcDaliWebRequestEmptyValueP(void)
+{
+  UiTestApplication application;
+  Ui::Extension::WebRequest empty;
+  Ui::Extension::WebRequest copy(empty);
+  Ui::Extension::WebRequest moved(std::move(copy));
+  empty = std::move(moved);
+  DALI_TEST_EQUALS(empty.GetRequestId(), uint64_t(0), TEST_LOCATION);
+  DALI_TEST_EQUALS(empty.GetWebViewId(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(empty.GetUrl().Empty());
+  DALI_TEST_CHECK(empty.GetMethod().Empty());
+  DALI_TEST_EQUALS(empty.GetHeaders().Count(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(!empty.Ignore());
+  DALI_TEST_CHECK(!empty.SetResponseStatus(200, "OK"));
+  DALI_TEST_CHECK(!empty.AddResponseHeader("name", "value"));
+  DALI_TEST_CHECK(!empty.AddResponseHeaders({}));
+  DALI_TEST_CHECK(!empty.SetResponse("headers", nullptr, 0));
+  DALI_TEST_CHECK(!empty.SetResponseBody(nullptr, 0));
+  DALI_TEST_CHECK(!empty.WriteResponseChunk(nullptr, 0));
+  END_TEST;
+}
+
+int UtcDaliWebRequestCancellationInfoValueSemanticsP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Cancellation values");
+  auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
+  auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
+  Ui::Extension::WebRequestCancellationInfo saved;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestCancelledCallback(profile,
+    Ui::Extension::WebProfile::RequestCancelledCallback::New([&](const Ui::Extension::WebRequestCancellationInfo& info)
+    {
+      saved = info;
+    })));
+  Dali::Property::Map headers;
+  headers.Insert("source", "original");
+  callbacks.cancelled(57, 123, "https://example.test/resource", "POST", headers);
+  Ui::Extension::WebRequestCancellationInfo copy(saved);
+  Ui::Extension::WebRequestCancellationInfo moved(std::move(copy));
+  Ui::Extension::WebRequestCancellationInfo assigned;
+  assigned = std::move(moved);
+  saved = Ui::Extension::WebRequestCancellationInfo{};
+  headers.Clear();
+  profile.Reset();
+  DALI_TEST_EQUALS(assigned.GetRequestId(), uint64_t(57), TEST_LOCATION);
+  DALI_TEST_EQUALS(assigned.GetWebViewId(), 123u, TEST_LOCATION);
+  DALI_TEST_EQUALS(assigned.GetUrl(), Dali::String("https://example.test/resource"), TEST_LOCATION);
+  DALI_TEST_EQUALS(assigned.GetMethod(), Dali::String("POST"), TEST_LOCATION);
+  DALI_TEST_EQUALS(assigned.GetHeaders().Count(), 1u, TEST_LOCATION);
+  auto copiedHeaders = assigned.GetHeaders();
+  copiedHeaders.Clear();
+  DALI_TEST_EQUALS(assigned.GetHeaders().Count(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(copy.GetRequestId(), uint64_t(0), TEST_LOCATION);
+  DALI_TEST_CHECK(copy.GetUrl().Empty());
+  DALI_TEST_EQUALS(moved.GetWebViewId(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(moved.GetMethod().Empty());
+  DALI_TEST_EQUALS(moved.GetHeaders().Count(), 0u, TEST_LOCATION);
   END_TEST;
 }

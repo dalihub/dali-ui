@@ -48,6 +48,12 @@ bool Update(ViewImpl& viewImpl, StringView bindingId, const Gradient::Base& grad
 void ApplyAll(ViewImpl& viewImpl);
 
 /**
+ * @brief Finds the gradient stored for the given binding ID.
+ * @return The stored gradient, or nullptr if the ID has no binding data. Valid until the binding data changes.
+ */
+const Gradient::Base* Find(ViewImpl& viewImpl, StringView bindingId);
+
+/**
  * @brief Clears gradient binding data for the given binding ID.
  * @return True when the last binding data was removed and the caller should disconnect the color table change signal.
  */

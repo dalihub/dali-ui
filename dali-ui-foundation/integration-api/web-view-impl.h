@@ -539,6 +539,8 @@ public: // Signal emission helpers (called by WebView to emit signals)
   void EmitPageLoadInProgress(const Dali::String& url);
   /// @brief Emits the PageLoadFinishedSignal
   void EmitPageLoadFinished(const Dali::String& url);
+  void SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback);
+
   /// @brief Emits the PageLoadErrorSignal
   void EmitPageLoadError(const WebViewPageLoadError& error);
   /// @brief Emits the ScrollEdgeReachedSignal
@@ -586,6 +588,10 @@ private: // From ViewImpl
    */
   void OnFocusChanged(bool focused) override;
 
+public:
+  /** @brief Returns a borrowed native web view pointer, or an empty Any if unavailable. */
+  Dali::Any GetNativeHandle() const;
+
 private: // From CustomActorImpl
   /**
    * @copydoc Dali::CustomActorImpl::HasIntrinsicTouchHandling()
@@ -605,7 +611,7 @@ private:
   {
     return [this, lifetime = std::weak_ptr<int>(mCallbackLifetime), function = std::move(function)](auto&&... args) mutable
     {
-      using Result = std::invoke_result_t<Function&, decltype(args)...>;
+      using Result = std::invoke_result_t<decltype(function)&, decltype(args)...>;
       if(lifetime.expired())
       {
         if constexpr(!std::is_void_v<Result>)
@@ -621,6 +627,24 @@ private:
       return function(std::forward<decltype(args)>(args)...);
     };
   }
+
+  template<typename Function>
+  auto GuardCallbackDeferRelease(Function function)
+  {
+    return [this, lifetime = std::weak_ptr<int>(mCallbackLifetime), function = std::move(function)](auto&&... args) mutable -> void
+    {
+      static_assert(std::is_void_v<std::invoke_result_t<decltype(function)&, decltype(args)...>>);
+      if(lifetime.expired())
+      {
+        return;
+      }
+      auto owner = Self();
+      function(std::forward<decltype(args)>(args)...);
+      DeferViewReleaseIfLast(std::move(owner));
+    };
+  }
+
+  static void DeferViewReleaseIfLast(Dali::CustomActor view);
 
 private: // Internal rendering callbacks
   /**
@@ -757,6 +781,11 @@ private:                                 // Data — Engine
   Dali::WebEnginePlugin::JavaScriptAlertCallback   mJavaScriptAlertCallback;
   Dali::WebEnginePlugin::JavaScriptConfirmCallback mJavaScriptConfirmCallback;
   Dali::WebEnginePlugin::JavaScriptPromptCallback  mJavaScriptPromptCallback;
+
+  std::shared_ptr<Ui::WebView::ResponsePolicyCallback> mResponsePolicyCallback;
+
+public:
+  Ui::WebView::ConsoleMessageReceivedSignalType mConsoleMessageReceivedSignal;
 };
 
 } // namespace Integration

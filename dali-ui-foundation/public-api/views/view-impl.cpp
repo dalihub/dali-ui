@@ -280,7 +280,7 @@ float ViewImpl::GetRequestedY() const
   return mImpl->GetRequestedY();
 }
 
-UiColor ViewImpl::GetBackgroundColor()
+UiColor ViewImpl::GetBackgroundColor() const
 {
   return mImpl->GetBackgroundColor();
 }
@@ -290,9 +290,19 @@ void ViewImpl::SetBackgroundColor(const UiColor& color)
   mImpl->SetBackgroundColor(color);
 }
 
+Dali::String ViewImpl::GetBackgroundImage() const
+{
+  return mImpl->GetBackgroundImage();
+}
+
 void ViewImpl::SetBackgroundImage(const Dali::String& url)
 {
   mImpl->SetBackgroundImage(url);
+}
+
+Gradient::Base ViewImpl::GetBackgroundGradient() const
+{
+  return mImpl->GetBackgroundGradient();
 }
 
 void ViewImpl::SetBackgroundGradient(const Gradient::Base& gradient)
@@ -355,7 +365,7 @@ void ViewImpl::SetBorderlineWidth(float width)
   mImpl->SetBorderlineWidth(width);
 }
 
-UiColor ViewImpl::GetBorderlineColor()
+UiColor ViewImpl::GetBorderlineColor() const
 {
   return mImpl->GetBorderlineColor();
 }
