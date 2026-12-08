@@ -61,6 +61,71 @@ constexpr Dali::WrapMode::Type WRAP_MODES_TO_DALI[]{
   Dali::WrapMode::CLAMP_TO_EDGE,
   Dali::WrapMode::MIRRORED_REPEAT,
 };
+
+bool DecodeTextureRaw(bool                     hasTexture,
+                      const TextureDefinition& textureDef,
+                      const std::string&       resourceDirectoryUrl,
+                      const char*              channelName,
+                      Dali::PixelBuffer&       outPixelBuffer)
+{
+  outPixelBuffer = Dali::PixelBuffer();
+  if(!hasTexture)
+  {
+    return true;
+  }
+
+  if(!textureDef.mTextureBuffer.Empty())
+  {
+    outPixelBuffer = Dali::LoadImageFromBuffer(textureDef.mTextureBuffer);
+  }
+  else if(!textureDef.mImageUri.empty())
+  {
+    const std::string fullImagePath = (textureDef.mImageUri.front() == '/')
+                                        ? textureDef.mImageUri
+                                        : (EnsureTrailingSlash(resourceDirectoryUrl) + textureDef.mImageUri);
+    outPixelBuffer                  = Dali::LoadImageFromFile(Dali::Integration::ToDaliStringView(fullImagePath));
+  }
+
+  if(!outPixelBuffer)
+  {
+    DALI_LOG_ERROR("MaterialDefinition failed to decode %s '%s'\n", channelName, textureDef.mImageUri.c_str());
+    return false;
+  }
+  return true;
+}
+
+void UploadTextureGpu(bool                     hasTexture,
+                      const TextureDefinition& textureDef,
+                      Dali::PixelBuffer&       inOutPixelBuffer,
+                      Dali::Texture&           outTexture,
+                      Dali::Sampler&           outSampler)
+{
+  if(!hasTexture)
+  {
+    inOutPixelBuffer.Reset();
+    return;
+  }
+
+  outSampler = SamplerFlags::MakeSampler(textureDef.mSamplerFlags);
+  if(inOutPixelBuffer)
+  {
+    Dali::PixelData pixelData = Dali::DevelPixelBuffer::Convert(inOutPixelBuffer, true);
+    if(pixelData)
+    {
+      outTexture = Dali::Texture::New(
+        Dali::TextureType::TEXTURE_2D,
+        pixelData.GetPixelFormat(),
+        pixelData.GetWidth(),
+        pixelData.GetHeight());
+      outTexture.Upload(pixelData);
+      if(SamplerFlags::UsesMipmaps(textureDef.mSamplerFlags))
+      {
+        outTexture.GenerateMipmaps();
+      }
+    }
+  }
+  inOutPixelBuffer.Reset();
+}
 } // namespace
 
 SamplerFlags::Type SamplerFlags::Encode(Dali::FilterMode::Type minFilter,
@@ -133,58 +198,20 @@ Dali::Sampler SamplerFlags::MakeSampler(Type flags)
 
 bool MaterialDefinition::LoadRaw(const std::string& resourceDirectoryUrl, MaterialResource& outResource) const
 {
-  outResource.mBaseColorPixelBuffer = Dali::PixelBuffer();
-  if(!mHasBaseColorTexture)
-  {
-    return true;
-  }
-
-  if(!mBaseColorTexture.mTextureBuffer.Empty())
-  {
-    outResource.mBaseColorPixelBuffer = Dali::LoadImageFromBuffer(mBaseColorTexture.mTextureBuffer);
-  }
-  else if(!mBaseColorTexture.mImageUri.empty())
-  {
-    const std::string fullImagePath   = (mBaseColorTexture.mImageUri.front() == '/')
-                                          ? mBaseColorTexture.mImageUri
-                                          : (EnsureTrailingSlash(resourceDirectoryUrl) + mBaseColorTexture.mImageUri);
-    outResource.mBaseColorPixelBuffer = Dali::LoadImageFromFile(Dali::Integration::ToDaliStringView(fullImagePath));
-  }
-
-  if(!outResource.mBaseColorPixelBuffer)
-  {
-    DALI_LOG_ERROR("MaterialDefinition failed to decode baseColorTexture '%s'\n", mBaseColorTexture.mImageUri.c_str());
-    return false;
-  }
-  return true;
+  outResource = MaterialResource{};
+  return DecodeTextureRaw(mHasBaseColorTexture, mBaseColorTexture, resourceDirectoryUrl, "baseColorTexture", outResource.mBaseColorPixelBuffer) &&
+         DecodeTextureRaw(mHasMetallicRoughnessTexture, mMetallicRoughnessTexture, resourceDirectoryUrl, "metallicRoughnessTexture", outResource.mMetallicRoughnessPixelBuffer) &&
+         DecodeTextureRaw(mHasNormalTexture, mNormalTexture, resourceDirectoryUrl, "normalTexture", outResource.mNormalPixelBuffer) &&
+         DecodeTextureRaw(mHasOcclusionTexture, mOcclusionTexture, resourceDirectoryUrl, "occlusionTexture", outResource.mOcclusionPixelBuffer) &&
+         DecodeTextureRaw(mHasEmissiveTexture, mEmissiveTexture, resourceDirectoryUrl, "emissiveTexture", outResource.mEmissivePixelBuffer);
 }
 
 void MaterialDefinition::LoadGpu(MaterialResource& inOutResource) const
 {
-  if(!mHasBaseColorTexture)
-  {
-    inOutResource.mBaseColorPixelBuffer.Reset();
-    return;
-  }
-
-  inOutResource.mBaseColorSampler = SamplerFlags::MakeSampler(mBaseColorTexture.mSamplerFlags);
-  if(inOutResource.mBaseColorPixelBuffer)
-  {
-    Dali::PixelData pixelData = Dali::DevelPixelBuffer::Convert(inOutResource.mBaseColorPixelBuffer, true);
-    if(pixelData)
-    {
-      inOutResource.mBaseColorTexture = Dali::Texture::New(
-        Dali::TextureType::TEXTURE_2D,
-        pixelData.GetPixelFormat(),
-        pixelData.GetWidth(),
-        pixelData.GetHeight());
-      inOutResource.mBaseColorTexture.Upload(pixelData);
-      if(SamplerFlags::UsesMipmaps(mBaseColorTexture.mSamplerFlags))
-      {
-        inOutResource.mBaseColorTexture.GenerateMipmaps();
-      }
-    }
-  }
-  inOutResource.mBaseColorPixelBuffer.Reset();
+  UploadTextureGpu(mHasBaseColorTexture, mBaseColorTexture, inOutResource.mBaseColorPixelBuffer, inOutResource.mBaseColorTexture, inOutResource.mBaseColorSampler);
+  UploadTextureGpu(mHasMetallicRoughnessTexture, mMetallicRoughnessTexture, inOutResource.mMetallicRoughnessPixelBuffer, inOutResource.mMetallicRoughnessTexture, inOutResource.mMetallicRoughnessSampler);
+  UploadTextureGpu(mHasNormalTexture, mNormalTexture, inOutResource.mNormalPixelBuffer, inOutResource.mNormalTexture, inOutResource.mNormalSampler);
+  UploadTextureGpu(mHasOcclusionTexture, mOcclusionTexture, inOutResource.mOcclusionPixelBuffer, inOutResource.mOcclusionTexture, inOutResource.mOcclusionSampler);
+  UploadTextureGpu(mHasEmissiveTexture, mEmissiveTexture, inOutResource.mEmissivePixelBuffer, inOutResource.mEmissiveTexture, inOutResource.mEmissiveSampler);
 }
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

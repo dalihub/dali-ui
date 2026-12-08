@@ -91,6 +91,10 @@ void ModelNode3D::AddModelPrimitive(Scene3D::ModelPrimitive3D primitive)
   {
     primImpl.SetShaderManager(mShaderManager);
   }
+  if(mHasIbl)
+  {
+    primImpl.SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
+  }
 
   AttachRendererIfNeeded(primImpl.GetRenderer());
 }
@@ -145,6 +149,30 @@ void ModelNode3D::SetShaderManager(ShaderManagerPtr shaderManager)
   }
 }
 
+void ModelNode3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels)
+{
+  mDiffuseIblTexture       = diffuse;
+  mSpecularIblTexture      = specular;
+  mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
+  mHasIbl                  = true;
+
+  for(auto& primitive : mPrimitives)
+  {
+    GetImpl(primitive).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
+  }
+
+  Actor          self       = Self();
+  const uint32_t childCount = self.GetChildCount();
+  for(uint32_t i = 0u; i < childCount; ++i)
+  {
+    Scene3D::ModelNode3D childNode = Scene3D::ModelNode3D::DownCast(self.GetChildAt(i));
+    if(childNode)
+    {
+      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
+    }
+  }
+}
+
 void ModelNode3D::OnInitialize()
 {
   View3D::OnInitialize();
@@ -157,12 +185,16 @@ void ModelNode3D::OnInitialize()
 void ModelNode3D::OnChildAdd(Actor& child)
 {
   View3D::OnChildAdd(child);
-  if(mShaderManager)
+  Scene3D::ModelNode3D childNode = Scene3D::ModelNode3D::DownCast(child);
+  if(childNode)
   {
-    Scene3D::ModelNode3D childNode = Scene3D::ModelNode3D::DownCast(child);
-    if(childNode)
+    if(mShaderManager)
     {
       GetImpl(childNode).SetShaderManager(mShaderManager);
+    }
+    if(mHasIbl)
+    {
+      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
     }
   }
 }

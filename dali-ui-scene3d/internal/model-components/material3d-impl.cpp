@@ -147,6 +147,328 @@ bool Material3D::HasBaseColorTextureTransform() const
   return mHasBaseColorTextureTransform;
 }
 
+void Material3D::SetMetallicFactor(float factor)
+{
+  if(!Dali::Equals(mMetallicFactor, factor))
+  {
+    mMetallicFactor = factor;
+    NotifyObservers(MaterialModifyFlag::UNIFORM);
+  }
+}
+
+float Material3D::GetMetallicFactor() const
+{
+  return mMetallicFactor;
+}
+
+void Material3D::SetRoughnessFactor(float factor)
+{
+  if(!Dali::Equals(mRoughnessFactor, factor))
+  {
+    mRoughnessFactor = factor;
+    NotifyObservers(MaterialModifyFlag::UNIFORM);
+  }
+}
+
+float Material3D::GetRoughnessFactor() const
+{
+  return mRoughnessFactor;
+}
+
+void Material3D::SetMetallicRoughnessTexture(Dali::Texture texture)
+{
+  if(mMetallicRoughnessTexture != texture)
+  {
+    const bool hadTexture     = static_cast<bool>(mMetallicRoughnessTexture);
+    const bool hasTexture     = static_cast<bool>(texture);
+    mMetallicRoughnessTexture = texture;
+
+    MaterialModifyFlag flags = MaterialModifyFlag::TEXTURE;
+    if(hadTexture != hasTexture)
+    {
+      flags |= MaterialModifyFlag::SHADER | MaterialModifyFlag::UNIFORM;
+    }
+    NotifyObservers(flags);
+  }
+}
+
+Dali::Texture Material3D::GetMetallicRoughnessTexture() const
+{
+  return mMetallicRoughnessTexture;
+}
+
+void Material3D::SetMetallicRoughnessSampler(Dali::Sampler sampler)
+{
+  if(mMetallicRoughnessSampler != sampler)
+  {
+    mMetallicRoughnessSampler = sampler;
+    if(mMetallicRoughnessTexture)
+    {
+      NotifyObservers(MaterialModifyFlag::TEXTURE);
+    }
+  }
+}
+
+Dali::Sampler Material3D::GetMetallicRoughnessSampler() const
+{
+  return mMetallicRoughnessSampler;
+}
+
+void Material3D::SetMetallicRoughnessTextureTransform(const Matrix3& transform, bool hasTransform)
+{
+  const bool hadTransform               = mHasMetallicRoughnessTextureTransform;
+  mMetallicRoughnessTexCoordTransform   = transform;
+  mHasMetallicRoughnessTextureTransform = hasTransform;
+
+  MaterialModifyFlag flags = MaterialModifyFlag::UNIFORM;
+  if(hadTransform != hasTransform)
+  {
+    flags |= MaterialModifyFlag::SHADER;
+  }
+  NotifyObservers(flags);
+}
+
+const Matrix3& Material3D::GetMetallicRoughnessTextureTransform() const
+{
+  return mMetallicRoughnessTexCoordTransform;
+}
+
+bool Material3D::HasMetallicRoughnessTextureTransform() const
+{
+  return mHasMetallicRoughnessTextureTransform;
+}
+
+void Material3D::SetNormalTexture(Dali::Texture texture)
+{
+  if(mNormalTexture != texture)
+  {
+    const bool hadTexture = static_cast<bool>(mNormalTexture);
+    const bool hasTexture = static_cast<bool>(texture);
+    mNormalTexture        = texture;
+
+    MaterialModifyFlag flags = MaterialModifyFlag::TEXTURE;
+    if(hadTexture != hasTexture)
+    {
+      flags |= MaterialModifyFlag::SHADER | MaterialModifyFlag::UNIFORM;
+    }
+    NotifyObservers(flags);
+  }
+}
+
+Dali::Texture Material3D::GetNormalTexture() const
+{
+  return mNormalTexture;
+}
+
+void Material3D::SetNormalSampler(Dali::Sampler sampler)
+{
+  if(mNormalSampler != sampler)
+  {
+    mNormalSampler = sampler;
+    if(mNormalTexture)
+    {
+      NotifyObservers(MaterialModifyFlag::TEXTURE);
+    }
+  }
+}
+
+Dali::Sampler Material3D::GetNormalSampler() const
+{
+  return mNormalSampler;
+}
+
+void Material3D::SetNormalScale(float scale)
+{
+  if(!Dali::Equals(mNormalScale, scale))
+  {
+    mNormalScale = scale;
+    NotifyObservers(MaterialModifyFlag::UNIFORM);
+  }
+}
+
+float Material3D::GetNormalScale() const
+{
+  return mNormalScale;
+}
+
+void Material3D::SetNormalTextureTransform(const Matrix3& transform, bool hasTransform)
+{
+  const bool hadTransform    = mHasNormalTextureTransform;
+  mNormalTexCoordTransform   = transform;
+  mHasNormalTextureTransform = hasTransform;
+
+  MaterialModifyFlag flags = MaterialModifyFlag::UNIFORM;
+  if(hadTransform != hasTransform)
+  {
+    flags |= MaterialModifyFlag::SHADER;
+  }
+  NotifyObservers(flags);
+}
+
+const Matrix3& Material3D::GetNormalTextureTransform() const
+{
+  return mNormalTexCoordTransform;
+}
+
+bool Material3D::HasNormalTextureTransform() const
+{
+  return mHasNormalTextureTransform;
+}
+
+void Material3D::SetOcclusionTexture(Dali::Texture texture)
+{
+  if(mOcclusionTexture != texture)
+  {
+    const bool hadTexture = static_cast<bool>(mOcclusionTexture);
+    const bool hasTexture = static_cast<bool>(texture);
+    mOcclusionTexture     = texture;
+
+    MaterialModifyFlag flags = MaterialModifyFlag::TEXTURE;
+    if(hadTexture != hasTexture)
+    {
+      flags |= MaterialModifyFlag::SHADER | MaterialModifyFlag::UNIFORM;
+    }
+    NotifyObservers(flags);
+  }
+}
+
+Dali::Texture Material3D::GetOcclusionTexture() const
+{
+  return mOcclusionTexture;
+}
+
+void Material3D::SetOcclusionSampler(Dali::Sampler sampler)
+{
+  if(mOcclusionSampler != sampler)
+  {
+    mOcclusionSampler = sampler;
+    if(mOcclusionTexture)
+    {
+      NotifyObservers(MaterialModifyFlag::TEXTURE);
+    }
+  }
+}
+
+Dali::Sampler Material3D::GetOcclusionSampler() const
+{
+  return mOcclusionSampler;
+}
+
+void Material3D::SetOcclusionStrength(float strength)
+{
+  if(!Dali::Equals(mOcclusionStrength, strength))
+  {
+    mOcclusionStrength = strength;
+    NotifyObservers(MaterialModifyFlag::UNIFORM);
+  }
+}
+
+float Material3D::GetOcclusionStrength() const
+{
+  return mOcclusionStrength;
+}
+
+void Material3D::SetOcclusionTextureTransform(const Matrix3& transform, bool hasTransform)
+{
+  const bool hadTransform       = mHasOcclusionTextureTransform;
+  mOcclusionTexCoordTransform   = transform;
+  mHasOcclusionTextureTransform = hasTransform;
+
+  MaterialModifyFlag flags = MaterialModifyFlag::UNIFORM;
+  if(hadTransform != hasTransform)
+  {
+    flags |= MaterialModifyFlag::SHADER;
+  }
+  NotifyObservers(flags);
+}
+
+const Matrix3& Material3D::GetOcclusionTextureTransform() const
+{
+  return mOcclusionTexCoordTransform;
+}
+
+bool Material3D::HasOcclusionTextureTransform() const
+{
+  return mHasOcclusionTextureTransform;
+}
+
+void Material3D::SetEmissiveFactor(const Dali::Vector3& factor)
+{
+  if(mEmissiveFactor != factor)
+  {
+    mEmissiveFactor = factor;
+    NotifyObservers(MaterialModifyFlag::UNIFORM);
+  }
+}
+
+Dali::Vector3 Material3D::GetEmissiveFactor() const
+{
+  return mEmissiveFactor;
+}
+
+void Material3D::SetEmissiveTexture(Dali::Texture texture)
+{
+  if(mEmissiveTexture != texture)
+  {
+    const bool hadTexture = static_cast<bool>(mEmissiveTexture);
+    const bool hasTexture = static_cast<bool>(texture);
+    mEmissiveTexture      = texture;
+
+    MaterialModifyFlag flags = MaterialModifyFlag::TEXTURE;
+    if(hadTexture != hasTexture)
+    {
+      flags |= MaterialModifyFlag::SHADER | MaterialModifyFlag::UNIFORM;
+    }
+    NotifyObservers(flags);
+  }
+}
+
+Dali::Texture Material3D::GetEmissiveTexture() const
+{
+  return mEmissiveTexture;
+}
+
+void Material3D::SetEmissiveSampler(Dali::Sampler sampler)
+{
+  if(mEmissiveSampler != sampler)
+  {
+    mEmissiveSampler = sampler;
+    if(mEmissiveTexture)
+    {
+      NotifyObservers(MaterialModifyFlag::TEXTURE);
+    }
+  }
+}
+
+Dali::Sampler Material3D::GetEmissiveSampler() const
+{
+  return mEmissiveSampler;
+}
+
+void Material3D::SetEmissiveTextureTransform(const Matrix3& transform, bool hasTransform)
+{
+  const bool hadTransform      = mHasEmissiveTextureTransform;
+  mEmissiveTexCoordTransform   = transform;
+  mHasEmissiveTextureTransform = hasTransform;
+
+  MaterialModifyFlag flags = MaterialModifyFlag::UNIFORM;
+  if(hadTransform != hasTransform)
+  {
+    flags |= MaterialModifyFlag::SHADER;
+  }
+  NotifyObservers(flags);
+}
+
+const Matrix3& Material3D::GetEmissiveTextureTransform() const
+{
+  return mEmissiveTexCoordTransform;
+}
+
+bool Material3D::HasEmissiveTextureTransform() const
+{
+  return mHasEmissiveTextureTransform;
+}
+
 void Material3D::SetDoubleSidedEnabled(bool enabled)
 {
   if(mDoubleSidedEnabled != enabled)
@@ -192,27 +514,62 @@ float Material3D::GetAlphaCutoff() const
 ShaderKey Material3D::GetShaderKey() const
 {
   ShaderKey key;
-  key.alphaMode           = mAlphaMode;
-  key.hasBaseColorTexture = static_cast<bool>(mBaseColorTexture);
-  key.hasTextureTransform = key.hasBaseColorTexture && mHasBaseColorTextureTransform;
+  key.alphaMode                     = mAlphaMode;
+  key.hasBaseColorTexture           = static_cast<bool>(mBaseColorTexture);
+  key.hasBaseColorTransform         = key.hasBaseColorTexture && mHasBaseColorTextureTransform;
+  key.hasMetallicRoughnessTexture   = static_cast<bool>(mMetallicRoughnessTexture);
+  key.hasMetallicRoughnessTransform = key.hasMetallicRoughnessTexture && mHasMetallicRoughnessTextureTransform;
+  key.hasNormalTexture              = static_cast<bool>(mNormalTexture);
+  key.hasNormalTransform            = key.hasNormalTexture && mHasNormalTextureTransform;
+  key.hasOcclusionTexture           = static_cast<bool>(mOcclusionTexture);
+  key.hasOcclusionTransform         = key.hasOcclusionTexture && mHasOcclusionTextureTransform;
+  key.hasEmissiveTexture            = static_cast<bool>(mEmissiveTexture);
+  key.hasEmissiveTransform          = key.hasEmissiveTexture && mHasEmissiveTextureTransform;
   return key;
+}
+
+uint32_t Material3D::PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord) const
+{
+  if(!hasTexCoord)
+  {
+    return 0u;
+  }
+
+  uint32_t slot = 0u;
+  auto     bind = [&](const Dali::Texture& texture, const Dali::Sampler& sampler)
+  {
+    if(texture)
+    {
+      textureSet.SetTexture(slot, texture);
+      textureSet.SetSampler(slot, sampler ? sampler : CreateDefaultSampler());
+      ++slot;
+    }
+  };
+
+  bind(mBaseColorTexture, mBaseColorSampler);
+  bind(mMetallicRoughnessTexture, mMetallicRoughnessSampler);
+  bind(mNormalTexture, mNormalSampler);
+  bind(mOcclusionTexture, mOcclusionSampler);
+  bind(mEmissiveTexture, mEmissiveSampler);
+
+  return slot;
 }
 
 Dali::TextureSet Material3D::CreateTextureSet() const
 {
   Dali::TextureSet textureSet = Dali::TextureSet::New();
-  if(mBaseColorTexture)
-  {
-    textureSet.SetTexture(0u, mBaseColorTexture);
-    Dali::Sampler sampler = mBaseColorSampler ? mBaseColorSampler : CreateDefaultSampler();
-    textureSet.SetSampler(0u, sampler);
-  }
+  PopulateTextureSet(textureSet, true);
   return textureSet;
 }
 
 void Material3D::ApplyRendererUniforms(Dali::Renderer& renderer) const
 {
   SetOrRegisterUniform(renderer, "uBaseColorFactor", mBaseColorFactor);
+  SetOrRegisterUniform(renderer, "uMetallicFactor", mMetallicFactor);
+  SetOrRegisterUniform(renderer, "uRoughnessFactor", mRoughnessFactor);
+  SetOrRegisterUniform(renderer, "uNormalScale", mNormalScale);
+  SetOrRegisterUniform(renderer, "uOcclusionStrength", mOcclusionStrength);
+  SetOrRegisterUniform(renderer, "uEmissiveFactor", mEmissiveFactor);
   if(mAlphaMode == Scene3D::Material3D::AlphaMode::MASK)
   {
     SetOrRegisterUniform(renderer, "uAlphaCutoff", mAlphaCutoff);
@@ -220,6 +577,22 @@ void Material3D::ApplyRendererUniforms(Dali::Renderer& renderer) const
   if(mBaseColorTexture && mHasBaseColorTextureTransform)
   {
     SetOrRegisterUniform(renderer, "uBaseColorTextureTransform", mBaseColorTexCoordTransform);
+  }
+  if(mMetallicRoughnessTexture && mHasMetallicRoughnessTextureTransform)
+  {
+    SetOrRegisterUniform(renderer, "uMetallicRoughnessTextureTransform", mMetallicRoughnessTexCoordTransform);
+  }
+  if(mNormalTexture && mHasNormalTextureTransform)
+  {
+    SetOrRegisterUniform(renderer, "uNormalTextureTransform", mNormalTexCoordTransform);
+  }
+  if(mOcclusionTexture && mHasOcclusionTextureTransform)
+  {
+    SetOrRegisterUniform(renderer, "uOcclusionTextureTransform", mOcclusionTexCoordTransform);
+  }
+  if(mEmissiveTexture && mHasEmissiveTextureTransform)
+  {
+    SetOrRegisterUniform(renderer, "uEmissiveTextureTransform", mEmissiveTexCoordTransform);
   }
 }
 

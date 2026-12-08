@@ -75,6 +75,136 @@ Dali::Sampler Material3D::GetBaseColorSampler() const
   return Internal::GetImpl(*this).GetBaseColorSampler();
 }
 
+void Material3D::SetMetallicFactor(float factor)
+{
+  Internal::GetImpl(*this).SetMetallicFactor(factor);
+}
+
+float Material3D::GetMetallicFactor() const
+{
+  return Internal::GetImpl(*this).GetMetallicFactor();
+}
+
+void Material3D::SetRoughnessFactor(float factor)
+{
+  Internal::GetImpl(*this).SetRoughnessFactor(factor);
+}
+
+float Material3D::GetRoughnessFactor() const
+{
+  return Internal::GetImpl(*this).GetRoughnessFactor();
+}
+
+void Material3D::SetMetallicRoughnessTexture(Dali::Texture texture)
+{
+  Internal::GetImpl(*this).SetMetallicRoughnessTexture(texture);
+}
+
+Dali::Texture Material3D::GetMetallicRoughnessTexture() const
+{
+  return Internal::GetImpl(*this).GetMetallicRoughnessTexture();
+}
+
+void Material3D::SetMetallicRoughnessSampler(Dali::Sampler sampler)
+{
+  Internal::GetImpl(*this).SetMetallicRoughnessSampler(sampler);
+}
+
+Dali::Sampler Material3D::GetMetallicRoughnessSampler() const
+{
+  return Internal::GetImpl(*this).GetMetallicRoughnessSampler();
+}
+
+void Material3D::SetNormalTexture(Dali::Texture texture)
+{
+  Internal::GetImpl(*this).SetNormalTexture(texture);
+}
+
+Dali::Texture Material3D::GetNormalTexture() const
+{
+  return Internal::GetImpl(*this).GetNormalTexture();
+}
+
+void Material3D::SetNormalSampler(Dali::Sampler sampler)
+{
+  Internal::GetImpl(*this).SetNormalSampler(sampler);
+}
+
+Dali::Sampler Material3D::GetNormalSampler() const
+{
+  return Internal::GetImpl(*this).GetNormalSampler();
+}
+
+void Material3D::SetNormalScale(float scale)
+{
+  Internal::GetImpl(*this).SetNormalScale(scale);
+}
+
+float Material3D::GetNormalScale() const
+{
+  return Internal::GetImpl(*this).GetNormalScale();
+}
+
+void Material3D::SetOcclusionTexture(Dali::Texture texture)
+{
+  Internal::GetImpl(*this).SetOcclusionTexture(texture);
+}
+
+Dali::Texture Material3D::GetOcclusionTexture() const
+{
+  return Internal::GetImpl(*this).GetOcclusionTexture();
+}
+
+void Material3D::SetOcclusionSampler(Dali::Sampler sampler)
+{
+  Internal::GetImpl(*this).SetOcclusionSampler(sampler);
+}
+
+Dali::Sampler Material3D::GetOcclusionSampler() const
+{
+  return Internal::GetImpl(*this).GetOcclusionSampler();
+}
+
+void Material3D::SetOcclusionStrength(float strength)
+{
+  Internal::GetImpl(*this).SetOcclusionStrength(strength);
+}
+
+float Material3D::GetOcclusionStrength() const
+{
+  return Internal::GetImpl(*this).GetOcclusionStrength();
+}
+
+void Material3D::SetEmissiveFactor(const Dali::Vector3& factor)
+{
+  Internal::GetImpl(*this).SetEmissiveFactor(factor);
+}
+
+Dali::Vector3 Material3D::GetEmissiveFactor() const
+{
+  return Internal::GetImpl(*this).GetEmissiveFactor();
+}
+
+void Material3D::SetEmissiveTexture(Dali::Texture texture)
+{
+  Internal::GetImpl(*this).SetEmissiveTexture(texture);
+}
+
+Dali::Texture Material3D::GetEmissiveTexture() const
+{
+  return Internal::GetImpl(*this).GetEmissiveTexture();
+}
+
+void Material3D::SetEmissiveSampler(Dali::Sampler sampler)
+{
+  Internal::GetImpl(*this).SetEmissiveSampler(sampler);
+}
+
+Dali::Sampler Material3D::GetEmissiveSampler() const
+{
+  return Internal::GetImpl(*this).GetEmissiveSampler();
+}
+
 void Material3D::SetDoubleSidedEnabled(bool enabled)
 {
   Internal::GetImpl(*this).SetDoubleSidedEnabled(enabled);

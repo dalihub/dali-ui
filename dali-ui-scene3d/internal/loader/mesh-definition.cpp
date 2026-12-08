@@ -396,8 +396,22 @@ bool MeshDefinition::LoadRaw(std::vector<BufferDefinition>& buffers, RawData& ou
       DALI_LOG_ERROR("MeshDefinition failed to decode TANGENT attribute\n");
       return false;
     }
-    const Dali::Property::Type tangentType = (mTangents.mComponentCount == 4u) ? Dali::Property::VECTOR4 : Dali::Property::VECTOR3;
-    outRaw.mAttribs.push_back(RawData::AttributeBuffer{"aTangent", tangentType, vertexCount, std::move(tangentBytes)});
+    if(mTangents.mComponentCount == 3u)
+    {
+      constexpr size_t     kVec3Bytes = sizeof(float) * 3u;
+      constexpr size_t     kVec4Bytes = sizeof(float) * 4u;
+      constexpr float      kDefaultW  = 1.0f;
+      std::vector<uint8_t> widenedBytes(static_cast<size_t>(vertexCount) * kVec4Bytes);
+      for(uint32_t i = 0u; i < vertexCount; ++i)
+      {
+        uint8_t* dst = widenedBytes.data() + static_cast<size_t>(i) * kVec4Bytes;
+        std::memcpy(dst, tangentBytes.data() + static_cast<size_t>(i) * kVec3Bytes, kVec3Bytes);
+        std::memcpy(dst + kVec3Bytes, &kDefaultW, sizeof(float));
+      }
+      tangentBytes = std::move(widenedBytes);
+    }
+    outRaw.hasTangents = true;
+    outRaw.mAttribs.push_back(RawData::AttributeBuffer{"aTangent", Dali::Property::VECTOR4, vertexCount, std::move(tangentBytes)});
   }
 
   return true;
@@ -410,6 +424,7 @@ MeshGeometry MeshDefinition::LoadGpu(const RawData& raw) const
   meshGeometry.aabbMax      = raw.aabbMax;
   meshGeometry.hasNormals   = raw.hasNormals;
   meshGeometry.hasTexCoords = raw.hasTexCoords;
+  meshGeometry.hasTangents  = raw.hasTangents;
 
   if(raw.mAttribs.empty())
   {

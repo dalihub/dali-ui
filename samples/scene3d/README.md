@@ -1,12 +1,12 @@
-# Scene3D `Model3D` Sample
+# Scene3D PBR + IBL `Model3D` Sample
 
 ## Purpose
 
-This sample demonstrates loading and displaying a multi-node glTF 2.0 3D scene (`textured-cube-scene.gltf`) inside a 2D UI layout using `dali-ui-scene3d`, with interactive X/Y camera panning driven by pointer or touch drag gestures.
+This sample demonstrates loading and displaying a glTF 2.0 PBR metallic-roughness 3D scene (`pbr-spheres.glb`) illuminated by Image-Based Lighting (IBL) cubemaps (`diffuse.webp` and `specular.webp`) inside a 2D UI layout using `dali-ui-scene3d`, with interactive X/Y camera panning and live IBL toggling.
 
 ### Demonstrated Public APIs
 
-- `Dali::Ui::Scene3D::SceneView` — `SceneView::New()`, `SceneView::SetCamera()`, `SceneView::AddView3D()`
+- `Dali::Ui::Scene3D::SceneView` — `SceneView::New()`, `SceneView::SetCamera()`, `SceneView::AddView3D()`, `SceneView::SetImageBasedLightSource()`
 - `Dali::Ui::Scene3D::Camera3D` — `Camera3D::New()`, `SetFieldOfView()`, `SetNearClippingPlane()`, `SetFarClippingPlane()`, `SetPosition()`, `SetTargetPosition()`
 - `Dali::Ui::Scene3D::Model3D` — `Model3D::New(modelUrl)`, `IsResourceReady()`, `ResourceReadySignal()`, and automatic bounding-box fit-to-size scaling when `Dali::Actor::Property::SIZE` is set
 - `Dali::PanGestureDetector` — attached to `SceneView` to translate pointer/touch drag displacements into smooth X/Y camera panning
@@ -17,9 +17,9 @@ This sample demonstrates loading and displaying a multi-node glTF 2.0 3D scene (
 
 - `dali3-core`, `dali3-adaptor`, `dali3-ui-foundation`, `dali3-ui-components`, and `dali3-ui-scene3d` built and installed to `$DESKTOP_PREFIX` (with `PKG_CONFIG_PATH="$DESKTOP_PREFIX/lib/pkgconfig:$PKG_CONFIG_PATH"` and `LD_LIBRARY_PATH="$DESKTOP_PREFIX/lib:$LD_LIBRARY_PATH"` on Linux).
 - Required sample assets under `samples/scene3d/res/` (automatically wired to `RESOURCES_DIR` by `DALI_ADD_SAMPLE`):
-  - `textured-cube-scene.gltf` — glTF 2.0 scene with a rotated root node, a central textured cube, two child satellite cubes (one textured + coral-tinted, one solid cyan), and a slate pedestal plinth
-  - `textured-cube-scene.bin` — external binary vertex/index buffer
-  - `checker.png` — 64x64 RGBA checkerboard BaseColor texture
+  - `pbr-spheres.glb` — self-contained glTF 2.0 PBR showcase with a 3x3 grid of smooth UV spheres (`POSITION`, `NORMAL`, `TANGENT`, `TEXCOORD_0`) spanning gold metal, brushed chrome (with tangent-space normal map, AO, and emissive center band), and crimson dielectric ceramic across roughness values `[0.08, 0.45, 0.90]`
+  - `diffuse.webp` — diffuse irradiance environment cubemap (horizontal cross WebP)
+  - `specular.webp` — specular pre-filtered environment cubemap (horizontal cross WebP)
 
 ## Build and Run
 
@@ -41,12 +41,14 @@ Alternatively, `cd samples && ./build.sh Debug` builds and installs all samples,
 | --- | --- | --- |
 | Mouse left-drag / single-finger pan on `SceneView` | Pan `Camera3D` in X/Y | The 3D cube scene shifts smoothly with the cursor across the viewport (clamped to `[-500.0, 500.0]` on X/Y), and the bottom status bar updates `Camera XY: (x, y)` |
 | Mouse right-click (`MouseButton::SECONDARY`) or `R` / `r` key | Reset camera | `Camera3D` returns immediately to `(0.0, 0.0, 650.0)` looking at `(0.0, 0.0, 0.0)`, recentering the model and updating `Camera XY: (0.0, 0.0)` |
+| `I` / `i` key | Toggle IBL | Switches between the forest IBL cubemaps (`diffuse.webp` / `specular.webp`) and the default white fallback cubemap (`SetImageBasedLightSource("", "")`) |
 | `Escape` or `Back` key | Quit | Exits `scene3d.example` cleanly |
 
 ## Expected Verification Behavior
 
 1. On startup, the window displays a header bar, a central `SceneView` viewport, and a bottom status bar.
-2. Once asynchronous loading finishes, `Model3D::ResourceReadySignal()` fires, the status bar changes to `Model ready: yes | Camera XY: (0.0, 0.0) | ...`, and the multi-node 3D turntable scene appears centered and uniformly scaled within its `320 x 320 x 320` bounding box:
-   - A central 3D cube with the multi-color `checker.png` BaseColor texture.
-   - A coral-tinted textured satellite cube on the upper left, a solid cyan satellite cube on the upper right, and a dark slate plinth underneath.
-3. Dragging inside the `SceneView` pans the camera smoothly without distorting perspective, and right-clicking inside `SceneView` or pressing `R` recenters the scene.
+2. Once asynchronous loading finishes, `Model3D::ResourceReadySignal()` fires, the status bar changes to `Model ready: yes | IBL: forest | Camera XY: (0.0, 0.0) | ...`, and the 3x3 PBR sphere grid appears centered and uniformly scaled within its `360 x 360 x 360` bounding box under forest IBL reflections:
+   - Top row: gold metal (`metallic = 1.0`) from mirror-smooth (`roughness = 0.08`) to matte (`roughness = 0.90`).
+   - Middle row: normal-mapped brushed chrome (`metallic = 0.85`) with ambient occlusion and a glowing cyan emissive band on the center sphere.
+   - Bottom row: crimson dielectric ceramic (`metallic = 0.0`) from glossy clearcoat reflection to diffuse matte.
+3. Pressing `I` toggles between the forest environment cubemaps and the default fallback cubemap without recreating the scene, and dragging/right-clicking/`R` pans and resets the camera smoothly.

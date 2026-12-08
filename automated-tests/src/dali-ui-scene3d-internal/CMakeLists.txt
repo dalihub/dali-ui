@@ -75,6 +75,38 @@ ENDIF()
 # internal classes and functions hidden in the production shared library can be
 # tested without conditional symbol-visibility macros.
 SET(SCENE3D_ROOT_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../dali-ui-scene3d)
+SET(FOUNDATION_ROOT_SRC_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../../../dali-ui-foundation)
+
+# ---------------------------------------------------------
+# Shader Generator Configuration
+# ---------------------------------------------------------
+SET(SHADER_GENERATOR_NAME dali-scene3d-shader-generator-internal)
+SET(SHADER_GENERATOR_SOURCES ${FOUNDATION_ROOT_SRC_DIR}/shader-generator/shader-generator.cpp)
+
+ADD_EXECUTABLE(${SHADER_GENERATOR_NAME} ${SHADER_GENERATOR_SOURCES})
+
+SET(SHADER_SOURCE_DIR "${SCENE3D_ROOT_SRC_DIR}/internal/graphics/shaders")
+SET(SHADER_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/dali-ui-scene3d/internal/graphics/generated")
+SET(BUILT_IN_SHADER_GEN_CPP "${SHADER_GENERATED_DIR}/builtin-shader-gen.cpp")
+SET(BUILT_IN_SHADER_EXTERN_H "${CMAKE_CURRENT_BINARY_DIR}/dali-ui-scene3d/internal/graphics/builtin-shader-extern-gen.h")
+
+FILE(MAKE_DIRECTORY ${SHADER_GENERATED_DIR})
+
+FILE(GLOB SHADERS_SRC
+    "${SHADER_SOURCE_DIR}/*.vert"
+    "${SHADER_SOURCE_DIR}/*.frag"
+)
+
+ADD_CUSTOM_COMMAND(
+    OUTPUT ${BUILT_IN_SHADER_GEN_CPP} ${BUILT_IN_SHADER_EXTERN_H}
+    DEPENDS ${SHADER_GENERATOR_NAME} ${SHADERS_SRC}
+    COMMAND ${SHADER_GENERATOR_NAME} ${SHADER_SOURCE_DIR} ${SHADER_GENERATED_DIR}
+    COMMENT "Generating built-in shader source for scene3d internal UTC"
+)
+
+ADD_CUSTOM_TARGET(generate_scene3d_builtin_shaders_internal
+    DEPENDS ${BUILT_IN_SHADER_GEN_CPP} ${BUILT_IN_SHADER_EXTERN_H}
+)
 
 FILE(GLOB_RECURSE ALL_LIBRARY_SOURCES "${SCENE3D_ROOT_SRC_DIR}/*.cpp")
 SET(LIBRARY_SOURCES "")
@@ -83,6 +115,8 @@ FOREACH(SRC ${ALL_LIBRARY_SOURCES})
         LIST(APPEND LIBRARY_SOURCES ${SRC})
     ENDIF()
 ENDFOREACH()
+
+LIST(APPEND LIBRARY_SOURCES ${BUILT_IN_SHADER_GEN_CPP})
 
 PKG_CHECK_MODULES(DALICORE REQUIRED dali3-core)
 PKG_CHECK_MODULES(DALIADAPTOR REQUIRED dali3-adaptor)
@@ -117,6 +151,7 @@ ENDFOREACH()
 STRING(STRIP "${CMAKE_CXX_LINK_FLAGS}" CMAKE_CXX_LINK_FLAGS)
 
 INCLUDE_DIRECTORIES(
+    ${CMAKE_CURRENT_BINARY_DIR}
     ../../../
     .
     ${SCENE3D_ROOT_SRC_DIR}
@@ -151,6 +186,8 @@ ADD_EXECUTABLE(${EXEC_NAME}
     ${LIBRARY_SOURCES}
     ${TC_SOURCES}
 )
+
+ADD_DEPENDENCIES(${EXEC_NAME} generate_scene3d_builtin_shaders_internal)
 
 TARGET_LINK_LIBRARIES(${EXEC_NAME}
     ${DALIFOUNDATION_LIBRARIES}

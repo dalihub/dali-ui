@@ -28,15 +28,19 @@
 #include <dali/public-api/adaptor-framework/timer.h>
 #include <dali/public-api/adaptor-framework/window.h>
 #include <dali/public-api/animation/animation.h>
+#include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/object/weak-handle.h>
 #include <dali/public-api/render-tasks/render-task.h>
 #include <dali/public-api/rendering/frame-buffer.h>
 #include <dali/public-api/rendering/texture.h>
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <string_view>
 #include <vector>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/common/environment-map-load-task.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
 namespace DALI_NAMESPACE::Ui
@@ -72,6 +76,32 @@ public:
    * @copydoc Scene3D::SceneView::RemoveView3D()
    */
   void RemoveView3D(Scene3D::View3D view3d);
+
+  /**
+   * @copydoc Scene3D::SceneView::SetImageBasedLightSource()
+   */
+  void SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl);
+
+  /**
+   * @brief Returns the active diffuse IBL cubemap texture, or the default white fallback cubemap.
+   *
+   * @return Effective diffuse cubemap Texture handle
+   */
+  Dali::Texture GetEffectiveDiffuseIblTexture() const;
+
+  /**
+   * @brief Returns the active specular IBL cubemap texture, or the default white fallback cubemap.
+   *
+   * @return Effective specular cubemap Texture handle
+   */
+  Dali::Texture GetEffectiveSpecularIblTexture() const;
+
+  /**
+   * @brief Returns the mipmap level count for the active specular IBL cubemap, or 1 if using fallback.
+   *
+   * @return Effective specular mipmap level count
+   */
+  uint32_t GetEffectiveSpecularIblMipmapLevels() const;
 
   /**
    * @copydoc Scene3D::SceneView::SetCamera()
@@ -260,6 +290,45 @@ private:
    */
   uint8_t GetSceneMultiSamplingLevel() const;
 
+  /**
+   * @brief Cancels any in-flight diffuse/specular IBL load tasks.
+   */
+  void CancelIblLoadTasks();
+
+  /**
+   * @brief Starts loading diffuse and specular IBL cubemaps (checking cache first).
+   */
+  void StartIblLoad();
+
+  /**
+   * @brief Main-thread callback invoked when the diffuse IBL load task finishes.
+   *
+   * @param[in] task Completed AsyncTask handle
+   */
+  void OnIblDiffuseLoadFinished(Dali::AsyncTaskPtr task);
+
+  /**
+   * @brief Main-thread callback invoked when the specular IBL load task finishes.
+   *
+   * @param[in] task Completed AsyncTask handle
+   */
+  void OnIblSpecularLoadFinished(Dali::AsyncTaskPtr task);
+
+  /**
+   * @brief Propagates the current effective IBL textures to all descendant Model3D views under mRootLayer.
+   */
+  void PropagateIblToScene();
+
+  /**
+   * @brief Recursively propagates IBL textures to all Model3D views within the subtree rooted at @p root.
+   *
+   * @param[in] root Root actor of the subtree to traverse
+   * @param[in] diffuse Diffuse IBL cubemap texture
+   * @param[in] specular Specular IBL cubemap texture
+   * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   */
+  void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels);
+
 private: // Implementation of Processor
   /**
    * @copydoc Dali::Integration::Processor::Process()
@@ -306,6 +375,18 @@ private: // Implementation of Processor
   int32_t                                                                mTimerTickCount{0};
 
   bool mIsProcessorRegistered{false};
+
+  // Image-Based Lighting (IBL)
+  std::string               mDiffuseIblUrl;
+  std::string               mSpecularIblUrl;
+  Dali::Texture             mDiffuseIblTexture;
+  Dali::Texture             mSpecularIblTexture;
+  uint32_t                  mSpecularIblMipmapLevels{1u};
+  EnvironmentMapLoadTaskPtr mIblDiffuseLoadTask;
+  EnvironmentMapLoadTaskPtr mIblSpecularLoadTask;
+  bool                      mIblLoadPending{false};
+  bool                      mIblDiffuseCompleted{false};
+  bool                      mIblSpecularCompleted{false};
 };
 
 } // namespace Internal

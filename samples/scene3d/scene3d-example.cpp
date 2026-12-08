@@ -31,11 +31,13 @@ using namespace Dali::Ui::Scene3D;
 
 namespace
 {
-constexpr const char* MODEL_FILE       = RESOURCES_DIR "textured-cube-scene.gltf";
-constexpr float       MODEL_FIT_SIZE   = 320.0f;
-constexpr float       CAMERA_DEFAULT_Z = 650.0f;
-constexpr float       PAN_LIMIT_XY     = 500.0f;
-constexpr float       PAN_SENSITIVITY  = 1.0f;
+constexpr const char* MODEL_FILE        = RESOURCES_DIR "pbr-spheres.glb";
+constexpr const char* DIFFUSE_IBL_FILE  = RESOURCES_DIR "diffuse.webp";
+constexpr const char* SPECULAR_IBL_FILE = RESOURCES_DIR "specular.webp";
+constexpr float       MODEL_FIT_SIZE    = 360.0f;
+constexpr float       CAMERA_DEFAULT_Z  = 650.0f;
+constexpr float       PAN_LIMIT_XY      = 500.0f;
+constexpr float       PAN_SENSITIVITY   = 1.0f;
 } // namespace
 
 class Scene3DExample : public ConnectionTracker
@@ -60,17 +62,18 @@ private:
     root.SetSpacing(6.0f);
     root.SetPadding(Insets(12.0f, 12.0f, 12.0f, 12.0f));
 
-    Label title = MakeLabel("Scene3D Model3D Sample — Drag to Pan Camera, Right-Click / R to Reset", 18.0f, 0xFFFFFF, 40.0f);
+    Label title = MakeLabel("Scene3D PBR + IBL Sample — Drag to Pan, I to Toggle IBL, R / Right-Click to Reset", 18.0f, 0xFFFFFF, 40.0f);
     title.SetBackgroundColor(UiColor(0x1F2E46));
     root.Add(title);
 
     mSceneView = SceneView::New();
     mSceneView.SetBackgroundColor(UiColor(0x162033));
     mSceneView.SetLayoutParams(StackLayoutParams::New().SetWeight(1.0f).SetAlignment(LayoutAlignment::FILL));
+    mSceneView.SetImageBasedLightSource(DIFFUSE_IBL_FILE, SPECULAR_IBL_FILE);
     mSceneView.TouchEventSignal().Connect(this, &Scene3DExample::OnSceneTouch);
     root.Add(mSceneView);
 
-    mStatusLabel = MakeLabel("Loading model: textured-cube-scene.gltf ...", 14.0f, 0xCFE2F3, 38.0f);
+    mStatusLabel = MakeLabel("Loading model: pbr-spheres.glb ...", 14.0f, 0xCFE2F3, 38.0f);
     mStatusLabel.SetBackgroundColor(UiColor(0x151E2E));
     root.Add(mStatusLabel);
 
@@ -119,8 +122,9 @@ private:
     stream.imbue(std::locale::classic());
     stream << std::fixed << std::setprecision(1)
            << "Model ready: " << (mModelReady ? "yes" : "loading")
+           << " | IBL: " << (mIblEnabled ? "forest" : "default")
            << " | Camera XY: (" << mCameraPanOffset.x << ", " << mCameraPanOffset.y << ")"
-           << " | Drag to pan, Right-click/R to reset, Esc/Back to quit";
+           << " | I: toggle IBL, R/Right-click: reset, Esc: quit";
     mStatusLabel.SetText(stream.str().c_str());
   }
 
@@ -161,6 +165,20 @@ private:
     UpdateStatusText();
   }
 
+  void ToggleIbl()
+  {
+    mIblEnabled = !mIblEnabled;
+    if(mIblEnabled)
+    {
+      mSceneView.SetImageBasedLightSource(DIFFUSE_IBL_FILE, SPECULAR_IBL_FILE);
+    }
+    else
+    {
+      mSceneView.SetImageBasedLightSource("", "");
+    }
+    UpdateStatusText();
+  }
+
   void OnKeyEvent(Window, KeyEvent event)
   {
     if(event.GetState() != KeyEvent::DOWN)
@@ -180,6 +198,10 @@ private:
     {
       ResetCamera();
     }
+    else if(logicalKey == "i" || logicalKey == "I" || keyName == "i" || keyName == "I")
+    {
+      ToggleIbl();
+    }
   }
 
 private:
@@ -191,6 +213,7 @@ private:
   PanGestureDetector mPanDetector;
   Vector2            mCameraPanOffset{Vector2::ZERO};
   bool               mModelReady{false};
+  bool               mIblEnabled{true};
 };
 
 int DALI_EXPORT_API main(int argc, char** argv)

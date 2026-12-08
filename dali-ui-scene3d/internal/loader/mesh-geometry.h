@@ -33,5 +33,6 @@ struct MeshGeometry
   Dali::Vector3  aabbMax{Dali::Vector3::ZERO};
   bool           hasTexCoords{false};
   bool           hasNormals{false};
+  bool           hasTangents{false};
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

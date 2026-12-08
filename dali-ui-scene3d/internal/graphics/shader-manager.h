@@ -33,13 +33,24 @@ class ShaderManager;
 using ShaderManagerPtr = Dali::IntrusivePtr<ShaderManager>;
 
 /**
- * @brief Key describing a BaseColor shader variant.
+ * @brief Key describing a PBR shader variant.
  */
 struct ShaderKey
 {
   Scene3D::Material3D::AlphaMode alphaMode{Scene3D::Material3D::AlphaMode::OPAQUE};
+  bool                           hasNormal{false};
+  bool                           hasTangent{false};
+  bool                           hasTexCoord{false};
   bool                           hasBaseColorTexture{false};
-  bool                           hasTextureTransform{false};
+  bool                           hasBaseColorTransform{false};
+  bool                           hasMetallicRoughnessTexture{false};
+  bool                           hasMetallicRoughnessTransform{false};
+  bool                           hasNormalTexture{false};
+  bool                           hasNormalTransform{false};
+  bool                           hasOcclusionTexture{false};
+  bool                           hasOcclusionTransform{false};
+  bool                           hasEmissiveTexture{false};
+  bool                           hasEmissiveTransform{false};
 
   /**
    * @brief Strict weak ordering operator for map lookup.
@@ -49,8 +60,34 @@ struct ShaderKey
    */
   bool operator<(const ShaderKey& rhs) const
   {
-    return std::tie(alphaMode, hasBaseColorTexture, hasTextureTransform) <
-           std::tie(rhs.alphaMode, rhs.hasBaseColorTexture, rhs.hasTextureTransform);
+    return std::tie(alphaMode,
+                    hasNormal,
+                    hasTangent,
+                    hasTexCoord,
+                    hasBaseColorTexture,
+                    hasBaseColorTransform,
+                    hasMetallicRoughnessTexture,
+                    hasMetallicRoughnessTransform,
+                    hasNormalTexture,
+                    hasNormalTransform,
+                    hasOcclusionTexture,
+                    hasOcclusionTransform,
+                    hasEmissiveTexture,
+                    hasEmissiveTransform) <
+           std::tie(rhs.alphaMode,
+                    rhs.hasNormal,
+                    rhs.hasTangent,
+                    rhs.hasTexCoord,
+                    rhs.hasBaseColorTexture,
+                    rhs.hasBaseColorTransform,
+                    rhs.hasMetallicRoughnessTexture,
+                    rhs.hasMetallicRoughnessTransform,
+                    rhs.hasNormalTexture,
+                    rhs.hasNormalTransform,
+                    rhs.hasOcclusionTexture,
+                    rhs.hasOcclusionTransform,
+                    rhs.hasEmissiveTexture,
+                    rhs.hasEmissiveTransform);
   }
 
   /**
@@ -61,9 +98,34 @@ struct ShaderKey
    */
   bool operator==(const ShaderKey& rhs) const
   {
-    return alphaMode == rhs.alphaMode &&
-           hasBaseColorTexture == rhs.hasBaseColorTexture &&
-           hasTextureTransform == rhs.hasTextureTransform;
+    return std::tie(alphaMode,
+                    hasNormal,
+                    hasTangent,
+                    hasTexCoord,
+                    hasBaseColorTexture,
+                    hasBaseColorTransform,
+                    hasMetallicRoughnessTexture,
+                    hasMetallicRoughnessTransform,
+                    hasNormalTexture,
+                    hasNormalTransform,
+                    hasOcclusionTexture,
+                    hasOcclusionTransform,
+                    hasEmissiveTexture,
+                    hasEmissiveTransform) ==
+           std::tie(rhs.alphaMode,
+                    rhs.hasNormal,
+                    rhs.hasTangent,
+                    rhs.hasTexCoord,
+                    rhs.hasBaseColorTexture,
+                    rhs.hasBaseColorTransform,
+                    rhs.hasMetallicRoughnessTexture,
+                    rhs.hasMetallicRoughnessTransform,
+                    rhs.hasNormalTexture,
+                    rhs.hasNormalTransform,
+                    rhs.hasOcclusionTexture,
+                    rhs.hasOcclusionTransform,
+                    rhs.hasEmissiveTexture,
+                    rhs.hasEmissiveTransform);
   }
 
   /**
@@ -79,7 +141,7 @@ struct ShaderKey
 };
 
 /**
- * @brief Produces and caches Phase 1 BaseColor Dali::Shader instances by ShaderKey.
+ * @brief Produces and caches PBR + IBL Dali::Shader instances by ShaderKey.
  */
 class ShaderManager : public Dali::RefObject
 {

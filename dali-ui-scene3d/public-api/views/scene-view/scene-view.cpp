@@ -73,6 +73,11 @@ void SceneView::RemoveView3D(Scene3D::View3D view3d)
   GetImpl(*this).RemoveView3D(view3d);
 }
 
+void SceneView::SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl)
+{
+  GetImpl(*this).SetImageBasedLightSource(diffuseUrl, specularUrl);
+}
+
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   return GetImpl(*this).SetCamera(camera);

@@ -20,9 +20,13 @@
 
 // EXTERNAL INCLUDES
 #include <dali/devel-api/object/type-registry-helper.h>
+#include <dali/public-api/common/dali-string-view.h>
+#include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/math/vector3.h>
 #include <algorithm>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/common/ibl-resource-manager.h>
 #include <dali-ui-scene3d/internal/model-components/material3d-impl.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Internal
@@ -36,6 +40,20 @@ BaseHandle CreateModelPrimitive3D()
 
 DALI_TYPE_REGISTRATION_BEGIN(Scene3D::ModelPrimitive3D, Dali::BaseHandle, CreateModelPrimitive3D);
 DALI_TYPE_REGISTRATION_END()
+
+template<typename T>
+void SetOrRegisterUniform(Dali::Renderer& renderer, Dali::StringView name, const T& value)
+{
+  Dali::Property::Index index = renderer.GetPropertyIndex(name);
+  if(index == Dali::Property::INVALID_INDEX)
+  {
+    renderer.RegisterProperty(Dali::String(name), value);
+  }
+  else
+  {
+    renderer.SetProperty(index, value);
+  }
+}
 } // namespace
 
 ModelPrimitive3DPtr ModelPrimitive3D::New()
@@ -148,6 +166,54 @@ void ModelPrimitive3D::SetShaderManager(ShaderManagerPtr shaderManager)
   }
 }
 
+void ModelPrimitive3D::SetMeshAttributes(bool hasNormals, bool hasTexCoords, bool hasTangents)
+{
+  if(mHasNormals == hasNormals && mHasTexCoords == hasTexCoords && mHasTangents == hasTangents)
+  {
+    return;
+  }
+
+  const bool texCoordChanged = (mHasTexCoords != hasTexCoords);
+  mHasNormals                = hasNormals;
+  mHasTexCoords              = hasTexCoords;
+  mHasTangents               = hasTangents;
+
+  if(mGeometry && mMaterial && mRenderer)
+  {
+    MaterialModifyFlag flags = MaterialModifyFlag::SHADER;
+    if(texCoordChanged)
+    {
+      flags |= MaterialModifyFlag::TEXTURE;
+    }
+    UpdateRenderer(flags, false);
+  }
+}
+
+void ModelPrimitive3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels)
+{
+  mDiffuseIblTexture       = diffuse;
+  mSpecularIblTexture      = specular;
+  mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
+
+  if(mRenderer && mTextureSet)
+  {
+    IblResourceManager iblManager = IblResourceManager::Get();
+    if(iblManager)
+    {
+      Dali::Texture diffuseTex  = mDiffuseIblTexture ? mDiffuseIblTexture : iblManager.GetEmptyCubeTextureWhiteRGB();
+      Dali::Texture specularTex = mSpecularIblTexture ? mSpecularIblTexture : iblManager.GetEmptyCubeTextureWhiteRGB();
+      Dali::Sampler envSampler  = iblManager.GetEnvironmentMapSampler();
+
+      mTextureSet.SetTexture(mIblBaseSlot + 1u, diffuseTex);
+      mTextureSet.SetSampler(mIblBaseSlot + 1u, envSampler);
+      mTextureSet.SetTexture(mIblBaseSlot + 2u, specularTex);
+      mTextureSet.SetSampler(mIblBaseSlot + 2u, envSampler);
+    }
+
+    SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
+  }
+}
+
 void ModelPrimitive3D::AddPrimitiveObserver(ModelPrimitiveModifyObserver* observer)
 {
   if(!observer)
@@ -193,12 +259,32 @@ void ModelPrimitive3D::UpdateRenderer(MaterialModifyFlag flags, bool fullRebuild
 
   if(fullRebuild || (flags & MaterialModifyFlag::SHADER))
   {
-    mShader = mShaderManager->ProduceShader(materialImpl.GetShaderKey());
+    ShaderKey key   = materialImpl.GetShaderKey();
+    key.hasNormal   = mHasNormals;
+    key.hasTexCoord = mHasTexCoords;
+    key.hasTangent  = mHasTangents;
+    mShader         = mShaderManager->ProduceShader(key);
   }
 
   if(fullRebuild || (flags & MaterialModifyFlag::TEXTURE))
   {
-    mTextureSet = materialImpl.CreateTextureSet();
+    mTextureSet  = Dali::TextureSet::New();
+    mIblBaseSlot = materialImpl.PopulateTextureSet(mTextureSet, mHasTexCoords);
+
+    IblResourceManager iblManager = IblResourceManager::Get();
+    if(iblManager)
+    {
+      Dali::Texture diffuseTex  = mDiffuseIblTexture ? mDiffuseIblTexture : iblManager.GetEmptyCubeTextureWhiteRGB();
+      Dali::Texture specularTex = mSpecularIblTexture ? mSpecularIblTexture : iblManager.GetEmptyCubeTextureWhiteRGB();
+      Dali::Sampler envSampler  = iblManager.GetEnvironmentMapSampler();
+
+      mTextureSet.SetTexture(mIblBaseSlot + 0u, iblManager.GetDefaultBrdfTexture());
+      mTextureSet.SetSampler(mIblBaseSlot + 0u, iblManager.GetBrdfSampler());
+      mTextureSet.SetTexture(mIblBaseSlot + 1u, diffuseTex);
+      mTextureSet.SetSampler(mIblBaseSlot + 1u, envSampler);
+      mTextureSet.SetTexture(mIblBaseSlot + 2u, specularTex);
+      mTextureSet.SetSampler(mIblBaseSlot + 2u, envSampler);
+    }
   }
 
   const bool creatingRenderer = !mRenderer;
@@ -207,6 +293,9 @@ void ModelPrimitive3D::UpdateRenderer(MaterialModifyFlag flags, bool fullRebuild
     mRenderer = Dali::Renderer::New(mGeometry, mShader);
     mRenderer.SetTextures(mTextureSet);
     materialImpl.ApplyRendererUniforms(mRenderer);
+    SetOrRegisterUniform(mRenderer, "uIblIntensity", 1.0f);
+    SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
+    SetOrRegisterUniform(mRenderer, "uYDirection", Dali::Vector3(1.0f, -1.0f, 1.0f));
     materialImpl.ApplyRendererState(mRenderer);
     NotifyRendererChanged(Dali::Renderer(), mRenderer);
     return;
@@ -223,6 +312,9 @@ void ModelPrimitive3D::UpdateRenderer(MaterialModifyFlag flags, bool fullRebuild
   if(fullRebuild || (flags & (MaterialModifyFlag::UNIFORM | MaterialModifyFlag::SHADER)))
   {
     materialImpl.ApplyRendererUniforms(mRenderer);
+    SetOrRegisterUniform(mRenderer, "uIblIntensity", 1.0f);
+    SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
+    SetOrRegisterUniform(mRenderer, "uYDirection", Dali::Vector3(1.0f, -1.0f, 1.0f));
   }
   if(fullRebuild || (flags & MaterialModifyFlag::STATE))
   {

@@ -1,0 +1,98 @@
+/*
+ * Copyright (c) 2026 Samsung Electronics Co., Ltd.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *
+ */
+
+// CLASS HEADER
+#include <dali-ui-scene3d/internal/loader/environment-map-data.h>
+
+namespace DALI_NAMESPACE::Ui::Scene3D::Loader
+{
+namespace
+{
+constexpr uint32_t CUBEMAP_FACE_COUNT = 6u;
+} // namespace
+
+Dali::Texture EnvironmentMapData::GetTexture()
+{
+  if(mEnvironmentMapTexture)
+  {
+    return mEnvironmentMapTexture;
+  }
+
+  if(mPixelData.Count() != CUBEMAP_FACE_COUNT)
+  {
+    return Dali::Texture();
+  }
+
+  for(uint32_t faceIndex = 0u; faceIndex < CUBEMAP_FACE_COUNT; ++faceIndex)
+  {
+    if(mPixelData[faceIndex].Empty() || !mPixelData[faceIndex][0u])
+    {
+      return Dali::Texture();
+    }
+    if(mPixelData[faceIndex][0u].GetWidth() == 0u || mPixelData[faceIndex][0u].GetHeight() == 0u)
+    {
+      return Dali::Texture();
+    }
+  }
+
+  const Dali::PixelData&    baseFace = mPixelData[0u][0u];
+  const Dali::Pixel::Format format   = baseFace.GetPixelFormat();
+  const uint32_t            width    = baseFace.GetWidth();
+  const uint32_t            height   = baseFace.GetHeight();
+
+  Dali::Texture cubeTexture = Dali::Texture::New(Dali::TextureType::TEXTURE_CUBE, format, width, height);
+  for(uint32_t faceIndex = 0u; faceIndex < CUBEMAP_FACE_COUNT; ++faceIndex)
+  {
+    const Dali::PixelData& faceData = mPixelData[faceIndex][0u];
+    cubeTexture.Upload(faceData,
+                       Dali::CubeMapLayer::POSITIVE_X + faceIndex,
+                       0u,
+                       0u,
+                       0u,
+                       faceData.GetWidth(),
+                       faceData.GetHeight());
+  }
+
+  cubeTexture.GenerateMipmaps();
+  mEnvironmentMapTexture = cubeTexture;
+  return mEnvironmentMapTexture;
+}
+
+void EnvironmentMapData::SetEnvironmentMapType(EnvironmentMapType type)
+{
+  if(mEnvironmentMapType != type)
+  {
+    mEnvironmentMapTexture.Reset();
+    mEnvironmentMapType = type;
+  }
+}
+
+EnvironmentMapType EnvironmentMapData::GetEnvironmentMapType() const
+{
+  return mEnvironmentMapType;
+}
+
+void EnvironmentMapData::SetMipmapLevels(uint32_t mipmapLevels)
+{
+  mMipmapLevels = mipmapLevels;
+}
+
+uint32_t EnvironmentMapData::GetMipmapLevels() const
+{
+  return mMipmapLevels;
+}
+} // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

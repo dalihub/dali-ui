@@ -99,6 +99,7 @@ struct MeshDefinition
     Dali::Vector3                aabbMax{Dali::Vector3::ZERO};
     bool                         hasTexCoords{false};
     bool                         hasNormals{false};
+    bool                         hasTangents{false};
     bool                         hasPositions{false};
   };
 

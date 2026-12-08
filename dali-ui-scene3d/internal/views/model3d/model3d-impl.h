@@ -19,6 +19,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/rendering/texture.h>
 #include <cstdint>
 #include <string>
 
@@ -71,9 +72,23 @@ public:
   Scene3D::ModelNode3D GetModelRoot() const;
 
   /**
+   * @brief Sets the diffuse and specular Image-Based Lighting (IBL) textures on this model and forwards to mModelRoot.
+   *
+   * @param[in] diffuse Diffuse irradiance cubemap texture
+   * @param[in] specular Specular pre-filtered cubemap texture
+   * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   */
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+
+  /**
    * @copydoc Internal::View3D::OnInitialize()
    */
   void OnInitialize() override;
+
+  /**
+   * @copydoc Internal::View3D::OnSceneConnection()
+   */
+  void OnSceneConnection(int32_t depth) override;
 
   /**
    * @copydoc CustomActorImpl::OnSizeSet()
@@ -133,6 +148,10 @@ private:
   Vector3                                   mModelPivot{0.5f, 0.5f, 0.5f};
   bool                                      mResourceReady{true};
   Scene3D::Model3D::ResourceReadySignalType mResourceReadySignal{};
+  Dali::Texture                             mDiffuseIblTexture{};
+  Dali::Texture                             mSpecularIblTexture{};
+  uint32_t                                  mSpecularIblMipmapLevels{1u};
+  bool                                      mHasIbl{false};
 };
 
 /**

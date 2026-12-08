@@ -3,12 +3,36 @@ SET(PROJECT_LIB_NAME dali${DALI_API_MAJOR}-ui-scene3d)
 SET(SCENE3D_ROOT_SRC_DIR ${ROOT_SRC_DIR}/dali-ui-scene3d)
 SET(foundation_name "dali${DALI_API_MAJOR}-ui-foundation")
 
-# Collect source files
+# ---------------------------------------------------------
+# 1. Shader Generator Configuration
+# ---------------------------------------------------------
+SET(SHADER_GENERATOR_NAME ${DALI_TOOL_PREFIX}ui-shader-generator)
+SET(SHADER_SOURCE_DIR "${SCENE3D_ROOT_SRC_DIR}/internal/graphics/shaders")
+SET(SHADER_GENERATED_DIR "${SCENE3D_ROOT_SRC_DIR}/internal/graphics/generated")
+SET(SCENE3D_BUILTIN_SHADER_GEN_CPP "${SHADER_GENERATED_DIR}/builtin-shader-gen.cpp")
+SET(SCENE3D_BUILTIN_SHADER_EXTERN_H "${SCENE3D_ROOT_SRC_DIR}/internal/graphics/builtin-shader-extern-gen.h")
+
+SET_DIRECTORY_PROPERTIES(PROPERTIES ADDITIONAL_MAKE_CLEAN_FILES "${SHADER_GENERATED_DIR};${SCENE3D_BUILTIN_SHADER_EXTERN_H}")
+
+FILE(GLOB SCENE3D_SHADERS_SRC CONFIGURE_DEPENDS "${SHADER_SOURCE_DIR}/*.vert" "${SHADER_SOURCE_DIR}/*.frag")
+
+ADD_CUSTOM_COMMAND(OUTPUT ${SCENE3D_BUILTIN_SHADER_GEN_CPP} ${SCENE3D_BUILTIN_SHADER_EXTERN_H}
+                   DEPENDS ${SHADER_GENERATOR_NAME} ${SCENE3D_SHADERS_SRC}
+                   COMMAND ${SHADER_GENERATOR_NAME} ${SHADER_SOURCE_DIR} ${SHADER_GENERATED_DIR})
+
+ADD_CUSTOM_TARGET(generate_scene3d_builtin_shaders
+                  DEPENDS ${SCENE3D_BUILTIN_SHADER_GEN_CPP} ${SCENE3D_BUILTIN_SHADER_EXTERN_H})
+
+# ---------------------------------------------------------
+# 2. Collect source files
+# ---------------------------------------------------------
 FILE(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS "${SCENE3D_ROOT_SRC_DIR}/*.cpp")
 LIST(FILTER SOURCES EXCLUDE REGEX "/generated/")
+LIST(APPEND SOURCES ${SCENE3D_BUILTIN_SHADER_GEN_CPP})
 
 # Create shared library
 ADD_LIBRARY(${PROJECT_LIB_NAME} SHARED ${SOURCES})
+ADD_DEPENDENCIES(${PROJECT_LIB_NAME} generate_scene3d_builtin_shaders)
 
 IF(WIN32)
   TARGET_COMPILE_DEFINITIONS(${PROJECT_LIB_NAME} PRIVATE BUILDING_DALI_UI_SCENE3D)
@@ -88,6 +112,10 @@ INSTALL(DIRECTORY ${SCENE3D_ROOT_SRC_DIR}/devel-api/
 
 # Install dali-ui-scene3d.h
 INSTALL(FILES ${SCENE3D_ROOT_SRC_DIR}/dali-ui-scene3d.h DESTINATION ${PROJECT_INCLUDE_DIR})
+
+# Install scene3d images
+INSTALL(FILES ${SCENE3D_ROOT_SRC_DIR}/images/brdfLUT.webp
+        DESTINATION ${dataReadOnlyInstallDir}/ui/images)
 
 # Install pkg config
 IF( ENABLE_PKG_CONFIGURE )

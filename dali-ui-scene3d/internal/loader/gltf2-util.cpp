@@ -271,6 +271,38 @@ Gltf2::TextureInfo ReadTextureInfo(const Json::Node& node)
   return result;
 }
 
+Gltf2::NormalTextureInfo ReadNormalTextureInfo(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::NormalTextureInfo> reader;
+    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::NormalTextureInfo::mIndex);
+    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::NormalTextureInfo::mTexCoord);
+    reader.RegisterMember("scale", Json::Read::Number<float>, &Gltf2::NormalTextureInfo::mScale);
+    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::NormalTextureInfo::mExtensions);
+    return reader;
+  }();
+  Gltf2::NormalTextureInfo result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::OcclusionTextureInfo ReadOcclusionTextureInfo(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::OcclusionTextureInfo> reader;
+    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::OcclusionTextureInfo::mIndex);
+    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::OcclusionTextureInfo::mTexCoord);
+    reader.RegisterMember("strength", Json::Read::Number<float>, &Gltf2::OcclusionTextureInfo::mStrength);
+    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::OcclusionTextureInfo::mExtensions);
+    return reader;
+  }();
+  Gltf2::OcclusionTextureInfo result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
 Gltf2::Material::PbrMetallicRoughness ReadMaterialPbr(const Json::Node& node)
 {
   static const auto sReader = []()
@@ -278,6 +310,7 @@ Gltf2::Material::PbrMetallicRoughness ReadMaterialPbr(const Json::Node& node)
     Json::Reader<Gltf2::Material::PbrMetallicRoughness> reader;
     reader.RegisterMember("baseColorFactor", ReadFixedFloatVector<Dali::Vector4, 4u>, &Gltf2::Material::PbrMetallicRoughness::mBaseColorFactor);
     reader.RegisterMember("baseColorTexture", ReadTextureInfo, &Gltf2::Material::PbrMetallicRoughness::mBaseColorTexture);
+    reader.RegisterMember("metallicRoughnessTexture", ReadTextureInfo, &Gltf2::Material::PbrMetallicRoughness::mMetallicRoughnessTexture);
     reader.RegisterMember("metallicFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mMetallicFactor);
     reader.RegisterMember("roughnessFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mRoughnessFactor);
     return reader;
@@ -294,6 +327,10 @@ Gltf2::Material ReadMaterial(const Json::Node& node)
     Json::Reader<Gltf2::Material> reader;
     reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Material::mName);
     reader.RegisterMember("pbrMetallicRoughness", ReadMaterialPbr, &Gltf2::Material::mPbrMetallicRoughness);
+    reader.RegisterMember("normalTexture", ReadNormalTextureInfo, &Gltf2::Material::mNormalTexture);
+    reader.RegisterMember("occlusionTexture", ReadOcclusionTextureInfo, &Gltf2::Material::mOcclusionTexture);
+    reader.RegisterMember("emissiveTexture", ReadTextureInfo, &Gltf2::Material::mEmissiveTexture);
+    reader.RegisterMember("emissiveFactor", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Material::mEmissiveFactor);
     reader.RegisterMember("alphaMode", ReadAlphaMode, &Gltf2::Material::mAlphaMode);
     reader.RegisterMember("alphaCutoff", Json::Read::Number<float>, &Gltf2::Material::mAlphaCutoff);
     reader.RegisterMember("doubleSided", Json::Read::Boolean, &Gltf2::Material::mDoubleSided);
@@ -470,10 +507,19 @@ bool ValidateDocumentStructure(const Gltf2::Document& doc)
 
   for(const auto& mat : doc.mMaterials)
   {
-    const Index texIdx = mat.mPbrMetallicRoughness.mBaseColorTexture.mIndex;
-    if(texIdx != INVALID_INDEX && texIdx >= doc.mTextures.size())
+    const Index texIndices[]{
+      mat.mPbrMetallicRoughness.mBaseColorTexture.mIndex,
+      mat.mPbrMetallicRoughness.mMetallicRoughnessTexture.mIndex,
+      mat.mNormalTexture.mIndex,
+      mat.mOcclusionTexture.mIndex,
+      mat.mEmissiveTexture.mIndex,
+    };
+    for(const Index texIdx : texIndices)
     {
-      return false;
+      if(texIdx != INVALID_INDEX && texIdx >= doc.mTextures.size())
+      {
+        return false;
+      }
     }
   }
 
@@ -657,6 +703,59 @@ bool ConvertMeshAccessor(const Gltf2::Document& doc, Index accessorIdx, MeshDefi
   return true;
 }
 
+bool ExtractTextureDefinition(const Gltf2::Document&         document,
+                              std::vector<BufferDefinition>& outBuffers,
+                              const Gltf2::TextureInfo&      texInfo,
+                              bool&                          outHasTexture,
+                              TextureDefinition&             outTextureDef)
+{
+  outHasTexture = false;
+  if(texInfo.mIndex == INVALID_INDEX)
+  {
+    return true;
+  }
+
+  const auto&       srcTex = document.mTextures[texInfo.mIndex];
+  const auto&       srcImg = document.mImages[srcTex.mSource];
+  TextureDefinition texDef;
+  texDef.mSamplerFlags = ConvertSamplerFlags(document, srcTex.mSampler);
+
+  if(texInfo.mExtensions.mHasTextureTransform)
+  {
+    texDef.mTransform    = texInfo.mExtensions.mTextureTransform.GetTransform();
+    texDef.mHasTransform = (texDef.mTransform != Dali::Matrix3::IDENTITY);
+  }
+
+  if(!srcImg.mUri.empty())
+  {
+    texDef.mImageUri = std::string(srcImg.mUri);
+  }
+  else if(srcImg.mBufferView != INVALID_INDEX)
+  {
+    const auto& view = document.mBufferViews[srcImg.mBufferView];
+    if(view.mBuffer >= outBuffers.size() || !outBuffers[view.mBuffer].IsAvailable())
+    {
+      DALI_LOG_ERROR("Unavailable image bufferView buffer %u\n", view.mBuffer);
+      return false;
+    }
+    auto& stream = outBuffers[view.mBuffer].GetBufferStream();
+    stream.imbue(std::locale::classic());
+    stream.clear();
+    texDef.mTextureBuffer.Resize(view.mByteLength);
+    if(view.mByteLength > 0u &&
+       (!stream.seekg(static_cast<std::streamoff>(view.mByteOffset), std::ios::beg) ||
+        !stream.read(reinterpret_cast<char*>(texDef.mTextureBuffer.Data()), static_cast<std::streamsize>(view.mByteLength))))
+    {
+      DALI_LOG_ERROR("Failed reading embedded image bytes from bufferView\n");
+      return false;
+    }
+  }
+
+  outHasTexture = true;
+  outTextureDef = std::move(texDef);
+  return true;
+}
+
 struct MeshPrimitiveRange
 {
   Index    mFirstMeshEntry{0u};
@@ -796,54 +895,23 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
   for(const auto& srcMat : document.mMaterials)
   {
     MaterialDefinition matDef;
-    matDef.mBaseColorFactor = srcMat.mPbrMetallicRoughness.mBaseColorFactor;
-    matDef.mMetallicFactor  = srcMat.mPbrMetallicRoughness.mMetallicFactor;
-    matDef.mRoughnessFactor = srcMat.mPbrMetallicRoughness.mRoughnessFactor;
-    matDef.mAlphaMode       = srcMat.mAlphaMode;
-    matDef.mAlphaCutoff     = Dali::Clamp(srcMat.mAlphaCutoff, 0.0f, 1.0f);
-    matDef.mDoubleSided     = srcMat.mDoubleSided;
+    matDef.mBaseColorFactor   = srcMat.mPbrMetallicRoughness.mBaseColorFactor;
+    matDef.mMetallicFactor    = srcMat.mPbrMetallicRoughness.mMetallicFactor;
+    matDef.mRoughnessFactor   = srcMat.mPbrMetallicRoughness.mRoughnessFactor;
+    matDef.mNormalScale       = srcMat.mNormalTexture.mScale;
+    matDef.mOcclusionStrength = Dali::Clamp(srcMat.mOcclusionTexture.mStrength, 0.0f, 1.0f);
+    matDef.mEmissiveFactor    = srcMat.mEmissiveFactor;
+    matDef.mAlphaMode         = srcMat.mAlphaMode;
+    matDef.mAlphaCutoff       = Dali::Clamp(srcMat.mAlphaCutoff, 0.0f, 1.0f);
+    matDef.mDoubleSided       = srcMat.mDoubleSided;
 
-    const auto& texInfo = srcMat.mPbrMetallicRoughness.mBaseColorTexture;
-    if(texInfo.mIndex != INVALID_INDEX)
+    if(!ExtractTextureDefinition(document, outBuffers, srcMat.mPbrMetallicRoughness.mBaseColorTexture, matDef.mHasBaseColorTexture, matDef.mBaseColorTexture) ||
+       !ExtractTextureDefinition(document, outBuffers, srcMat.mPbrMetallicRoughness.mMetallicRoughnessTexture, matDef.mHasMetallicRoughnessTexture, matDef.mMetallicRoughnessTexture) ||
+       !ExtractTextureDefinition(document, outBuffers, srcMat.mNormalTexture, matDef.mHasNormalTexture, matDef.mNormalTexture) ||
+       !ExtractTextureDefinition(document, outBuffers, srcMat.mOcclusionTexture, matDef.mHasOcclusionTexture, matDef.mOcclusionTexture) ||
+       !ExtractTextureDefinition(document, outBuffers, srcMat.mEmissiveTexture, matDef.mHasEmissiveTexture, matDef.mEmissiveTexture))
     {
-      const auto&       srcTex = document.mTextures[texInfo.mIndex];
-      const auto&       srcImg = document.mImages[srcTex.mSource];
-      TextureDefinition texDef;
-      texDef.mSamplerFlags = ConvertSamplerFlags(document, srcTex.mSampler);
-
-      if(texInfo.mExtensions.mHasTextureTransform)
-      {
-        texDef.mTransform    = texInfo.mExtensions.mTextureTransform.GetTransform();
-        texDef.mHasTransform = (texDef.mTransform != Dali::Matrix3::IDENTITY);
-      }
-
-      if(!srcImg.mUri.empty())
-      {
-        texDef.mImageUri = std::string(srcImg.mUri);
-      }
-      else if(srcImg.mBufferView != INVALID_INDEX)
-      {
-        const auto& view = document.mBufferViews[srcImg.mBufferView];
-        if(view.mBuffer >= outBuffers.size() || !outBuffers[view.mBuffer].IsAvailable())
-        {
-          DALI_LOG_ERROR("Unavailable image bufferView buffer %u\n", view.mBuffer);
-          return false;
-        }
-        auto& stream = outBuffers[view.mBuffer].GetBufferStream();
-        stream.imbue(std::locale::classic());
-        stream.clear();
-        texDef.mTextureBuffer.Resize(view.mByteLength);
-        if(view.mByteLength > 0u &&
-           (!stream.seekg(static_cast<std::streamoff>(view.mByteOffset), std::ios::beg) ||
-            !stream.read(reinterpret_cast<char*>(texDef.mTextureBuffer.Data()), static_cast<std::streamsize>(view.mByteLength))))
-        {
-          DALI_LOG_ERROR("Failed reading embedded image bytes from bufferView\n");
-          return false;
-        }
-      }
-
-      matDef.mHasBaseColorTexture = true;
-      matDef.mBaseColorTexture    = std::move(texDef);
+      return false;
     }
 
     outMaterials.push_back(ResourceBundle::MaterialEntry{std::move(matDef), MaterialResource{}});

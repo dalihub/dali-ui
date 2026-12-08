@@ -18,6 +18,7 @@
  */
 
 #include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
+#include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
 #include <dali/public-api/object/base-handle.h>
 #include <dali/public-api/rendering/sampler.h>
@@ -154,6 +155,188 @@ public: // Properties
    * @return The current base color sampler handle, or an uninitialized handle if unset
    */
   Dali::Sampler GetBaseColorSampler() const;
+
+  /**
+   * @brief Sets the metallic factor multiplied with the metallic-roughness texture's blue channel.
+   *
+   * @param[in] factor The metallic factor (default is 1.0f)
+   */
+  void SetMetallicFactor(float factor);
+
+  /**
+   * @brief Gets the metallic factor.
+   *
+   * @return The current metallic factor
+   */
+  float GetMetallicFactor() const;
+
+  /**
+   * @brief Sets the roughness factor multiplied with the metallic-roughness texture's green channel.
+   *
+   * @param[in] factor The roughness factor (default is 1.0f)
+   */
+  void SetRoughnessFactor(float factor);
+
+  /**
+   * @brief Gets the roughness factor.
+   *
+   * @return The current roughness factor
+   */
+  float GetRoughnessFactor() const;
+
+  /**
+   * @brief Sets the 2D metallic-roughness texture (G = roughness, B = metallic).
+   *
+   * @param[in] texture The metallic-roughness texture handle, or an uninitialized handle to clear
+   */
+  void SetMetallicRoughnessTexture(Dali::Texture texture);
+
+  /**
+   * @brief Gets the 2D metallic-roughness texture.
+   *
+   * @return The current metallic-roughness texture handle, or an uninitialized handle if unset
+   */
+  Dali::Texture GetMetallicRoughnessTexture() const;
+
+  /**
+   * @brief Sets the sampler used when sampling the metallic-roughness texture.
+   *
+   * @param[in] sampler The sampler handle, or an uninitialized handle to use default sampling
+   */
+  void SetMetallicRoughnessSampler(Dali::Sampler sampler);
+
+  /**
+   * @brief Gets the sampler used for the metallic-roughness texture.
+   *
+   * @return The current metallic-roughness sampler handle, or an uninitialized handle if unset
+   */
+  Dali::Sampler GetMetallicRoughnessSampler() const;
+
+  /**
+   * @brief Sets the 2D tangent-space normal map texture.
+   *
+   * @param[in] texture The normal texture handle, or an uninitialized handle to clear
+   */
+  void SetNormalTexture(Dali::Texture texture);
+
+  /**
+   * @brief Gets the 2D tangent-space normal map texture.
+   *
+   * @return The current normal texture handle, or an uninitialized handle if unset
+   */
+  Dali::Texture GetNormalTexture() const;
+
+  /**
+   * @brief Sets the sampler used when sampling the normal texture.
+   *
+   * @param[in] sampler The sampler handle, or an uninitialized handle to use default sampling
+   */
+  void SetNormalSampler(Dali::Sampler sampler);
+
+  /**
+   * @brief Gets the sampler used for the normal texture.
+   *
+   * @return The current normal sampler handle, or an uninitialized handle if unset
+   */
+  Dali::Sampler GetNormalSampler() const;
+
+  /**
+   * @brief Sets the scalar multiplier applied to the XY components of the sampled normal.
+   *
+   * @param[in] scale The normal scale factor (default is 1.0f)
+   */
+  void SetNormalScale(float scale);
+
+  /**
+   * @brief Gets the normal scale factor.
+   *
+   * @return The current normal scale factor
+   */
+  float GetNormalScale() const;
+
+  /**
+   * @brief Sets the 2D ambient occlusion texture (R channel).
+   *
+   * @param[in] texture The occlusion texture handle, or an uninitialized handle to clear
+   */
+  void SetOcclusionTexture(Dali::Texture texture);
+
+  /**
+   * @brief Gets the 2D ambient occlusion texture.
+   *
+   * @return The current occlusion texture handle, or an uninitialized handle if unset
+   */
+  Dali::Texture GetOcclusionTexture() const;
+
+  /**
+   * @brief Sets the sampler used when sampling the occlusion texture.
+   *
+   * @param[in] sampler The sampler handle, or an uninitialized handle to use default sampling
+   */
+  void SetOcclusionSampler(Dali::Sampler sampler);
+
+  /**
+   * @brief Gets the sampler used for the occlusion texture.
+   *
+   * @return The current occlusion sampler handle, or an uninitialized handle if unset
+   */
+  Dali::Sampler GetOcclusionSampler() const;
+
+  /**
+   * @brief Sets the ambient occlusion strength factor in [0, 1].
+   *
+   * @param[in] strength The occlusion strength factor (default is 1.0f)
+   */
+  void SetOcclusionStrength(float strength);
+
+  /**
+   * @brief Gets the ambient occlusion strength factor.
+   *
+   * @return The current occlusion strength factor
+   */
+  float GetOcclusionStrength() const;
+
+  /**
+   * @brief Sets the linear RGB emissive factor.
+   *
+   * @param[in] factor The RGB emissive factor (default is Dali::Vector3::ZERO)
+   */
+  void SetEmissiveFactor(const Dali::Vector3& factor);
+
+  /**
+   * @brief Gets the linear RGB emissive factor.
+   *
+   * @return The current RGB emissive factor
+   */
+  Dali::Vector3 GetEmissiveFactor() const;
+
+  /**
+   * @brief Sets the 2D emissive texture.
+   *
+   * @param[in] texture The emissive texture handle, or an uninitialized handle to clear
+   */
+  void SetEmissiveTexture(Dali::Texture texture);
+
+  /**
+   * @brief Gets the 2D emissive texture.
+   *
+   * @return The current emissive texture handle, or an uninitialized handle if unset
+   */
+  Dali::Texture GetEmissiveTexture() const;
+
+  /**
+   * @brief Sets the sampler used when sampling the emissive texture.
+   *
+   * @param[in] sampler The sampler handle, or an uninitialized handle to use default sampling
+   */
+  void SetEmissiveSampler(Dali::Sampler sampler);
+
+  /**
+   * @brief Gets the sampler used for the emissive texture.
+   *
+   * @return The current emissive sampler handle, or an uninitialized handle if unset
+   */
+  Dali::Sampler GetEmissiveSampler() const;
 
   /**
    * @brief Sets whether back-face culling is disabled so both sides of triangles are rendered.

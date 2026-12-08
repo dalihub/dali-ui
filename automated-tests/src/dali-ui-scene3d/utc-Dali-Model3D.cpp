@@ -15,7 +15,9 @@
  *
  */
 
+#include <dali-ui-scene3d/devel-api/model-components/material3d.h>
 #include <dali-ui-scene3d/devel-api/model-components/model-node3d.h>
+#include <dali-ui-scene3d/devel-api/model-components/model-primitive3d.h>
 #include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
@@ -25,8 +27,20 @@
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/public-api/actors/actor.h>
 #include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/images/pixel-data.h>
+#include <dali/public-api/images/pixel.h>
+#include <dali/public-api/math/vector2.h>
 #include <dali/public-api/math/vector3.h>
+#include <dali/public-api/math/vector4.h>
+#include <dali/public-api/object/property-map.h>
+#include <dali/public-api/rendering/geometry.h>
+#include <dali/public-api/rendering/renderer.h>
+#include <dali/public-api/rendering/shader.h>
+#include <dali/public-api/rendering/texture-set.h>
+#include <dali/public-api/rendering/texture.h>
+#include <dali/public-api/rendering/vertex-buffer.h>
 
+#include <cstdint>
 #include <utility>
 
 using namespace Dali;
@@ -45,6 +59,7 @@ void utc_dali_model3d_cleanup(void)
 namespace
 {
 constexpr const char* TRIANGLE_GLB_URL     = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* PBR_FULL_GLB_URL     = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/pbr-full-material.glb";
 constexpr const char* QUAD_GLTF_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-textured-quad.gltf";
 constexpr const char* TEST_RESOURCE_DIR    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR;
 constexpr const char* CORRUPT_GLB_URL      = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/corrupt.glb";
@@ -67,6 +82,78 @@ bool PumpAsyncLoad(UiTestApplication& application, int triggerCount = 1)
   application.SendNotification();
   application.Render();
   return triggered;
+}
+
+ModelNode3D FindFirstNodeWithPrimitive(Actor root)
+{
+  if(!root)
+  {
+    return ModelNode3D();
+  }
+  ModelNode3D node = ModelNode3D::DownCast(root);
+  if(node && node.GetModelPrimitiveCount() > 0u)
+  {
+    return node;
+  }
+  const uint32_t childCount = root.GetChildCount();
+  for(uint32_t i = 0u; i < childCount; ++i)
+  {
+    ModelNode3D found = FindFirstNodeWithPrimitive(root.GetChildAt(i));
+    if(found)
+    {
+      return found;
+    }
+  }
+  return ModelNode3D();
+}
+
+Geometry CreatePbrTriangleGeometry()
+{
+  struct Vertex
+  {
+    Vector3 position;
+    Vector3 normal;
+    Vector4 tangent;
+    Vector2 uv;
+  };
+
+  const Vertex vertices[3] = {
+    {Vector3(-0.5f, -0.5f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector2(0.0f, 0.0f)},
+    {Vector3(0.5f, -0.5f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector2(1.0f, 0.0f)},
+    {Vector3(0.0f, 0.5f, 0.0f), Vector3(0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector2(0.5f, 1.0f)},
+  };
+
+  Property::Map format;
+  format["aPosition"] = Property::VECTOR3;
+  format["aNormal"]   = Property::VECTOR3;
+  format["aTangent"]  = Property::VECTOR4;
+  format["aTexCoord"] = Property::VECTOR2;
+
+  VertexBuffer vertexBuffer = VertexBuffer::New(format);
+  vertexBuffer.SetData(vertices, 3u);
+
+  const uint16_t indices[3] = {0u, 1u, 2u};
+  Geometry       geometry   = Geometry::New();
+  geometry.AddVertexBuffer(vertexBuffer);
+  geometry.SetIndexBuffer(indices, 3u);
+  geometry.SetType(Geometry::TRIANGLES);
+  return geometry;
+}
+
+Texture CreateSolid2x2Texture(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
+{
+  auto* pixels = new uint8_t[16u];
+  for(uint32_t i = 0u; i < 4u; ++i)
+  {
+    pixels[i * 4u + 0u] = r;
+    pixels[i * 4u + 1u] = g;
+    pixels[i * 4u + 2u] = b;
+    pixels[i * 4u + 3u] = a;
+  }
+  PixelData pixelData = PixelData::New(pixels, 16u, 2u, 2u, Pixel::RGBA8888, PixelData::DELETE_ARRAY);
+  Texture   texture   = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, 2u, 2u);
+  texture.Upload(pixelData);
+  return texture;
 }
 } // namespace
 
@@ -381,6 +468,155 @@ int UtcDaliModel3DSoleObserverCancellationP(void)
   }
   Dali::Adaptor::Get().ProcessIdle();
   application.SendNotification();
+  END_TEST;
+}
+
+int UtcDaliModel3DLoadPbrFullMaterialGlbP(void)
+{
+  UiTestApplication  application;
+  SceneView          sceneView = SceneView::New();
+  ReadySignalTracker tracker;
+
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(PBR_FULL_GLB_URL);
+  DALI_TEST_CHECK(model);
+  DALI_TEST_CHECK(!model.IsResourceReady());
+
+  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+  {
+    ++tracker.count;
+    tracker.lastModel = readyModel;
+  });
+  sceneView.AddView3D(model);
+
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(tracker.lastModel == model);
+  DALI_TEST_CHECK(model.IsResourceReady());
+
+  ModelNode3D meshNode = FindFirstNodeWithPrimitive(model);
+  DALI_TEST_CHECK(meshNode);
+  DALI_TEST_EQUALS(meshNode.GetModelPrimitiveCount(), 1u, TEST_LOCATION);
+
+  ModelPrimitive3D primitive = meshNode.GetModelPrimitive(0u);
+  DALI_TEST_CHECK(primitive);
+
+  Material3D material = primitive.GetMaterial();
+  DALI_TEST_CHECK(material);
+  DALI_TEST_EQUALS(material.GetBaseColorFactor(), Vector4(0.8f, 0.4f, 0.2f, 1.0f), 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(material.GetMetallicFactor(), 0.75f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(material.GetRoughnessFactor(), 0.35f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(material.GetNormalScale(), 0.6f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(material.GetOcclusionStrength(), 0.85f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(material.GetEmissiveFactor(), Vector3(0.1f, 0.2f, 0.3f), 0.001f, TEST_LOCATION);
+
+  DALI_TEST_CHECK(material.GetBaseColorTexture());
+  DALI_TEST_CHECK(material.GetMetallicRoughnessTexture());
+  DALI_TEST_CHECK(material.GetNormalTexture());
+  DALI_TEST_CHECK(material.GetOcclusionTexture());
+  DALI_TEST_CHECK(material.GetEmissiveTexture());
+
+  DALI_TEST_EQUALS(meshNode.GetRendererCount(), 1u, TEST_LOCATION);
+  Renderer renderer = meshNode.GetRendererAt(0u);
+  DALI_TEST_CHECK(renderer);
+  DALI_TEST_CHECK(renderer.GetShader());
+
+  TextureSet textureSet = renderer.GetTextures();
+  DALI_TEST_CHECK(textureSet);
+  // 5 PBR textures (baseColor, metallicRoughness, normal, occlusion, emissive) + 3 IBL slots (BRDF, diffuse, specular) = 8 slots.
+  DALI_TEST_EQUALS(textureSet.GetTextureCount(), 8u, TEST_LOCATION);
+  for(uint32_t slot = 0u; slot < 8u; ++slot)
+  {
+    DALI_TEST_CHECK(textureSet.GetTexture(slot));
+  }
+  END_TEST;
+}
+
+int UtcDaliModel3DShaderKeyCachingP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  // Load a Model3D so its root ModelNode3D owns a shared ShaderManager.
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_CHECK(model.IsResourceReady());
+
+  ModelNode3D modelRoot = ModelNode3D::DownCast(model.GetChildAt(0u));
+  DALI_TEST_CHECK(modelRoot);
+
+  Geometry geometryA = CreatePbrTriangleGeometry();
+  Geometry geometryB = CreatePbrTriangleGeometry();
+
+  Texture baseTexA = CreateSolid2x2Texture(200u, 100u, 50u, 255u);
+  Texture baseTexB = CreateSolid2x2Texture(50u, 100u, 200u, 255u);
+
+  Material3D materialA = Material3D::New();
+  materialA.SetBaseColorTexture(baseTexA);
+  materialA.SetMetallicFactor(0.5f);
+
+  Material3D materialB = Material3D::New();
+  materialB.SetBaseColorTexture(baseTexB);
+  materialB.SetMetallicFactor(0.2f);
+
+  ModelPrimitive3D primitiveA = ModelPrimitive3D::New();
+  primitiveA.SetGeometry(geometryA);
+  primitiveA.SetMaterial(materialA);
+
+  ModelPrimitive3D primitiveB = ModelPrimitive3D::New();
+  primitiveB.SetGeometry(geometryB);
+  primitiveB.SetMaterial(materialB);
+
+  ModelNode3D nodeA = ModelNode3D::New();
+  nodeA.AddModelPrimitive(primitiveA);
+  ModelNode3D nodeB = ModelNode3D::New();
+  nodeB.AddModelPrimitive(primitiveB);
+
+  // Adding nodes under modelRoot propagates Model3D's shared ShaderManager to both.
+  modelRoot.Add(nodeA);
+  modelRoot.Add(nodeB);
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_EQUALS(nodeA.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(nodeB.GetRendererCount(), 1u, TEST_LOCATION);
+
+  Renderer rendererA = nodeA.GetRendererAt(0u);
+  Renderer rendererB = nodeB.GetRendererAt(0u);
+  DALI_TEST_CHECK(rendererA.GetShader());
+  DALI_TEST_CHECK(rendererB.GetShader());
+
+  // Identical PBR feature flags share the exact same cached Shader instance.
+  DALI_TEST_CHECK(rendererA.GetShader() == rendererB.GetShader());
+
+  // Adding a normal texture to materialB changes its ShaderKey -> distinct Shader.
+  Texture normalTex = CreateSolid2x2Texture(128u, 128u, 255u, 255u);
+  materialB.SetNormalTexture(normalTex);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(rendererA.GetShader() != rendererB.GetShader());
+
+  // Adding a normal texture to materialA restores matching ShaderKey -> same cached Shader.
+  materialA.SetNormalTexture(normalTex);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(rendererA.GetShader() == rendererB.GetShader());
+
+  // Adding an emissive texture to materialB changes its ShaderKey -> distinct Shader.
+  Texture emissiveTex = CreateSolid2x2Texture(255u, 128u, 0u, 255u);
+  materialB.SetEmissiveTexture(emissiveTex);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(rendererA.GetShader() != rendererB.GetShader());
+
+  // Removing the emissive texture from materialB restores matching ShaderKey -> same cached Shader.
+  materialB.SetEmissiveTexture(Texture());
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(rendererA.GetShader() == rendererB.GetShader());
   END_TEST;
 }
 

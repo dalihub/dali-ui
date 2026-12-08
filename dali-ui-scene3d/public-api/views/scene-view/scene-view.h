@@ -20,6 +20,7 @@
 // EXTERNAL INCLUDES
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali/public-api/animation/alpha-function.h>
+#include <dali/public-api/common/dali-string.h>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
@@ -135,6 +136,17 @@ public: // 3D Scene Management
    * @param[in] view3d The View3D to remove from the 3D scene
    */
   void RemoveView3D(Scene3D::View3D view3d);
+
+  /**
+   * @brief Sets the diffuse and specular Image-Based Lighting (IBL) environment map URLs for this SceneView.
+   *
+   * If either @p diffuseUrl or @p specularUrl is empty, IBL is reset to the default white fallback cubemap.
+   *
+   * @SINCE_3_0.4
+   * @param[in] diffuseUrl Path to the diffuse irradiance environment map image
+   * @param[in] specularUrl Path to the specular pre-filtered environment map image
+   */
+  void SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl);
 
 public: // Camera Management
   /**

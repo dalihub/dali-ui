@@ -24,6 +24,7 @@
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/camera-actor-devel.h>
 #include <dali/devel-api/actors/layer-devel.h>
+#include <dali/devel-api/adaptor-framework/async-task-manager.h>
 #include <dali/devel-api/adaptor-framework/image-loading-devel.h>
 #include <dali/devel-api/adaptor-framework/window-devel.h>
 #include <dali/devel-api/object/property-value-devel.h>
@@ -33,13 +34,17 @@
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/adaptor-framework/scene-holder-impl.h>
 #include <dali/integration-api/debug.h>
+#include <dali/integration-api/string-utils.h>
 #include <dali/public-api/common/dali-utility.h>
 #include <dali/public-api/math/math-utils.h>
 #include <dali/public-api/render-tasks/render-task-list.h>
 #include <algorithm>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/common/ibl-resource-manager.h>
 #include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
+#include <dali-ui-scene3d/internal/views/model3d/model3d-impl.h>
+#include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 
 using namespace Dali;
 
@@ -93,6 +98,8 @@ void ConvertFovFromHorizontalToVertical(float aspect, float& fov)
 
 SceneView::~SceneView()
 {
+  CancelIblLoadTasks();
+
   if(Dali::Adaptor::IsAvailable())
   {
     mSelectedCamera.SceneDisconnectedSignal().Disconnect(this, &SceneView::OnCameraDisconnected);
@@ -138,6 +145,7 @@ void SceneView::AddView3D(Scene3D::View3D view3d)
   if(view3d)
   {
     mRootLayer.Add(view3d);
+    PropagateIblToSubtree(view3d, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels());
   }
   else
   {
@@ -155,6 +163,65 @@ void SceneView::RemoveView3D(Scene3D::View3D view3d)
   {
     DALI_LOG_ERROR("Cannot remove an uninitialized View3D from SceneView.\n");
   }
+}
+
+void SceneView::SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl)
+{
+  const std::string diffuseStd  = Dali::Integration::ToStdString(diffuseUrl);
+  const std::string specularStd = Dali::Integration::ToStdString(specularUrl);
+
+  CancelIblLoadTasks();
+
+  if(diffuseStd.empty() || specularStd.empty())
+  {
+    mDiffuseIblUrl.clear();
+    mSpecularIblUrl.clear();
+    mDiffuseIblTexture.Reset();
+    mSpecularIblTexture.Reset();
+    mSpecularIblMipmapLevels = 1u;
+    mIblLoadPending          = false;
+    mIblDiffuseCompleted     = false;
+    mIblSpecularCompleted    = false;
+    PropagateIblToScene();
+    return;
+  }
+
+  mDiffuseIblUrl  = diffuseStd;
+  mSpecularIblUrl = specularStd;
+
+  if(!Self().GetProperty<bool>(Dali::Actor::Property::CONNECTED_TO_SCENE))
+  {
+    mIblLoadPending = true;
+    return;
+  }
+
+  mIblLoadPending = false;
+  StartIblLoad();
+}
+
+Dali::Texture SceneView::GetEffectiveDiffuseIblTexture() const
+{
+  if(mDiffuseIblTexture)
+  {
+    return mDiffuseIblTexture;
+  }
+  IblResourceManager iblManager = IblResourceManager::Get();
+  return iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+}
+
+Dali::Texture SceneView::GetEffectiveSpecularIblTexture() const
+{
+  if(mSpecularIblTexture)
+  {
+    return mSpecularIblTexture;
+  }
+  IblResourceManager iblManager = IblResourceManager::Get();
+  return iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+}
+
+uint32_t SceneView::GetEffectiveSpecularIblMipmapLevels() const
+{
+  return mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u;
 }
 
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
@@ -192,6 +259,180 @@ uint8_t SceneView::GetSceneMultiSamplingLevel() const
 {
   auto holder = mSceneHolder.GetHandle();
   return holder ? Dali::GetImplementation(holder).GetMultiSampledAntiAliasingLevel() : 0u;
+}
+
+void SceneView::CancelIblLoadTasks()
+{
+  if(Dali::Adaptor::IsAvailable())
+  {
+    if(mIblDiffuseLoadTask)
+    {
+      Dali::AsyncTaskManager::Get().RemoveTask(mIblDiffuseLoadTask);
+    }
+    if(mIblSpecularLoadTask)
+    {
+      Dali::AsyncTaskManager::Get().RemoveTask(mIblSpecularLoadTask);
+    }
+  }
+  mIblDiffuseLoadTask.Reset();
+  mIblSpecularLoadTask.Reset();
+}
+
+void SceneView::StartIblLoad()
+{
+  mIblDiffuseCompleted  = false;
+  mIblSpecularCompleted = false;
+
+  IblResourceManager iblManager = IblResourceManager::Get();
+
+  Dali::Texture cachedDiffuse;
+  uint32_t      cachedDiffuseMipmaps = 1u;
+  if(iblManager && iblManager.GetCachedCubeTexture(mDiffuseIblUrl, cachedDiffuse, cachedDiffuseMipmaps))
+  {
+    mDiffuseIblTexture   = cachedDiffuse;
+    mIblDiffuseCompleted = true;
+  }
+  else if(Dali::Adaptor::IsAvailable())
+  {
+    mIblDiffuseLoadTask = EnvironmentMapLoadTask::New(mDiffuseIblUrl, Dali::MakeCallback(this, &SceneView::OnIblDiffuseLoadFinished));
+    Dali::AsyncTaskManager::Get().AddTask(mIblDiffuseLoadTask);
+  }
+  else
+  {
+    mDiffuseIblTexture   = iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+    mIblDiffuseCompleted = true;
+  }
+
+  Dali::Texture cachedSpecular;
+  uint32_t      cachedSpecularMipmaps = 1u;
+  if(iblManager && iblManager.GetCachedCubeTexture(mSpecularIblUrl, cachedSpecular, cachedSpecularMipmaps))
+  {
+    mSpecularIblTexture      = cachedSpecular;
+    mSpecularIblMipmapLevels = (cachedSpecularMipmaps > 0u) ? cachedSpecularMipmaps : 1u;
+    mIblSpecularCompleted    = true;
+  }
+  else if(Dali::Adaptor::IsAvailable())
+  {
+    mIblSpecularLoadTask = EnvironmentMapLoadTask::New(mSpecularIblUrl, Dali::MakeCallback(this, &SceneView::OnIblSpecularLoadFinished));
+    Dali::AsyncTaskManager::Get().AddTask(mIblSpecularLoadTask);
+  }
+  else
+  {
+    mSpecularIblTexture      = iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+    mSpecularIblMipmapLevels = 1u;
+    mIblSpecularCompleted    = true;
+  }
+
+  if(mIblDiffuseCompleted && mIblSpecularCompleted)
+  {
+    PropagateIblToScene();
+  }
+}
+
+void SceneView::OnIblDiffuseLoadFinished(Dali::AsyncTaskPtr task)
+{
+  if(!task || task.Get() != mIblDiffuseLoadTask.Get())
+  {
+    return;
+  }
+
+  auto* loadTask = static_cast<EnvironmentMapLoadTask*>(task.Get());
+  mIblDiffuseLoadTask.Reset();
+
+  IblResourceManager iblManager = IblResourceManager::Get();
+  Dali::Texture      loadedTex;
+  if(loadTask->HasSucceeded())
+  {
+    loadedTex = loadTask->GetLoadedTexture();
+  }
+
+  if(loadedTex)
+  {
+    mDiffuseIblTexture = loadedTex;
+    if(iblManager)
+    {
+      iblManager.CacheCubeTexture(loadTask->GetUrl(), loadedTex, loadTask->GetMipmapLevels());
+    }
+  }
+  else
+  {
+    mDiffuseIblTexture = iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+  }
+
+  mIblDiffuseCompleted = true;
+  if(mIblDiffuseCompleted && mIblSpecularCompleted)
+  {
+    PropagateIblToScene();
+  }
+}
+
+void SceneView::OnIblSpecularLoadFinished(Dali::AsyncTaskPtr task)
+{
+  if(!task || task.Get() != mIblSpecularLoadTask.Get())
+  {
+    return;
+  }
+
+  auto* loadTask = static_cast<EnvironmentMapLoadTask*>(task.Get());
+  mIblSpecularLoadTask.Reset();
+
+  IblResourceManager iblManager = IblResourceManager::Get();
+  Dali::Texture      loadedTex;
+  if(loadTask->HasSucceeded())
+  {
+    loadedTex = loadTask->GetLoadedTexture();
+  }
+
+  if(loadedTex)
+  {
+    const uint32_t mipmapLevels = (loadTask->GetMipmapLevels() > 0u) ? loadTask->GetMipmapLevels() : 1u;
+    mSpecularIblTexture         = loadedTex;
+    mSpecularIblMipmapLevels    = mipmapLevels;
+    if(iblManager)
+    {
+      iblManager.CacheCubeTexture(loadTask->GetUrl(), loadedTex, mipmapLevels);
+    }
+  }
+  else
+  {
+    mSpecularIblTexture      = iblManager ? iblManager.GetEmptyCubeTextureWhiteRGB() : Dali::Texture();
+    mSpecularIblMipmapLevels = 1u;
+  }
+
+  mIblSpecularCompleted = true;
+  if(mIblDiffuseCompleted && mIblSpecularCompleted)
+  {
+    PropagateIblToScene();
+  }
+}
+
+void SceneView::PropagateIblToScene()
+{
+  if(!mRootLayer)
+  {
+    return;
+  }
+  PropagateIblToSubtree(mRootLayer, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels());
+}
+
+void SceneView::PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels)
+{
+  if(!root)
+  {
+    return;
+  }
+
+  Scene3D::Model3D model = Scene3D::Model3D::DownCast(root);
+  if(model)
+  {
+    GetImpl(model).SetImageBasedLightSource(diffuse, specular, specularMipmapLevels);
+  }
+
+  const uint32_t childCount = root.GetChildCount();
+  for(uint32_t i = 0u; i < childCount; ++i)
+  {
+    PropagateIblToSubtree(root.GetChildAt(i), diffuse, specular, specularMipmapLevels);
+  }
 }
 
 int32_t SceneView::Capture(Dali::CameraActor camera, const Vector2& size)
@@ -364,6 +605,12 @@ void SceneView::OnSceneConnection(int depth)
   }
 
   ViewImpl::OnSceneConnection(depth);
+
+  if(mIblLoadPending)
+  {
+    mIblLoadPending = false;
+    StartIblLoad();
+  }
 }
 
 void SceneView::OnSceneDisconnection()

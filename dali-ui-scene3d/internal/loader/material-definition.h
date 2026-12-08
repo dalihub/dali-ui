@@ -21,6 +21,7 @@
 #include <dali/public-api/common/dali-vector.h>
 #include <dali/public-api/images/pixel-buffer.h>
 #include <dali/public-api/math/matrix3.h>
+#include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
 #include <dali/public-api/rendering/sampler.h>
 #include <dali/public-api/rendering/sampling.h>
@@ -160,42 +161,74 @@ struct TextureDefinition
 };
 
 /**
- * @brief Holds decoded CPU PixelBuffer and main-thread GPU Texture/Sampler handles for a material.
+ * @brief Holds decoded CPU PixelBuffers and main-thread GPU Texture/Sampler handles for a material.
  */
 struct MaterialResource
 {
   Dali::PixelBuffer mBaseColorPixelBuffer;
   Dali::Texture     mBaseColorTexture;
   Dali::Sampler     mBaseColorSampler;
+
+  Dali::PixelBuffer mMetallicRoughnessPixelBuffer;
+  Dali::Texture     mMetallicRoughnessTexture;
+  Dali::Sampler     mMetallicRoughnessSampler;
+
+  Dali::PixelBuffer mNormalPixelBuffer;
+  Dali::Texture     mNormalTexture;
+  Dali::Sampler     mNormalSampler;
+
+  Dali::PixelBuffer mOcclusionPixelBuffer;
+  Dali::Texture     mOcclusionTexture;
+  Dali::Sampler     mOcclusionSampler;
+
+  Dali::PixelBuffer mEmissivePixelBuffer;
+  Dali::Texture     mEmissiveTexture;
+  Dali::Sampler     mEmissiveSampler;
 };
 
 /**
- * @brief Describes a glTF 2.0 material's BaseColor and alpha properties.
+ * @brief Describes a glTF 2.0 material's PBR metallic-roughness, normal, occlusion, emissive, and alpha properties.
  */
 struct MaterialDefinition
 {
   Dali::Vector4     mBaseColorFactor{Dali::Vector4::ONE};
   float             mMetallicFactor{1.0f};
   float             mRoughnessFactor{1.0f};
+  float             mNormalScale{1.0f};
+  float             mOcclusionStrength{1.0f};
+  Dali::Vector3     mEmissiveFactor{Dali::Vector3::ZERO};
   float             mAlphaCutoff{0.5f};
   MaterialAlphaMode mAlphaMode{MaterialAlphaMode::OPAQUE};
   bool              mDoubleSided{false};
+
   bool              mHasBaseColorTexture{false};
   TextureDefinition mBaseColorTexture;
 
+  bool              mHasMetallicRoughnessTexture{false};
+  TextureDefinition mMetallicRoughnessTexture;
+
+  bool              mHasNormalTexture{false};
+  TextureDefinition mNormalTexture;
+
+  bool              mHasOcclusionTexture{false};
+  TextureDefinition mOcclusionTexture;
+
+  bool              mHasEmissiveTexture{false};
+  TextureDefinition mEmissiveTexture;
+
   /**
-   * @brief Decodes the material's BaseColor image into @p outResource.mBaseColorPixelBuffer on a worker thread.
+   * @brief Decodes the material's texture images into @p outResource PixelBuffers on a worker thread.
    *
    * @param[in] resourceDirectoryUrl Directory path for resolving external image URIs
-   * @param[out] outResource Destination MaterialResource receiving decoded PixelBuffer
+   * @param[out] outResource Destination MaterialResource receiving decoded PixelBuffers
    * @return True on success, false if image decoding failed
    */
   bool LoadRaw(const std::string& resourceDirectoryUrl, MaterialResource& outResource) const;
 
   /**
-   * @brief Uploads decoded PixelBuffer to a Dali::Texture and creates a Dali::Sampler on the main thread.
+   * @brief Uploads decoded PixelBuffers to Dali::Texture handles and creates Dali::Sampler handles on the main thread.
    *
-   * @param[in,out] inOutResource MaterialResource whose PixelBuffer is converted and uploaded to GPU handles
+   * @param[in,out] inOutResource MaterialResource whose PixelBuffers are converted and uploaded to GPU handles
    */
   void LoadGpu(MaterialResource& inOutResource) const;
 };

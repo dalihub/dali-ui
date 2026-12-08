@@ -17,13 +17,17 @@
 
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 #include <dali-ui-foundation/public-api/views/view.h>
+#include <dali-ui-scene3d/devel-api/model-components/model-node3d.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali-ui/ui-event-thread-callback.h>
 #include <dali/devel-api/actors/camera-actor-devel.h>
 #include <dali/devel-api/adaptor-framework/window-devel.h>
 #include <dali/devel-api/object/type-registry.h>
+#include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/public-api/actors/actor.h>
 #include <dali/public-api/actors/camera-actor.h>
 #include <dali/public-api/common/dali-vector.h>
@@ -31,7 +35,12 @@
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/render-tasks/render-task-list.h>
 #include <dali/public-api/render-tasks/render-task.h>
+#include <dali/public-api/rendering/renderer.h>
+#include <dali/public-api/rendering/texture-set.h>
+#include <dali/public-api/rendering/texture.h>
 
+#include <cmath>
+#include <cstdint>
 #include <utility>
 
 namespace Dali::DevelWindow
@@ -58,9 +67,145 @@ void utc_dali_scene_view_cleanup(void)
 
 namespace
 {
+constexpr const char* TRIANGLE_GLB_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* CUBEMAP_4X3_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
+constexpr const char* CUBEMAP_6X1_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
+constexpr const char* CUBEMAP_3X4_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
+constexpr const char* CUBEMAP_1X6_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
+constexpr const char* EQUIRECT_2X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
+
 CameraActor GetUnderlyingCamera(Camera3D camera)
 {
   return CameraActor::DownCast(camera.GetChildAt(0u));
+}
+
+Renderer FindFirstRenderer(Actor root)
+{
+  if(!root)
+  {
+    return Renderer();
+  }
+  if(root.GetRendererCount() > 0u)
+  {
+    return root.GetRendererAt(0u);
+  }
+  const uint32_t childCount = root.GetChildCount();
+  for(uint32_t i = 0u; i < childCount; ++i)
+  {
+    Renderer found = FindFirstRenderer(root.GetChildAt(i));
+    if(found)
+    {
+      return found;
+    }
+  }
+  return Renderer();
+}
+
+float GetRendererMaxLod(Renderer renderer)
+{
+  if(!renderer)
+  {
+    return -1.0f;
+  }
+  const Property::Index index = renderer.GetPropertyIndex("uMaxLOD");
+  if(index == Property::INVALID_INDEX)
+  {
+    return -1.0f;
+  }
+  return renderer.GetProperty<float>(index);
+}
+
+Texture GetIblDiffuseTexture(Renderer renderer)
+{
+  if(!renderer)
+  {
+    return Texture();
+  }
+  TextureSet textureSet = renderer.GetTextures();
+  if(!textureSet)
+  {
+    return Texture();
+  }
+  const uint32_t count = textureSet.GetTextureCount();
+  // IBL slots are appended last: [base+0]=BRDF, [base+1]=diffuse, [base+2]=specular.
+  return (count >= 3u) ? textureSet.GetTexture(count - 2u) : Texture();
+}
+
+Texture GetIblSpecularTexture(Renderer renderer)
+{
+  if(!renderer)
+  {
+    return Texture();
+  }
+  TextureSet textureSet = renderer.GetTextures();
+  if(!textureSet)
+  {
+    return Texture();
+  }
+  const uint32_t count = textureSet.GetTextureCount();
+  return (count >= 3u) ? textureSet.GetTexture(count - 1u) : Texture();
+}
+
+bool PumpUntilModelReady(UiTestApplication& application, Model3D model, int maxAttempts = 10)
+{
+  for(int attempt = 0; attempt < maxAttempts; ++attempt)
+  {
+    if(model.IsResourceReady())
+    {
+      application.SendNotification();
+      application.Render();
+      return true;
+    }
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    if(model.IsResourceReady())
+    {
+      return true;
+    }
+    Test::WaitForEventThreadTrigger(1, 5);
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+  }
+  return model.IsResourceReady();
+}
+
+bool PumpUntilIblMatches(UiTestApplication& application, Renderer renderer, float expectedMaxLod, uint32_t expectedDiffuseSize, uint32_t expectedSpecularSize, int maxAttempts = 10)
+{
+  auto matches = [&]() -> bool
+  {
+    Texture diffuse  = GetIblDiffuseTexture(renderer);
+    Texture specular = GetIblSpecularTexture(renderer);
+    if(!diffuse || !specular)
+    {
+      return false;
+    }
+    const float maxLod = GetRendererMaxLod(renderer);
+    return std::fabs(maxLod - expectedMaxLod) < 0.001f &&
+           diffuse.GetWidth() == expectedDiffuseSize &&
+           specular.GetWidth() == expectedSpecularSize;
+  };
+
+  for(int attempt = 0; attempt < maxAttempts; ++attempt)
+  {
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    if(matches())
+    {
+      return true;
+    }
+    Test::WaitForEventThreadTrigger(1, 5);
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    if(matches())
+    {
+      return true;
+    }
+  }
+  return matches();
 }
 } // namespace
 
@@ -369,6 +514,191 @@ int UtcDaliSceneViewTransitionOrthographicAndProjectionDirectionP(void)
   application.Render(100);
   application.SendNotification();
   DALI_TEST_CHECK(sceneView.GetCamera() == orthoHorizontal);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceOnSceneP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  int     readyCount = 0;
+  Model3D model      = Model3D::New(TRIANGLE_GLB_URL);
+  model.ResourceReadySignal().Connect(&application, [&readyCount](Model3D)
+  {
+    ++readyCount;
+  });
+  sceneView.AddView3D(model);
+
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+  DALI_TEST_EQUALS(readyCount, 1, TEST_LOCATION);
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+
+  // Initially uses 1x1x6 white dummy cubemap fallback (uMaxLOD == 1.0f).
+  DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+
+  // Load 4x3 cubemap (4x4 faces) as diffuse and 2:1 equirectangular (8x8 faces, 4 mip levels) as specular.
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+
+  // Applying IBL must not re-emit Model3D::ResourceReadySignal.
+  DALI_TEST_EQUALS(readyCount, 1, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceEmptyResetP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+
+  // Load valid IBL maps first.
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+
+  // Reset with ("", "") -> fallback 1x1x6 dummy cubemap, uMaxLOD == 1.0f.
+  sceneView.SetImageBasedLightSource("", "");
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+
+  // Reload and reset with (diffuseUrl, "").
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, "");
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+
+  // Reload and reset with ("", specularUrl).
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+
+  sceneView.SetImageBasedLightSource("", EQUIRECT_2X1_URL);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceOffSceneDeferP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+
+  // Set IBL while SceneView is OffScene -> URLs stored, loading deferred until OnSceneConnection().
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+
+  // Connect SceneView to the window -> triggers deferred IBL load and propagation.
+  application.GetWindow().Add(sceneView);
+  application.SendNotification();
+  application.Render();
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourcePropagationOrderP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  // 1. AddView3D BEFORE SetImageBasedLightSource.
+  Model3D modelBefore = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(modelBefore);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, modelBefore));
+
+  Renderer rendererBefore = FindFirstRenderer(modelBefore);
+  DALI_TEST_CHECK(rendererBefore);
+
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, rendererBefore, 4.0f, 4u, 8u));
+
+  // 2. AddView3D AFTER SetImageBasedLightSource has completed.
+  Model3D modelAfter = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(modelAfter);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, modelAfter));
+
+  Renderer rendererAfter = FindFirstRenderer(modelAfter);
+  DALI_TEST_CHECK(rendererAfter);
+  DALI_TEST_EQUALS(GetRendererMaxLod(rendererAfter), 4.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(rendererAfter).GetWidth(), 4u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(rendererAfter).GetWidth(), 8u, TEST_LOCATION);
+
+  // 3. Nested View3D subtree containing a Model3D.
+  View3D  outerView   = Camera3D::New();
+  View3D  innerView   = Camera3D::New();
+  Model3D nestedModel = Model3D::New(TRIANGLE_GLB_URL);
+  innerView.Add(nestedModel);
+  outerView.Add(innerView);
+  sceneView.AddView3D(outerView);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, nestedModel));
+
+  Renderer rendererNested = FindFirstRenderer(nestedModel);
+  DALI_TEST_CHECK(rendererNested);
+  DALI_TEST_EQUALS(GetRendererMaxLod(rendererNested), 4.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(rendererNested).GetWidth(), 4u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(rendererNested).GetWidth(), 8u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceRapidReinvocationP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+
+  // Rapidly re-invoke SetImageBasedLightSource back-to-back; final request (4x4 specular -> uMaxLOD 3.0f) must win.
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_3X4_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_1X6_URL, CUBEMAP_6X1_URL);
+
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 4u));
+
+  // Rapidly start another async load and immediately reset with empty strings -> must stay reset without stale overwrite.
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource("", "");
+
+  Dali::Adaptor::Get().ProcessIdle();
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
   END_TEST;
 }
 

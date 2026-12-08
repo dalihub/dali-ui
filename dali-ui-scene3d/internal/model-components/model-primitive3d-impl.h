@@ -24,6 +24,8 @@
 #include <dali/public-api/rendering/renderer.h>
 #include <dali/public-api/rendering/shader.h>
 #include <dali/public-api/rendering/texture-set.h>
+#include <dali/public-api/rendering/texture.h>
+#include <cstdint>
 #include <vector>
 
 // INTERNAL INCLUDES
@@ -95,6 +97,24 @@ public:
   void SetShaderManager(ShaderManagerPtr shaderManager);
 
   /**
+   * @brief Records which vertex attributes are present on the primitive's geometry.
+   *
+   * @param[in] hasNormals True if the geometry provides aNormal
+   * @param[in] hasTexCoords True if the geometry provides aTexCoord
+   * @param[in] hasTangents True if the geometry provides aTangent
+   */
+  void SetMeshAttributes(bool hasNormals, bool hasTexCoords, bool hasTangents);
+
+  /**
+   * @brief Updates the diffuse and specular IBL cubemap textures bound to this primitive's renderer without recompiling shaders.
+   *
+   * @param[in] diffuse Diffuse irradiance cubemap texture
+   * @param[in] specular Specular pre-filtered cubemap texture
+   * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   */
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+
+  /**
    * @brief Registers an observer to be notified when this primitive's Renderer changes.
    *
    * @param[in] observer Observer pointer to add
@@ -152,6 +172,13 @@ private:
   Dali::TextureSet                           mTextureSet{};
   ShaderManagerPtr                           mShaderManager{};
   std::vector<ModelPrimitiveModifyObserver*> mObservers{};
+  bool                                       mHasNormals{true};
+  bool                                       mHasTexCoords{true};
+  bool                                       mHasTangents{false};
+  Dali::Texture                              mDiffuseIblTexture{};
+  Dali::Texture                              mSpecularIblTexture{};
+  uint32_t                                   mSpecularIblMipmapLevels{1u};
+  uint32_t                                   mIblBaseSlot{0u};
 };
 
 /**

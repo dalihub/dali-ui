@@ -266,6 +266,22 @@ struct TextureInfo
 };
 
 /**
+ * @brief glTF 2.0 normalTextureInfo reference with normal scale factor.
+ */
+struct NormalTextureInfo : public TextureInfo
+{
+  float mScale{1.0f};
+};
+
+/**
+ * @brief glTF 2.0 occlusionTextureInfo reference with occlusion strength factor.
+ */
+struct OcclusionTextureInfo : public TextureInfo
+{
+  float mStrength{1.0f};
+};
+
+/**
  * @brief glTF 2.0 material descriptor (PBR metallic-roughness + alpha settings).
  */
 struct Material
@@ -277,12 +293,17 @@ struct Material
   {
     Dali::Vector4 mBaseColorFactor{Dali::Vector4::ONE};
     TextureInfo   mBaseColorTexture;
+    TextureInfo   mMetallicRoughnessTexture;
     float         mMetallicFactor{1.0f};
     float         mRoughnessFactor{1.0f};
   };
 
   std::string_view     mName;
   PbrMetallicRoughness mPbrMetallicRoughness;
+  NormalTextureInfo    mNormalTexture;
+  OcclusionTextureInfo mOcclusionTexture;
+  TextureInfo          mEmissiveTexture;
+  Dali::Vector3        mEmissiveFactor{Dali::Vector3::ZERO};
   MaterialAlphaMode    mAlphaMode{MaterialAlphaMode::OPAQUE};
   float                mAlphaCutoff{0.5f};
   bool                 mDoubleSided{false};

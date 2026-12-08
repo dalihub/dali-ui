@@ -32,6 +32,9 @@
 #include <dali-ui-scene3d/internal/common/model-cache-manager.h>
 #include <dali-ui-scene3d/internal/model-components/material3d-impl.h>
 #include <dali-ui-scene3d/internal/model-components/model-node3d-impl.h>
+#include <dali-ui-scene3d/internal/model-components/model-primitive3d-impl.h>
+#include <dali-ui-scene3d/internal/views/scene-view/scene-view-impl.h>
+#include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 
 using Dali::Integration::ToDaliString;
 using Dali::Integration::ToStdString;
@@ -57,6 +60,11 @@ Scene3D::Material3D CreateMaterialFromEntry(const Loader::ResourceBundle::Materi
   Scene3D::Material3D               material = Scene3D::Material3D::New();
 
   material.SetBaseColorFactor(matDef.mBaseColorFactor);
+  material.SetMetallicFactor(matDef.mMetallicFactor);
+  material.SetRoughnessFactor(matDef.mRoughnessFactor);
+  material.SetNormalScale(matDef.mNormalScale);
+  material.SetOcclusionStrength(matDef.mOcclusionStrength);
+  material.SetEmissiveFactor(matDef.mEmissiveFactor);
   material.SetDoubleSidedEnabled(matDef.mDoubleSided);
   material.SetAlphaCutoff(matDef.mAlphaCutoff);
 
@@ -83,6 +91,58 @@ Scene3D::Material3D CreateMaterialFromEntry(const Loader::ResourceBundle::Materi
     if(matDef.mBaseColorTexture.mHasTransform)
     {
       GetImpl(material).SetBaseColorTextureTransform(matDef.mBaseColorTexture.mTransform, true);
+    }
+  }
+
+  if(matDef.mHasMetallicRoughnessTexture && matRes.mMetallicRoughnessTexture)
+  {
+    material.SetMetallicRoughnessTexture(matRes.mMetallicRoughnessTexture);
+    if(matRes.mMetallicRoughnessSampler)
+    {
+      material.SetMetallicRoughnessSampler(matRes.mMetallicRoughnessSampler);
+    }
+    if(matDef.mMetallicRoughnessTexture.mHasTransform)
+    {
+      GetImpl(material).SetMetallicRoughnessTextureTransform(matDef.mMetallicRoughnessTexture.mTransform, true);
+    }
+  }
+
+  if(matDef.mHasNormalTexture && matRes.mNormalTexture)
+  {
+    material.SetNormalTexture(matRes.mNormalTexture);
+    if(matRes.mNormalSampler)
+    {
+      material.SetNormalSampler(matRes.mNormalSampler);
+    }
+    if(matDef.mNormalTexture.mHasTransform)
+    {
+      GetImpl(material).SetNormalTextureTransform(matDef.mNormalTexture.mTransform, true);
+    }
+  }
+
+  if(matDef.mHasOcclusionTexture && matRes.mOcclusionTexture)
+  {
+    material.SetOcclusionTexture(matRes.mOcclusionTexture);
+    if(matRes.mOcclusionSampler)
+    {
+      material.SetOcclusionSampler(matRes.mOcclusionSampler);
+    }
+    if(matDef.mOcclusionTexture.mHasTransform)
+    {
+      GetImpl(material).SetOcclusionTextureTransform(matDef.mOcclusionTexture.mTransform, true);
+    }
+  }
+
+  if(matDef.mHasEmissiveTexture && matRes.mEmissiveTexture)
+  {
+    material.SetEmissiveTexture(matRes.mEmissiveTexture);
+    if(matRes.mEmissiveSampler)
+    {
+      material.SetEmissiveSampler(matRes.mEmissiveSampler);
+    }
+    if(matDef.mEmissiveTexture.mHasTransform)
+    {
+      GetImpl(material).SetEmissiveTextureTransform(matDef.mEmissiveTexture.mTransform, true);
     }
   }
 
@@ -128,7 +188,8 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
       continue;
     }
 
-    const Dali::Geometry& geometry = resources.mMeshes[renderable.mMeshIdx].gpuGeometry.geometry;
+    const Loader::MeshGeometry& meshGeometry = resources.mMeshes[renderable.mMeshIdx].gpuGeometry;
+    const Dali::Geometry&       geometry     = meshGeometry.geometry;
     if(!geometry)
     {
       continue;
@@ -149,6 +210,7 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
     }
 
     Scene3D::ModelPrimitive3D primitive = Scene3D::ModelPrimitive3D::New();
+    GetImpl(primitive).SetMeshAttributes(meshGeometry.hasNormals, meshGeometry.hasTexCoords, meshGeometry.hasTangents);
     node.AddModelPrimitive(primitive);
     primitive.SetGeometry(geometry);
     primitive.SetMaterial(material);
@@ -235,6 +297,19 @@ Scene3D::ModelNode3D Model3D::GetModelRoot() const
   return mModelRoot;
 }
 
+void Model3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels)
+{
+  mDiffuseIblTexture       = diffuse;
+  mSpecularIblTexture      = specular;
+  mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
+  mHasIbl                  = true;
+
+  if(mModelRoot)
+  {
+    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
+  }
+}
+
 void Model3D::OnInitialize()
 {
   View3D::OnInitialize();
@@ -250,6 +325,26 @@ void Model3D::OnInitialize()
     {
       mLoadId = cacheManager.RequestModelLoad(ToDaliString(mModelUrl), ToDaliString(mResourceDirectoryUrl), this, mCacheKey);
     }
+  }
+}
+
+void Model3D::OnSceneConnection(int32_t depth)
+{
+  View3D::OnSceneConnection(depth);
+
+  Actor parent = Self().GetParent();
+  while(parent)
+  {
+    Scene3D::SceneView sceneView = Scene3D::SceneView::DownCast(parent);
+    if(sceneView)
+    {
+      const Internal::SceneView& sceneViewImpl = GetImpl(sceneView);
+      SetImageBasedLightSource(sceneViewImpl.GetEffectiveDiffuseIblTexture(),
+                               sceneViewImpl.GetEffectiveSpecularIblTexture(),
+                               sceneViewImpl.GetEffectiveSpecularIblMipmapLevels());
+      break;
+    }
+    parent = parent.GetParent();
   }
 }
 
@@ -318,6 +413,11 @@ void Model3D::InstantiateModelTree(const CachedModel& cachedModel)
     {
       mModelRoot.Add(rootNode);
     }
+  }
+
+  if(mHasIbl && mModelRoot)
+  {
+    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels);
   }
 
   Vector3 aabbMin = Vector3::ZERO;

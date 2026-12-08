@@ -18,6 +18,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/public-api/rendering/texture.h>
 #include <cstdint>
 #include <vector>
 
@@ -71,6 +72,15 @@ public:
   void SetShaderManager(ShaderManagerPtr shaderManager);
 
   /**
+   * @brief Propagates IBL textures and specular mipmap level count to this node's primitives and child ModelNode3D nodes.
+   *
+   * @param[in] diffuse Diffuse irradiance cubemap texture
+   * @param[in] specular Specular pre-filtered cubemap texture
+   * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   */
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+
+  /**
    * @copydoc Internal::View3D::OnInitialize()
    */
   void OnInitialize() override;
@@ -110,6 +120,10 @@ private:
 private:
   std::vector<Scene3D::ModelPrimitive3D> mPrimitives{};
   ShaderManagerPtr                       mShaderManager{};
+  Dali::Texture                          mDiffuseIblTexture{};
+  Dali::Texture                          mSpecularIblTexture{};
+  uint32_t                               mSpecularIblMipmapLevels{1u};
+  bool                                   mHasIbl{false};
 };
 
 /**

@@ -20,12 +20,14 @@
 // EXTERNAL INCLUDES
 #include <dali/public-api/common/intrusive-ptr.h>
 #include <dali/public-api/math/matrix3.h>
+#include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
 #include <dali/public-api/object/base-object.h>
 #include <dali/public-api/rendering/renderer.h>
 #include <dali/public-api/rendering/sampler.h>
 #include <dali/public-api/rendering/texture-set.h>
 #include <dali/public-api/rendering/texture.h>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -114,6 +116,224 @@ public:
   bool HasBaseColorTextureTransform() const;
 
   /**
+   * @copydoc Scene3D::Material3D::SetMetallicFactor()
+   */
+  void SetMetallicFactor(float factor);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetMetallicFactor()
+   */
+  float GetMetallicFactor() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetRoughnessFactor()
+   */
+  void SetRoughnessFactor(float factor);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetRoughnessFactor()
+   */
+  float GetRoughnessFactor() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetMetallicRoughnessTexture()
+   */
+  void SetMetallicRoughnessTexture(Dali::Texture texture);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetMetallicRoughnessTexture()
+   */
+  Dali::Texture GetMetallicRoughnessTexture() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetMetallicRoughnessSampler()
+   */
+  void SetMetallicRoughnessSampler(Dali::Sampler sampler);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetMetallicRoughnessSampler()
+   */
+  Dali::Sampler GetMetallicRoughnessSampler() const;
+
+  /**
+   * @brief Sets the optional KHR_texture_transform UV matrix for the metallic-roughness texture.
+   *
+   * @param[in] transform 3x3 UV transformation matrix
+   * @param[in] hasTransform True if a non-identity UV transform should be applied
+   */
+  void SetMetallicRoughnessTextureTransform(const Matrix3& transform, bool hasTransform);
+
+  /**
+   * @brief Gets the UV transformation matrix for the metallic-roughness texture.
+   *
+   * @return The 3x3 UV transformation matrix
+   */
+  const Matrix3& GetMetallicRoughnessTextureTransform() const;
+
+  /**
+   * @brief Queries whether a UV transformation matrix is active on the metallic-roughness texture.
+   *
+   * @return True if a UV transform is active
+   */
+  bool HasMetallicRoughnessTextureTransform() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetNormalTexture()
+   */
+  void SetNormalTexture(Dali::Texture texture);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetNormalTexture()
+   */
+  Dali::Texture GetNormalTexture() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetNormalSampler()
+   */
+  void SetNormalSampler(Dali::Sampler sampler);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetNormalSampler()
+   */
+  Dali::Sampler GetNormalSampler() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetNormalScale()
+   */
+  void SetNormalScale(float scale);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetNormalScale()
+   */
+  float GetNormalScale() const;
+
+  /**
+   * @brief Sets the optional KHR_texture_transform UV matrix for the normal texture.
+   *
+   * @param[in] transform 3x3 UV transformation matrix
+   * @param[in] hasTransform True if a non-identity UV transform should be applied
+   */
+  void SetNormalTextureTransform(const Matrix3& transform, bool hasTransform);
+
+  /**
+   * @brief Gets the UV transformation matrix for the normal texture.
+   *
+   * @return The 3x3 UV transformation matrix
+   */
+  const Matrix3& GetNormalTextureTransform() const;
+
+  /**
+   * @brief Queries whether a UV transformation matrix is active on the normal texture.
+   *
+   * @return True if a UV transform is active
+   */
+  bool HasNormalTextureTransform() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetOcclusionTexture()
+   */
+  void SetOcclusionTexture(Dali::Texture texture);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetOcclusionTexture()
+   */
+  Dali::Texture GetOcclusionTexture() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetOcclusionSampler()
+   */
+  void SetOcclusionSampler(Dali::Sampler sampler);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetOcclusionSampler()
+   */
+  Dali::Sampler GetOcclusionSampler() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetOcclusionStrength()
+   */
+  void SetOcclusionStrength(float strength);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetOcclusionStrength()
+   */
+  float GetOcclusionStrength() const;
+
+  /**
+   * @brief Sets the optional KHR_texture_transform UV matrix for the occlusion texture.
+   *
+   * @param[in] transform 3x3 UV transformation matrix
+   * @param[in] hasTransform True if a non-identity UV transform should be applied
+   */
+  void SetOcclusionTextureTransform(const Matrix3& transform, bool hasTransform);
+
+  /**
+   * @brief Gets the UV transformation matrix for the occlusion texture.
+   *
+   * @return The 3x3 UV transformation matrix
+   */
+  const Matrix3& GetOcclusionTextureTransform() const;
+
+  /**
+   * @brief Queries whether a UV transformation matrix is active on the occlusion texture.
+   *
+   * @return True if a UV transform is active
+   */
+  bool HasOcclusionTextureTransform() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetEmissiveFactor()
+   */
+  void SetEmissiveFactor(const Dali::Vector3& factor);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetEmissiveFactor()
+   */
+  Dali::Vector3 GetEmissiveFactor() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetEmissiveTexture()
+   */
+  void SetEmissiveTexture(Dali::Texture texture);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetEmissiveTexture()
+   */
+  Dali::Texture GetEmissiveTexture() const;
+
+  /**
+   * @copydoc Scene3D::Material3D::SetEmissiveSampler()
+   */
+  void SetEmissiveSampler(Dali::Sampler sampler);
+
+  /**
+   * @copydoc Scene3D::Material3D::GetEmissiveSampler()
+   */
+  Dali::Sampler GetEmissiveSampler() const;
+
+  /**
+   * @brief Sets the optional KHR_texture_transform UV matrix for the emissive texture.
+   *
+   * @param[in] transform 3x3 UV transformation matrix
+   * @param[in] hasTransform True if a non-identity UV transform should be applied
+   */
+  void SetEmissiveTextureTransform(const Matrix3& transform, bool hasTransform);
+
+  /**
+   * @brief Gets the UV transformation matrix for the emissive texture.
+   *
+   * @return The 3x3 UV transformation matrix
+   */
+  const Matrix3& GetEmissiveTextureTransform() const;
+
+  /**
+   * @brief Queries whether a UV transformation matrix is active on the emissive texture.
+   *
+   * @return True if a UV transform is active
+   */
+  bool HasEmissiveTextureTransform() const;
+
+  /**
    * @copydoc Scene3D::Material3D::SetDoubleSidedEnabled()
    */
   void SetDoubleSidedEnabled(bool enabled);
@@ -149,6 +369,19 @@ public:
    * @return The ShaderKey for ShaderManager::ProduceShader()
    */
   ShaderKey GetShaderKey() const;
+
+  /**
+   * @brief Populates @p textureSet with this material's active 2D textures and samplers in canonical PBR order.
+   *
+   * When @p hasTexCoord is false, zero material 2D textures are bound and 0 is returned so IBL textures
+   * start at slot 0. Otherwise active textures are bound in order: BaseColor, MetallicRoughness, Normal,
+   * Occlusion, Emissive.
+   *
+   * @param[in,out] textureSet Destination Dali::TextureSet
+   * @param[in] hasTexCoord Whether the target geometry provides texture coordinates
+   * @return Number of texture slots bound (base slot index for subsequent IBL textures)
+   */
+  uint32_t PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord = true) const;
 
   /**
    * @brief Creates a Dali::TextureSet configured with this material's textures and samplers.
@@ -214,10 +447,31 @@ private:
   Dali::Texture                  mBaseColorTexture{};
   Dali::Sampler                  mBaseColorSampler{};
   Matrix3                        mBaseColorTexCoordTransform{Matrix3::IDENTITY};
+  float                          mMetallicFactor{1.0f};
+  float                          mRoughnessFactor{1.0f};
+  Dali::Texture                  mMetallicRoughnessTexture{};
+  Dali::Sampler                  mMetallicRoughnessSampler{};
+  Matrix3                        mMetallicRoughnessTexCoordTransform{Matrix3::IDENTITY};
+  Dali::Texture                  mNormalTexture{};
+  Dali::Sampler                  mNormalSampler{};
+  Matrix3                        mNormalTexCoordTransform{Matrix3::IDENTITY};
+  float                          mNormalScale{1.0f};
+  Dali::Texture                  mOcclusionTexture{};
+  Dali::Sampler                  mOcclusionSampler{};
+  Matrix3                        mOcclusionTexCoordTransform{Matrix3::IDENTITY};
+  float                          mOcclusionStrength{1.0f};
+  Dali::Vector3                  mEmissiveFactor{Dali::Vector3::ZERO};
+  Dali::Texture                  mEmissiveTexture{};
+  Dali::Sampler                  mEmissiveSampler{};
+  Matrix3                        mEmissiveTexCoordTransform{Matrix3::IDENTITY};
   float                          mAlphaCutoff{0.5f};
   Scene3D::Material3D::AlphaMode mAlphaMode{Scene3D::Material3D::AlphaMode::OPAQUE};
   bool                           mDoubleSidedEnabled{false};
   bool                           mHasBaseColorTextureTransform{false};
+  bool                           mHasMetallicRoughnessTextureTransform{false};
+  bool                           mHasNormalTextureTransform{false};
+  bool                           mHasOcclusionTextureTransform{false};
+  bool                           mHasEmissiveTextureTransform{false};
   bool                           mObserverNotifying{false};
   ObserverList                   mObservers{};
 };

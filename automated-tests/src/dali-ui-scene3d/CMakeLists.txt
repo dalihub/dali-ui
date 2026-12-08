@@ -10,6 +10,7 @@ SET(TC_SOURCES
     utc-Dali-ModelPrimitive3D.cpp
     utc-Dali-ModelNode3D.cpp
     utc-Dali-Model3D.cpp
+    utc-Dali-EnvironmentMapLoader.cpp
 )
 
 SET(TC_SOURCE_LIST ${TC_SOURCES})

@@ -23,6 +23,10 @@
 #include <locale>
 #include <sstream>
 #include <string>
+#include <string_view>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/graphics/builtin-shader-extern-gen.h>
 
 using Dali::Integration::ToDaliStringView;
 
@@ -30,98 +34,166 @@ namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 namespace
 {
-std::string BuildVertexShaderSource(const ShaderKey& key)
+constexpr std::string_view VERSION_TAG = "//@version 100\n";
+
+ShaderKey NormalizeShaderKey(ShaderKey key)
+{
+  if(!key.hasTexCoord)
+  {
+    key.hasBaseColorTexture           = false;
+    key.hasBaseColorTransform         = false;
+    key.hasMetallicRoughnessTexture   = false;
+    key.hasMetallicRoughnessTransform = false;
+    key.hasNormalTexture              = false;
+    key.hasNormalTransform            = false;
+    key.hasOcclusionTexture           = false;
+    key.hasOcclusionTransform         = false;
+    key.hasEmissiveTexture            = false;
+    key.hasEmissiveTransform          = false;
+  }
+
+  if(!key.hasBaseColorTexture)
+  {
+    key.hasBaseColorTransform = false;
+  }
+  if(!key.hasMetallicRoughnessTexture)
+  {
+    key.hasMetallicRoughnessTransform = false;
+  }
+  if(!key.hasNormalTexture)
+  {
+    key.hasNormalTransform = false;
+  }
+  if(!key.hasOcclusionTexture)
+  {
+    key.hasOcclusionTransform = false;
+  }
+  if(!key.hasEmissiveTexture)
+  {
+    key.hasEmissiveTransform = false;
+  }
+  if(!key.hasNormal)
+  {
+    key.hasTangent = false;
+  }
+
+  return key;
+}
+
+std::string BuildDefinesBlock(const ShaderKey& key)
 {
   std::ostringstream oss;
   oss.imbue(std::locale::classic());
-  oss << "//@name scene3d-base-color.vert\n\n"
-      << "//@version 100\n\n"
-      << "precision highp float;\n\n"
-      << "INPUT highp vec3 aPosition;\n";
+
+  switch(key.alphaMode)
+  {
+    case Scene3D::Material3D::AlphaMode::MASK:
+      oss << "#define ALPHA_MODE_MASK\n";
+      break;
+    case Scene3D::Material3D::AlphaMode::BLEND:
+      oss << "#define ALPHA_MODE_BLEND\n";
+      break;
+    case Scene3D::Material3D::AlphaMode::OPAQUE:
+    default:
+      oss << "#define ALPHA_MODE_OPAQUE\n";
+      break;
+  }
+
+  if(key.hasNormal)
+  {
+    oss << "#define HAS_NORMAL\n";
+  }
+  if(key.hasTangent)
+  {
+    oss << "#define HAS_TANGENT\n";
+  }
+  if(key.hasTexCoord)
+  {
+    oss << "#define HAS_TEXCOORD\n";
+  }
   if(key.hasBaseColorTexture)
   {
-    oss << "INPUT highp vec2 aTexCoord;\n"
-        << "OUTPUT highp vec2 vTexCoord;\n";
+    oss << "#define HAS_BASE_COLOR_TEXTURE\n";
   }
-  oss << "\nUNIFORM_BLOCK VertBlock\n{\n"
-      << "  UNIFORM highp mat4 uMvpMatrix;\n";
-  if(key.hasBaseColorTexture && key.hasTextureTransform)
+  if(key.hasBaseColorTransform)
   {
-    oss << "  UNIFORM highp mat3 uBaseColorTextureTransform;\n";
+    oss << "#define HAS_BASE_COLOR_TRANSFORM\n";
   }
-  oss << "};\n\n"
-      << "void main()\n{\n";
-  if(key.hasBaseColorTexture)
+  if(key.hasMetallicRoughnessTexture)
   {
-    if(key.hasTextureTransform)
-    {
-      oss << "  vTexCoord = vec2(uBaseColorTextureTransform * vec3(aTexCoord, 1.0));\n";
-    }
-    else
-    {
-      oss << "  vTexCoord = aTexCoord;\n";
-    }
+    oss << "#define HAS_METALLIC_ROUGHNESS_TEXTURE\n";
   }
-  oss << "  gl_Position = uMvpMatrix * vec4(aPosition, 1.0);\n"
-      << "}\n";
+  if(key.hasMetallicRoughnessTransform)
+  {
+    oss << "#define HAS_METALLIC_ROUGHNESS_TRANSFORM\n";
+  }
+  if(key.hasNormalTexture)
+  {
+    oss << "#define HAS_NORMAL_TEXTURE\n";
+  }
+  if(key.hasNormalTransform)
+  {
+    oss << "#define HAS_NORMAL_TRANSFORM\n";
+  }
+  if(key.hasOcclusionTexture)
+  {
+    oss << "#define HAS_OCCLUSION_TEXTURE\n";
+  }
+  if(key.hasOcclusionTransform)
+  {
+    oss << "#define HAS_OCCLUSION_TRANSFORM\n";
+  }
+  if(key.hasEmissiveTexture)
+  {
+    oss << "#define HAS_EMISSIVE_TEXTURE\n";
+  }
+  if(key.hasEmissiveTransform)
+  {
+    oss << "#define HAS_EMISSIVE_TRANSFORM\n";
+  }
+
   return oss.str();
 }
 
-std::string BuildFragmentShaderSource(const ShaderKey& key)
+std::string InjectDefines(std::string_view source, const std::string& defines)
 {
-  std::ostringstream oss;
-  oss.imbue(std::locale::classic());
-  oss << "//@name scene3d-base-color.frag\n\n"
-      << "//@version 100\n\n"
-      << "precision highp float;\n\n";
-  if(key.hasBaseColorTexture)
+  std::string result;
+  result.reserve(source.size() + defines.size() + 1u);
+
+  const std::size_t pos = source.find(VERSION_TAG);
+  if(pos != std::string_view::npos)
   {
-    oss << "INPUT highp vec2 vTexCoord;\n"
-        << "UNIFORM sampler2D sBaseColor;\n\n";
-  }
-  oss << "UNIFORM_BLOCK FragBlock\n{\n"
-      << "  UNIFORM lowp vec4 uColor;\n"
-      << "  UNIFORM lowp vec4 uBaseColorFactor;\n";
-  if(key.alphaMode == Scene3D::Material3D::AlphaMode::MASK)
-  {
-    oss << "  UNIFORM highp float uAlphaCutoff;\n";
-  }
-  oss << "};\n\n"
-      << "void main()\n{\n";
-  if(key.hasBaseColorTexture)
-  {
-    oss << "  lowp vec4 baseColor = TEXTURE(sBaseColor, vTexCoord) * uBaseColorFactor;\n";
+    const std::size_t insertPos = pos + VERSION_TAG.size();
+    result.append(source.substr(0u, insertPos));
+    result.append(defines);
+    result.append(source.substr(insertPos));
   }
   else
   {
-    oss << "  lowp vec4 baseColor = uBaseColorFactor;\n";
+    result.append(defines);
+    result.append(source);
   }
-
-  if(key.alphaMode == Scene3D::Material3D::AlphaMode::MASK)
-  {
-    oss << "  if(baseColor.a < uAlphaCutoff)\n"
-        << "  {\n"
-        << "    discard;\n"
-        << "  }\n"
-        << "  baseColor.a = 1.0;\n";
-  }
-  else if(key.alphaMode == Scene3D::Material3D::AlphaMode::OPAQUE)
-  {
-    oss << "  baseColor.a = 1.0;\n";
-  }
-
-  oss << "  gl_FragColor = baseColor * uColor;\n"
-      << "}\n";
-  return oss.str();
+  return result;
 }
 
 std::string BuildShaderName(const ShaderKey& key)
 {
   std::ostringstream oss;
   oss.imbue(std::locale::classic());
-  oss << "SCENE3D_BASE_COLOR_A" << static_cast<uint32_t>(key.alphaMode)
+  oss << "SCENE3D_PBR_A" << static_cast<uint32_t>(key.alphaMode)
+      << "_G" << (key.hasNormal ? 1u : 0u)
+      << (key.hasTangent ? 1u : 0u)
+      << (key.hasTexCoord ? 1u : 0u)
       << "_T" << (key.hasBaseColorTexture ? 1u : 0u)
-      << "_X" << (key.hasTextureTransform ? 1u : 0u);
+      << (key.hasMetallicRoughnessTexture ? 1u : 0u)
+      << (key.hasNormalTexture ? 1u : 0u)
+      << (key.hasOcclusionTexture ? 1u : 0u)
+      << (key.hasEmissiveTexture ? 1u : 0u)
+      << "_X" << (key.hasBaseColorTransform ? 1u : 0u)
+      << (key.hasMetallicRoughnessTransform ? 1u : 0u)
+      << (key.hasNormalTransform ? 1u : 0u)
+      << (key.hasOcclusionTransform ? 1u : 0u)
+      << (key.hasEmissiveTransform ? 1u : 0u);
   return oss.str();
 }
 } // namespace
@@ -133,11 +205,7 @@ ShaderManagerPtr ShaderManager::New()
 
 Dali::Shader ShaderManager::ProduceShader(const ShaderKey& key)
 {
-  ShaderKey normalizedKey = key;
-  if(!normalizedKey.hasBaseColorTexture)
-  {
-    normalizedKey.hasTextureTransform = false;
-  }
+  const ShaderKey normalizedKey = NormalizeShaderKey(key);
 
   auto iter = mShaderCache.find(normalizedKey);
   if(iter != mShaderCache.end())
@@ -145,8 +213,9 @@ Dali::Shader ShaderManager::ProduceShader(const ShaderKey& key)
     return iter->second;
   }
 
-  const std::string vertexSource   = BuildVertexShaderSource(normalizedKey);
-  const std::string fragmentSource = BuildFragmentShaderSource(normalizedKey);
+  const std::string defines        = BuildDefinesBlock(normalizedKey);
+  const std::string vertexSource   = InjectDefines(SHADER_PBR_SHADER_VERT, defines);
+  const std::string fragmentSource = InjectDefines(SHADER_PBR_SHADER_FRAG, defines);
   const std::string shaderName     = BuildShaderName(normalizedKey);
   const auto        hints          = (normalizedKey.alphaMode == Scene3D::Material3D::AlphaMode::BLEND)
                                        ? Dali::Shader::Hint::OUTPUT_IS_TRANSPARENT
