@@ -17,9 +17,12 @@
  *
  */
 
-#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/actors/custom-actor-impl.h>
 #include <dali/public-api/actors/custom-actor.h>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {

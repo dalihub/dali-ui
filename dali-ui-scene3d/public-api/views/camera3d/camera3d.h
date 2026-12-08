@@ -17,8 +17,11 @@
  *
  */
 
-#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/math/radian.h>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
