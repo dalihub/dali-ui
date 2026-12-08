@@ -16,6 +16,7 @@
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
 #include <dali-ui-test-suite-utils.h>
+#include <filesystem>
 
 #define private public
 #include <dali-ui-foundation/integration-api/visuals/image-visual-properties-integ.h>
@@ -1748,6 +1749,73 @@ int UtcDaliTextureManagerAsynchronousAnimatedFrameP(void)
     textureManager.RequestRemove(textureId, &observer);
     application.SendNotification();
   }
+  END_TEST;
+}
+
+int UtcDaliTextureManagerAnimatedFrameReloadAfterFailureP(void)
+{
+  UiTestApplication application;
+  using TextureManager = Dali::Ui::Internal::TextureManager;
+  tet_infoline("An animated frame that failed to load is loaded as an animated frame again when it is reloaded");
+
+  class Observer : public Dali::Ui::TextureUploadObserver
+  {
+  public:
+    void LoadComplete(bool success, TextureInformation information) override
+    {
+      ++loadCount;
+      loaded     = success;
+      returnType = information.returnType;
+      frameCount = information.frameCount;
+    }
+
+    int        loadCount{0};
+    bool       loaded{false};
+    ReturnType returnType{ReturnType::PIXEL_BUFFER};
+    uint32_t   frameCount{0u};
+  };
+
+  // A file that does not exist yet.
+  const std::filesystem::path path = std::filesystem::temp_directory_path() / "dali-ui-animated-frame-reload-after-failure.gif";
+  std::filesystem::remove(path);
+  const Dali::Ui::Internal::VisualUrl url(path.string());
+
+  TextureManager                     manager;
+  TextureManager::MaskingDataPointer maskInfo;
+  TextureManager::TextureId          textureId = TextureManager::INVALID_TEXTURE_ID;
+
+  Observer first;
+  auto     missing = Dali::AnimatedImageLoading::New(url.GetUrl(), true);
+  manager.LoadAnimatedImageTexture(
+    url, missing, 0u, textureId, maskInfo, Dali::ImageDimensions(48u, 48u),
+    Dali::SamplingMode::BOX_THEN_LINEAR, false, &first, TextureManager::MultiplyOnLoad::MULTIPLY_ON_LOAD, TextureManager::ReloadPolicy::CACHED);
+  for(unsigned int attempt = 0u; attempt < 6u && first.loadCount == 0; ++attempt)
+  {
+    DALI_TEST_CHECK(Test::WaitForEventThreadTrigger(1, 5, true));
+  }
+  DALI_TEST_EQUALS(first.loadCount, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!first.loaded);
+
+  // The file appears. The reload comes with a new loader, and the failed entry is still cached.
+  std::filesystem::copy_file("../samples/image-view/res/dali-logo-anim.gif", path);
+  Observer second;
+  auto     animation = Dali::AnimatedImageLoading::New(url.GetUrl(), true);
+  manager.LoadAnimatedImageTexture(
+    url, animation, 0u, textureId, maskInfo, Dali::ImageDimensions(48u, 48u),
+    Dali::SamplingMode::BOX_THEN_LINEAR, false, &second, TextureManager::MultiplyOnLoad::MULTIPLY_ON_LOAD, TextureManager::ReloadPolicy::FORCED);
+  for(unsigned int attempt = 0u; attempt < 6u && second.loadCount == 0; ++attempt)
+  {
+    DALI_TEST_CHECK(Test::WaitForEventThreadTrigger(1, 5, true));
+  }
+  DALI_TEST_EQUALS(second.loadCount, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(second.loaded);
+  DALI_TEST_CHECK(second.returnType == Dali::Ui::TextureUploadObserver::ReturnType::ANIMATED_IMAGE_TEXTURE);
+  DALI_TEST_CHECK(second.frameCount > 1u);
+  DALI_TEST_EQUALS(second.frameCount, animation.GetImageCount(), TEST_LOCATION);
+
+  std::filesystem::remove(path);
+  manager.RequestRemove(textureId, &second);
+  application.SendNotification();
   END_TEST;
 }
 
