@@ -316,9 +316,10 @@ install_resources() {
   # Images
   mkdir -p %{buildroot}${imagedir}
   mkdir -p %{buildroot}${imagedir}/components
+  mkdir -p %{buildroot}${imagedir}/scene3d
   cp -r ${src}/dali-ui-foundation/images/* %{buildroot}${imagedir}/ || true
   cp -r ${src}/dali-ui-components/images/* %{buildroot}${imagedir}/components || true
-  cp -r ${src}/dali-ui-scene3d/images/* %{buildroot}${imagedir}/ || true
+  cp -r ${src}/dali-ui-scene3d/images/* %{buildroot}${imagedir}/scene3d || true
 }
 
 cd %{_builddir}/%{name}-%{version}
@@ -411,7 +412,6 @@ end
 
 %{_datadir}/locale/*/LC_MESSAGES/dali3-ui-foundation.mo
 %{dali3_ui_image_files}/*.*
-%exclude %{dali3_ui_image_files}/brdfLUT.webp
 
 %files devel
 %defattr(-,root,root,-)
@@ -455,7 +455,7 @@ end
 %defattr(-,root,root,-)
 %{_libdir}/lib%{dali_ui_scene3d}.so*
 %license LICENSE
-%{dali3_ui_image_files}/brdfLUT.webp
+%{dali3_ui_image_files}/scene3d/*
 
 %files -n %{dali_ui_scene3d}-devel
 %defattr(-,root,root,-)

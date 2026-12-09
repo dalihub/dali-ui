@@ -41,7 +41,7 @@
 
 Name:       dali3-ui-foundation
 Summary:    DALi UI Library
-Version:    3.0.3.11852
+Version:    3.0.3.11879
 Release:    1
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
@@ -317,8 +317,10 @@ install_resources() {
   # Images
   mkdir -p %{buildroot}${imagedir}
   mkdir -p %{buildroot}${imagedir}/components
+  mkdir -p %{buildroot}${imagedir}/scene3d
   cp -r ${src}/dali-ui-foundation/images/* %{buildroot}${imagedir}/ || true
   cp -r ${src}/dali-ui-components/images/* %{buildroot}${imagedir}/components || true
+  cp -r ${src}/dali-ui-scene3d/images/* %{buildroot}${imagedir}/scene3d || true
 }
 
 cd %{_builddir}/%{name}-%{version}
@@ -454,12 +456,14 @@ end
 %defattr(-,root,root,-)
 %{_libdir}/lib%{dali_ui_scene3d}.so*
 %license LICENSE
+%{dali3_ui_image_files}/scene3d/*
 
 %files -n %{dali_ui_scene3d}-devel
 %defattr(-,root,root,-)
 %{_libdir}/pkgconfig/%{dali_ui_scene3d}.pc
 %{_includedir}/dali3/dali-ui-scene3d/*.h
 %{_includedir}/dali3/dali-ui-scene3d/public-api/*
+%{_includedir}/dali3/dali-ui-scene3d/devel-api/*
 
 %if %{with dali2_aliases}
 %files -n dali2-ui-foundation

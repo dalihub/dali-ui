@@ -169,7 +169,7 @@ ELSE()
 ENDIF()
 
 ADD_COMPILE_DEFINITIONS(
-    DALI_SCENE3D_IMAGE_DIR="${dataReadOnlyDir}/ui/images/"
+    DALI_SCENE3D_IMAGE_DIR="${dataReadOnlyDir}/ui/images/scene3d/"
     DALI_UI_SCENE3D_TEST_RESOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../dali-ui-scene3d/resources"
 )
 
