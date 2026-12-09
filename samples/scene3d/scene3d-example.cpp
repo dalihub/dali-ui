@@ -130,7 +130,7 @@ private:
 
   void OnModelResourceReady(Model3D model)
   {
-    mModelReady = model.IsResourceReady();
+    mModelReady = (model.GetResourceStatus() == Model3D::ResourceStatus::READY);
     UpdateStatusText();
   }
 

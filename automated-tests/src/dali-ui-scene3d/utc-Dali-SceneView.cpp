@@ -150,7 +150,7 @@ bool PumpUntilModelReady(UiTestApplication& application, Model3D model, int maxA
 {
   for(int attempt = 0; attempt < maxAttempts; ++attempt)
   {
-    if(model.IsResourceReady())
+    if(model.GetResourceStatus() == Model3D::ResourceStatus::READY)
     {
       application.SendNotification();
       application.Render();
@@ -159,7 +159,7 @@ bool PumpUntilModelReady(UiTestApplication& application, Model3D model, int maxA
     Dali::Adaptor::Get().ProcessIdle();
     application.SendNotification();
     application.Render();
-    if(model.IsResourceReady())
+    if(model.GetResourceStatus() == Model3D::ResourceStatus::READY)
     {
       return true;
     }
@@ -168,7 +168,7 @@ bool PumpUntilModelReady(UiTestApplication& application, Model3D model, int maxA
     application.SendNotification();
     application.Render();
   }
-  return model.IsResourceReady();
+  return model.GetResourceStatus() == Model3D::ResourceStatus::READY;
 }
 
 bool PumpUntilIblMatches(UiTestApplication& application, Renderer renderer, float expectedMaxLod, uint32_t expectedDiffuseSize, uint32_t expectedSpecularSize, int maxAttempts = 10)

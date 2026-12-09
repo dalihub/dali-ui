@@ -260,7 +260,7 @@ Model3D::Model3D(std::string modelUrl, std::string resourceDirectoryUrl)
 : mModelUrl(std::move(modelUrl)),
   mResourceDirectoryUrl(std::move(resourceDirectoryUrl)),
   mShaderManager(ShaderManager::New()),
-  mResourceReady(mModelUrl.empty())
+  mResourceStatus(mModelUrl.empty() ? Scene3D::Model3D::ResourceStatus::READY : Scene3D::Model3D::ResourceStatus::PREPARING)
 {
 }
 
@@ -282,9 +282,9 @@ Model3D::~Model3D()
   }
 }
 
-bool Model3D::IsResourceReady() const
+Scene3D::Model3D::ResourceStatus Model3D::GetResourceStatus() const
 {
-  return mResourceReady;
+  return mResourceStatus;
 }
 
 Scene3D::Model3D::ResourceReadySignalType& Model3D::ResourceReadySignal()
@@ -324,6 +324,10 @@ void Model3D::OnInitialize()
     if(cacheManager)
     {
       mLoadId = cacheManager.RequestModelLoad(ToDaliString(mModelUrl), ToDaliString(mResourceDirectoryUrl), this, mCacheKey);
+    }
+    else
+    {
+      mResourceStatus = Scene3D::Model3D::ResourceStatus::FAILED;
     }
   }
 }
@@ -374,11 +378,12 @@ void Model3D::OnModelLoaded(uint32_t loadId, const CachedModel* cachedModel, boo
   if(!succeeded || !cachedModel)
   {
     mCacheKey.clear();
+    mResourceStatus = Scene3D::Model3D::ResourceStatus::FAILED;
     return;
   }
 
   InstantiateModelTree(*cachedModel);
-  mResourceReady = true;
+  mResourceStatus = Scene3D::Model3D::ResourceStatus::READY;
 
   if(!mResourceReadySignal.Empty())
   {

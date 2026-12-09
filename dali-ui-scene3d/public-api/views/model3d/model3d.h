@@ -40,6 +40,17 @@ class DALI_UI_SCENE3D_API Model3D : public View3D
 {
 public:
   /**
+   * @brief Enumeration for the resource loading status of a Model3D.
+   * @SINCE_3_0.4
+   */
+  enum class ResourceStatus
+  {
+    PREPARING, ///< Resource loading is in progress or preparing.
+    READY,     ///< All resources are loaded and ready.
+    FAILED     ///< Resource loading has failed.
+  };
+
+  /**
    * @brief Signal type emitted when all resources of this Model3D are ready.
    * @SINCE_3_0.4
    */
@@ -134,12 +145,12 @@ public: // Static Methods
 
 public: // Resources
   /**
-   * @brief Queries whether all resources required by this Model3D are ready.
+   * @brief Gets the current resource loading status of this Model3D.
    *
    * @SINCE_3_0.4
-   * @return True if resources are ready, false otherwise
+   * @return The current ResourceStatus (PREPARING, READY, or FAILED)
    */
-  bool IsResourceReady() const;
+  ResourceStatus GetResourceStatus() const;
 
   /**
    * @brief Returns the signal emitted when this Model3D's resources are ready.

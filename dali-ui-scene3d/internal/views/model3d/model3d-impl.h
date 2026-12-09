@@ -55,9 +55,9 @@ public:
   static Scene3D::Model3D New(const Dali::String& modelUrl, const Dali::String& resourceDirectoryUrl);
 
   /**
-   * @copydoc Scene3D::Model3D::IsResourceReady()
+   * @copydoc Scene3D::Model3D::GetResourceStatus()
    */
-  bool IsResourceReady() const;
+  Scene3D::Model3D::ResourceStatus GetResourceStatus() const;
 
   /**
    * @copydoc Scene3D::Model3D::ResourceReadySignal()
@@ -146,7 +146,7 @@ private:
   ShaderManagerPtr                          mShaderManager{};
   Vector3                                   mNaturalSize{Vector3::ZERO};
   Vector3                                   mModelPivot{0.5f, 0.5f, 0.5f};
-  bool                                      mResourceReady{true};
+  Scene3D::Model3D::ResourceStatus          mResourceStatus{Scene3D::Model3D::ResourceStatus::READY};
   Scene3D::Model3D::ResourceReadySignalType mResourceReadySignal{};
   Dali::Texture                             mDiffuseIblTexture{};
   Dali::Texture                             mSpecularIblTexture{};

@@ -56,9 +56,9 @@ Model3D Model3D::DownCast(BaseHandle handle)
   return View3D::DownCast<Model3D, Internal::Model3D>(handle);
 }
 
-bool Model3D::IsResourceReady() const
+Model3D::ResourceStatus Model3D::GetResourceStatus() const
 {
-  return Internal::GetImpl(*this).IsResourceReady();
+  return Internal::GetImpl(*this).GetResourceStatus();
 }
 
 Model3D::ResourceReadySignalType& Model3D::ResourceReadySignal()
