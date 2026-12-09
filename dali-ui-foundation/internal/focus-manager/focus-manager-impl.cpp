@@ -681,11 +681,11 @@ FocusManager::PendingAccessibilityFocus& FocusManager::GetOrCreatePendingAccessi
   auto& pending = mPendingAccessibilityFocus;
   pending.erase(
     std::remove_if(pending.begin(), pending.end(), [&](const auto& entry)
-    {
-      auto pendingWindow = entry.window.GetHandle();
-      auto pendingOwner  = entry.owner.GetHandle();
-      return !pendingWindow || !pendingOwner || (pendingOwner == owner && pendingWindow != window);
-    }),
+  {
+    auto pendingWindow = entry.window.GetHandle();
+    auto pendingOwner  = entry.owner.GetHandle();
+    return !pendingWindow || !pendingOwner || (pendingOwner == owner && pendingWindow != window);
+  }),
     pending.end());
 
   auto entry = std::find_if(pending.begin(), pending.end(), [&](const auto& record)
@@ -718,10 +718,10 @@ void FocusManager::UpdatePendingAccessibilityFocus(View view, bool defer)
   auto& pending = mPendingAccessibilityFocus;
   pending.erase(
     std::remove_if(pending.begin(), pending.end(), [&](const auto& entry)
-    {
-      auto owner = entry.owner.GetHandle();
-      return !entry.window.GetHandle() || !owner || owner == view;
-    }),
+  {
+    auto owner = entry.owner.GetHandle();
+    return !entry.window.GetHandle() || !owner || owner == view;
+  }),
     pending.end());
 }
 
@@ -853,23 +853,21 @@ void FocusManager::ClearWindowFocus(Window window, bool clearStoredFocus)
   {
     return;
   }
-  View view = GetCurrentFocusView(window);
-  if(auto* state = FindIndependentState(window))
-  {
-    view = state->focus.GetHandle();
-  }
-  auto keyManager = KeyInputFocusManager::Get();
-  View keyTarget  = keyManager.GetCurrentFocusView(window);
-  DetachFocusIndicator(view);
-  if(auto* state = FindIndependentState(window))
+
+  auto*      state           = FindIndependentState(window);
+  View       previousLocal   = state ? state->focus.GetHandle() : GetCurrentFocusView(window);
+  const bool ownsGlobalFocus = mCurrentFocusWindow.GetHandle() == window;
+  View       previousGlobal  = ownsGlobalFocus ? mCurrentFocusView.GetHandle() : View();
+  View       indicator       = state ? state->indicator : mFocusIndicatorView;
+  if(state)
   {
     state->focus.Reset();
     state->touchCandidate.Reset();
     state->touchDeviceId = -1;
     state->context       = {};
   }
-  const bool global = view && mCurrentFocusView.GetHandle() == view;
-  if(global)
+  // The Window can still own global focus after its independent focus has moved.
+  if(ownsGlobalFocus)
   {
     mCurrentFocusView.Reset();
     mCurrentFocusWindow.Reset();
@@ -891,19 +889,44 @@ void FocusManager::ClearWindowFocus(Window window, bool clearStoredFocus)
       }
     }
   }
-  if(view)
+  if(previousLocal)
   {
-    view.SceneDisconnectedSignal().Disconnect(mSlotDelegate, &FocusManager::OnSceneDisconnection);
+    previousLocal.SceneDisconnectedSignal().Disconnect(mSlotDelegate, &FocusManager::OnSceneDisconnection);
   }
-  keyManager.RemoveFocus(keyTarget);
-  DisconnectFocusViewIfUnused(view);
-  if(view && !GetCurrentFocusView(window))
+  if(previousGlobal && previousGlobal != previousLocal)
   {
-    mWindowFocusChangedSignal.Emit(window, view, View());
-    if(global && !GetCurrentFocusView())
+    previousGlobal.SceneDisconnectedSignal().Disconnect(mSlotDelegate, &FocusManager::OnSceneDisconnection);
+  }
+
+  KeyInputFocusManager::Get().ClearWindowFocus(window);
+  // Removing the indicator can invoke callbacks. Both focus managers have
+  // cleared their state, and a loss callback may have reused this indicator.
+  if(indicator)
+  {
+    View owner = View::DownCast(indicator.GetParent());
+    if(owner && (owner == previousLocal || owner == previousGlobal))
     {
-      mFocusChangedSignal.Emit(view, View());
+      const auto* currentState = FindIndependentState(owner);
+      const bool  focused      = owner == mCurrentFocusView.GetHandle() || (currentState && owner == currentState->focus.GetHandle());
+      if(!focused || indicator != (currentState ? currentState->indicator : mFocusIndicatorView))
+      {
+        indicator.Unparent();
+      }
     }
+  }
+
+  DisconnectFocusViewIfUnused(previousLocal);
+  if(previousGlobal != previousLocal)
+  {
+    DisconnectFocusViewIfUnused(previousGlobal);
+  }
+  if(previousLocal && !GetCurrentFocusView(window))
+  {
+    mWindowFocusChangedSignal.Emit(window, previousLocal, View());
+  }
+  if(previousGlobal && !GetCurrentFocusView())
+  {
+    mFocusChangedSignal.Emit(previousGlobal, View());
   }
 }
 
@@ -2178,9 +2201,10 @@ void FocusManager::InvalidateFocusView(View view)
   if(auto* state = FindIndependentState(view))
   {
     Window window = state->window.GetHandle();
-    if(state->focus.GetHandle() == view)
+    if(window && state->focus.GetHandle() == view)
     {
       ClearWindowFocus(window, false);
+      return;
     }
   }
   else if(view && view == mCurrentFocusView.GetHandle())

@@ -27,6 +27,7 @@
 #include <dali/public-api/actors/layer.h>
 #include <algorithm>
 #include <cstring> // for strcmp
+#include <utility>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/focus-manager/focus-manager-impl.h>
@@ -44,6 +45,35 @@ namespace
 const char* const SIGNAL_KEY_INPUT_FOCUS_CHANGED = "keyInputFocusChanged";
 
 } // namespace
+
+// Tracks a pending loss across a callback that can regain and release the
+// target before the outer notification reaches it.
+struct KeyInputFocusManagerImpl::PendingFocusLoss
+{
+  PendingFocusLoss(PendingFocusLoss*& head, Ui::View& focusTarget)
+  : target(focusTarget),
+    previous(head),
+    mHead(head)
+  {
+    mHead = this;
+  }
+
+  ~PendingFocusLoss()
+  {
+    mHead = previous;
+  }
+
+  PendingFocusLoss(const PendingFocusLoss&)            = delete;
+  PendingFocusLoss(PendingFocusLoss&&)                 = delete;
+  PendingFocusLoss& operator=(const PendingFocusLoss&) = delete;
+  PendingFocusLoss& operator=(PendingFocusLoss&&)      = delete;
+
+  Ui::View&               target;
+  PendingFocusLoss* const previous;
+
+private:
+  PendingFocusLoss*& mHead;
+};
 
 KeyInputFocusManagerImpl::KeyInputFocusManagerImpl()
 : mSlotDelegate(this),
@@ -147,6 +177,13 @@ bool KeyInputFocusManagerImpl::HasFocusTarget(Ui::View view) const
 
 void KeyInputFocusManagerImpl::NotifyFocusLost(Ui::View view, Window window)
 {
+  for(auto* pending = mPendingFocusLoss; pending; pending = pending->previous)
+  {
+    if(pending->target == view)
+    {
+      pending->target.Reset();
+    }
+  }
   view.SceneDisconnectedSignal().Disconnect(mSlotDelegate, &KeyInputFocusManagerImpl::OnFocusViewSceneDisconnection);
   view.EffectiveVisibilityChangedSignal().Disconnect(mSlotDelegate, &KeyInputFocusManagerImpl::OnFocusViewVisibilityChanged);
   auto focusManager = Ui::FocusManager::Get();
@@ -245,6 +282,37 @@ void KeyInputFocusManagerImpl::RemoveFocus(Ui::View view)
   if(removed)
   {
     NotifyFocusLost(view, window);
+  }
+}
+
+void KeyInputFocusManagerImpl::ClearWindowFocus(Window window)
+{
+  Ui::View independentTarget;
+  for(auto& target : mWindowTargets)
+  {
+    if(target.window.GetHandle() == window)
+    {
+      independentTarget = target.view.GetHandle();
+      target.view.Reset();
+      break;
+    }
+  }
+  Ui::View primaryTarget;
+  if(mCurrentFocusView && (mCurrentFocusView == independentTarget || Dali::Integration::SceneHolder::Get(mCurrentFocusView) == window))
+  {
+    primaryTarget    = std::move(mCurrentFocusView);
+    mCurrentWindowId = 0;
+  }
+
+  // Both targets must be cleared before notifying callbacks that can set focus again.
+  if(independentTarget && !HasFocusTarget(independentTarget))
+  {
+    PendingFocusLoss pending(mPendingFocusLoss, primaryTarget);
+    NotifyFocusLost(independentTarget, window);
+  }
+  if(primaryTarget && !HasFocusTarget(primaryTarget))
+  {
+    NotifyFocusLost(primaryTarget, window);
   }
 }
 

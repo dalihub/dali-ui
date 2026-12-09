@@ -112,6 +112,12 @@ public:
    */
   void RemoveFocus(View view);
 
+  /**
+   * @brief Releases the independent and primary key-input targets owned by the Window.
+   * @param[in] window The Window whose targets are cleared
+   */
+  void ClearWindowFocus(Window window);
+
 public: // Signals
   /**
    * This signal is emitted when the key input focus view changes.

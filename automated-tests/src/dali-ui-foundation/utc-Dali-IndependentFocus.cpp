@@ -927,6 +927,126 @@ int UtcDaliIndependentFocusClearHandlesSeparateKeyTargetP(void)
   END_TEST;
 }
 
+int UtcDaliIndependentFocusDisableClearsGlobalFocusFromSameWindowP(void)
+{
+  FocusScenario s;
+  for(bool releasePrimaryTarget : {false, true})
+  {
+    DALI_TEST_CHECK(s.Enable());
+    s.sub.Raise();
+    s.main.Lower();
+    s.sub.Lower();
+    DALI_TEST_CHECK(s.manager.GetCurrentFocusView() == s.subA);
+    if(releasePrimaryTarget)
+    {
+      // Reproduce a retained global navigation target with no primary key target.
+      DALI_TEST_CHECK(KeyFocus::ClearKeyInputTarget(s.subA));
+    }
+    DALI_TEST_CHECK(s.manager.SetCurrentFocusView(s.subB));
+    DALI_TEST_CHECK(s.manager.GetCurrentFocusView(s.sub) == s.subB);
+    DALI_TEST_CHECK(s.manager.GetCurrentFocusView() == s.subA);
+    DALI_TEST_CHECK(KeyFocus::IsKeyInputTarget(s.subB));
+
+    View          previousGlobal;
+    FocusRecorder focusRecorder;
+    s.manager.WindowFocusChangedSignal().Connect(&focusRecorder, &FocusRecorder::OnWindow);
+    s.manager.FocusChangedSignal().Connect(&focusRecorder, [&](View previous, View current)
+    {
+      if(!current)
+      {
+        previousGlobal = previous;
+      }
+    });
+
+    DALI_TEST_CHECK(s.manager.SetIndependentFocusEnabled(s.sub, false));
+    DALI_TEST_CHECK(!s.manager.GetCurrentFocusView());
+    DALI_TEST_CHECK(!KeyFocus::IsKeyInputTarget(s.subA));
+    DALI_TEST_CHECK(!KeyFocus::IsKeyInputTarget(s.subB));
+    DALI_TEST_CHECK(!s.subA.GetState().Contains(ViewState::FOCUSED));
+    DALI_TEST_CHECK(!s.subB.GetState().Contains(ViewState::FOCUSED));
+    DALI_TEST_CHECK(previousGlobal == s.subA);
+    DALI_TEST_EQUALS(focusRecorder.oldViews.size(), 1u, TEST_LOCATION);
+    DALI_TEST_CHECK(!focusRecorder.oldViews.empty() && focusRecorder.oldViews.back() == s.subB);
+
+    DALI_TEST_CHECK(s.Enable());
+    DALI_TEST_CHECK(KeyFocus::IsKeyInputTarget(s.subA));
+    KeyRecorder keyRecorder;
+    keyRecorder.consume = true;
+    s.subA.KeyEventSignal().Connect(&keyRecorder, &KeyRecorder::OnKey);
+    s.Send(s.sub, "XF86More");
+    DALI_TEST_EQUALS(keyRecorder.views.size(), 1u, TEST_LOCATION);
+
+    DALI_TEST_CHECK(s.manager.SetIndependentFocusEnabled(s.sub, false));
+    s.main.Raise();
+  }
+  END_TEST;
+}
+
+int UtcDaliIndependentFocusClearKeepsFocusSetByIndicatorRemovalP(void)
+{
+  FocusScenario s;
+  DALI_TEST_CHECK(s.Enable());
+  s.sub.Raise();
+  s.main.Lower();
+  s.sub.Lower();
+  DALI_TEST_CHECK(s.manager.GetCurrentFocusView() == s.subA);
+
+  s.manager.SetDefaultFocusIndicatorEnabled(true);
+  s.Send(s.sub, "Left");
+  DALI_TEST_EQUALS(s.subA.GetChildCount(), 1u, TEST_LOCATION);
+  Actor             indicator = s.subA.GetChildAt(0u);
+  bool              refocused = false;
+  ConnectionTracker tracker;
+  s.subA.ChildRemovedSignal().Connect(&tracker, [&](Actor, Actor child)
+  {
+    if(child == indicator)
+    {
+      s.main.Raise();
+      refocused = s.manager.SetCurrentFocusView(s.mainView);
+    }
+  });
+
+  s.manager.ClearFocus(s.sub);
+  DALI_TEST_CHECK(refocused);
+  DALI_TEST_CHECK(s.manager.GetCurrentFocusView() == s.mainView);
+  DALI_TEST_CHECK(KeyFocus::IsKeyInputTarget(s.mainView));
+  DALI_TEST_CHECK(!KeyFocus::IsKeyInputTarget(s.subA));
+  END_TEST;
+}
+
+int UtcDaliIndependentFocusClearNotifiesReentrantKeyLossOnceP(void)
+{
+  FocusScenario s;
+  DALI_TEST_CHECK(s.Enable());
+  s.sub.Raise();
+  s.main.Lower();
+  s.sub.Lower();
+  DALI_TEST_CHECK(s.manager.GetCurrentFocusView() == s.subA);
+  DALI_TEST_CHECK(s.manager.SetCurrentFocusView(s.subB));
+  DALI_TEST_CHECK(KeyFocus::IsKeyInputTarget(s.subB));
+
+  View              newest = s.Add(s.subRoot);
+  FocusRecorder     primaryRecorder;
+  bool              transferred = false;
+  ConnectionTracker tracker;
+  s.subA.FocusChangedSignal().Connect(&primaryRecorder, &FocusRecorder::OnView);
+  s.subB.FocusChangedSignal().Connect(&tracker, [&](View, bool focused)
+  {
+    if(!focused)
+    {
+      transferred = KeyFocus::SetKeyInputTarget(s.subA) && KeyFocus::SetKeyInputTarget(newest);
+    }
+  });
+
+  s.manager.ClearFocus(s.sub);
+  DALI_TEST_CHECK(transferred);
+  DALI_TEST_CHECK(!s.manager.GetCurrentFocusView());
+  DALI_TEST_CHECK(KeyFocus::IsKeyInputTarget(newest));
+  DALI_TEST_EQUALS(primaryRecorder.gained, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(primaryRecorder.lost, 1, TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliIndependentFocusReentrantLossKeepsNewestTargetP(void)
 {
   FocusScenario s;

@@ -104,6 +104,11 @@ void KeyInputFocusManager::RemoveFocus(View view)
   GetImpl(*this).RemoveFocus(view);
 }
 
+void KeyInputFocusManager::ClearWindowFocus(Window window)
+{
+  GetImpl(*this).ClearWindowFocus(window);
+}
+
 KeyInputFocusManager::KeyInputFocusChangedSignalType& KeyInputFocusManager::KeyInputFocusChangedSignal()
 {
   return GetImpl(*this).KeyInputFocusChangedSignal();
