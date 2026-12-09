@@ -17,11 +17,14 @@
  *
  */
 
-#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/animation/animation.h>
 #include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/signals/dali-signal.h>
 #include <cstdint>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {

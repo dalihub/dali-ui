@@ -17,9 +17,12 @@
  *
  */
 
+// EXTERNAL INCLUDES
+#include <cstdint>
+
+// INTERNAL INCLUDES
 #include <dali-ui-scene3d/devel-api/model-components/model-primitive3d.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
-#include <cstdint>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {

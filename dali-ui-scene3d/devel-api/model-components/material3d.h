@@ -17,13 +17,16 @@
  *
  */
 
-#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
 #include <dali/public-api/object/base-handle.h>
 #include <dali/public-api/rendering/sampler.h>
 #include <dali/public-api/rendering/texture.h>
 #include <cstdint>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {

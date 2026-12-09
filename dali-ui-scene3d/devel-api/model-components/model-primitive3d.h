@@ -17,10 +17,13 @@
  *
  */
 
-#include <dali-ui-scene3d/devel-api/model-components/material3d.h>
-#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
+// EXTERNAL INCLUDES
 #include <dali/public-api/object/base-handle.h>
 #include <dali/public-api/rendering/geometry.h>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/devel-api/model-components/material3d.h>
+#include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
