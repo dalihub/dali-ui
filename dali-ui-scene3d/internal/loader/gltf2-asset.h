@@ -365,6 +365,44 @@ struct Node
 };
 
 /**
+ * @brief glTF 2.0 keyframe animation descriptor.
+ */
+struct Animation
+{
+  /**
+   * @brief Connects an animation sampler to a target node's transform property.
+   */
+  struct Channel
+  {
+    /**
+     * @brief Identifies the target node and animated property path.
+     */
+    struct Target
+    {
+      Index            mNode{INVALID_INDEX};
+      std::string_view mPath;
+    };
+
+    Index  mSampler{INVALID_INDEX};
+    Target mTarget;
+  };
+
+  /**
+   * @brief Connects input timestamp accessor, output value accessor, and interpolation mode.
+   */
+  struct Sampler
+  {
+    Index            mInput{INVALID_INDEX};
+    Index            mOutput{INVALID_INDEX};
+    std::string_view mInterpolation{"LINEAR"};
+  };
+
+  std::string_view     mName;
+  std::vector<Channel> mChannels;
+  std::vector<Sampler> mSamplers;
+};
+
+/**
  * @brief glTF 2.0 scene root list descriptor.
  */
 struct Scene
@@ -388,6 +426,7 @@ struct Document
   std::vector<Material>         mMaterials;
   std::vector<Mesh>             mMeshes;
   std::vector<Node>             mNodes;
+  std::vector<Animation>        mAnimations;
   std::vector<Scene>            mScenes;
   Index                         mScene{INVALID_INDEX};
   std::vector<std::string_view> mExtensionsUsed;

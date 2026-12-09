@@ -18,8 +18,10 @@
  */
 
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
+#include <dali/public-api/animation/animation.h>
 #include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/signals/dali-signal.h>
+#include <cstdint>
 
 namespace DALI_NAMESPACE::Ui::Scene3D
 {
@@ -159,6 +161,42 @@ public: // Resources
    * @return A reference to the ResourceReady signal
    */
   ResourceReadySignalType& ResourceReadySignal();
+
+public: // Animation
+  /**
+   * @brief Retrieves the number of animations loaded in this Model3D.
+   *
+   * @SINCE_3_0.4
+   * @return The number of animations (0 if none or not yet loaded)
+   */
+  uint32_t GetAnimationCount() const;
+
+  /**
+   * @brief Retrieves the animation at the given index.
+   *
+   * @SINCE_3_0.4
+   * @param[in] index Index of the animation (0 to GetAnimationCount() - 1)
+   * @return The Dali::Animation handle, or an uninitialized handle if @p index is out of range
+   */
+  Dali::Animation GetAnimation(uint32_t index) const;
+
+  /**
+   * @brief Retrieves the first animation matching @p animationName.
+   *
+   * @SINCE_3_0.4
+   * @param[in] animationName Name of the animation
+   * @return The Dali::Animation handle, or an uninitialized handle if no animation matches
+   */
+  Dali::Animation GetAnimation(const Dali::String& animationName) const;
+
+  /**
+   * @brief Retrieves the name of the animation at the given index.
+   *
+   * @SINCE_3_0.4
+   * @param[in] index Index of the animation (0 to GetAnimationCount() - 1)
+   * @return The animation name, or an empty string if @p index is out of range or unnamed
+   */
+  Dali::String GetAnimationName(uint32_t index) const;
 
 public: // Not intended for application developers
   /// @cond internal

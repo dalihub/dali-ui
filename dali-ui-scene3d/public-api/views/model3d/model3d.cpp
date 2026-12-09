@@ -65,4 +65,24 @@ Model3D::ResourceReadySignalType& Model3D::ResourceReadySignal()
 {
   return Internal::GetImpl(*this).ResourceReadySignal();
 }
+
+uint32_t Model3D::GetAnimationCount() const
+{
+  return Internal::GetImpl(*this).GetAnimationCount();
+}
+
+Dali::Animation Model3D::GetAnimation(uint32_t index) const
+{
+  return Internal::GetImpl(*this).GetAnimation(index);
+}
+
+Dali::Animation Model3D::GetAnimation(const Dali::String& animationName) const
+{
+  return Internal::GetImpl(*this).GetAnimation(animationName);
+}
+
+Dali::String Model3D::GetAnimationName(uint32_t index) const
+{
+  return Internal::GetImpl(*this).GetAnimationName(index);
+}
 } // namespace DALI_NAMESPACE::Ui::Scene3D

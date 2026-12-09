@@ -58,8 +58,9 @@ void utc_dali_model3d_cleanup(void)
 
 namespace
 {
-constexpr const char* TRIANGLE_GLB_URL     = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
-constexpr const char* PBR_FULL_GLB_URL     = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/pbr-full-material.glb";
+constexpr const char* TRIANGLE_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* ANIMATED_TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/animated-triangle.glb";
+constexpr const char* PBR_FULL_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/pbr-full-material.glb";
 constexpr const char* QUAD_GLTF_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-textured-quad.gltf";
 constexpr const char* TEST_RESOURCE_DIR    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR;
 constexpr const char* CORRUPT_GLB_URL      = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/corrupt.glb";
@@ -652,5 +653,75 @@ int UtcDaliModel3DInvalidAndCorruptAssetsN(void)
 
   Model3D uninitialized;
   DALI_TEST_ASSERTION((void)uninitialized.GetResourceStatus(), "Model3D handle is empty");
+  END_TEST;
+}
+
+int UtcDaliModel3DAnimationLoadingAndLookupP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  // Static model without animations reports 0 animations.
+  Model3D staticModel = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(staticModel);
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(staticModel.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+  DALI_TEST_EQUALS(staticModel.GetAnimationCount(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(!staticModel.GetAnimation(0u));
+  DALI_TEST_CHECK(!staticModel.GetAnimation("MoveAndRotate"));
+  DALI_TEST_CHECK(staticModel.GetAnimationName(0u).Empty());
+
+  // Animated GLB reports 0 animations while preparing, then exposes named animations on READY.
+  Model3D animModel = Model3D::New(ANIMATED_TRIANGLE_GLB_URL);
+  DALI_TEST_EQUALS(animModel.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
+  DALI_TEST_EQUALS(animModel.GetAnimationCount(), 0u, TEST_LOCATION);
+  sceneView.AddView3D(animModel);
+
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(animModel.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+  DALI_TEST_EQUALS(animModel.GetAnimationCount(), 2u, TEST_LOCATION);
+
+  DALI_TEST_EQUALS(animModel.GetAnimationName(0u), Dali::String("MoveAndRotate"), TEST_LOCATION);
+  DALI_TEST_EQUALS(animModel.GetAnimationName(1u), Dali::String("CubicScale"), TEST_LOCATION);
+  DALI_TEST_CHECK(animModel.GetAnimationName(2u).Empty());
+
+  Animation anim0      = animModel.GetAnimation(0u);
+  Animation anim0ByStr = animModel.GetAnimation("MoveAndRotate");
+  DALI_TEST_CHECK(anim0);
+  DALI_TEST_CHECK(anim0 == anim0ByStr);
+  DALI_TEST_EQUALS(anim0.GetDuration(), 2.0f, 0.001f, TEST_LOCATION);
+
+  Animation anim1      = animModel.GetAnimation(1u);
+  Animation anim1ByStr = animModel.GetAnimation("CubicScale");
+  DALI_TEST_CHECK(anim1);
+  DALI_TEST_CHECK(anim1 == anim1ByStr);
+  DALI_TEST_EQUALS(anim1.GetDuration(), 0.5f, 0.001f, TEST_LOCATION);
+
+  DALI_TEST_CHECK(!animModel.GetAnimation(2u));
+  DALI_TEST_CHECK(!animModel.GetAnimation("UnknownAnimation"));
+
+  // Playing the animation updates the animated target node's transform over time.
+  ModelNode3D animNode = FindFirstNodeWithPrimitive(animModel);
+  DALI_TEST_CHECK(animNode);
+
+  anim0.Play();
+  application.SendNotification();
+  application.Render(0);
+  application.Render(1000); // t = 1.0s (midpoint: translation (5,0,0), step scale (2,2,2))
+  application.SendNotification();
+  const Vector3 midPos = animNode.GetCurrentProperty<Vector3>(Actor::Property::POSITION);
+  DALI_TEST_EQUALS(midPos, Vector3(5.0f, 0.0f, 0.0f), 0.1f, TEST_LOCATION);
+
+  application.Render(1000); // t = 2.0s (end: translation (10,2,0))
+  application.SendNotification();
+  const Vector3 endPos = animNode.GetCurrentProperty<Vector3>(Actor::Property::POSITION);
+  DALI_TEST_EQUALS(endPos, Vector3(10.0f, 2.0f, 0.0f), 0.1f, TEST_LOCATION);
+
+  Model3D uninitialized;
+  DALI_TEST_ASSERTION((void)uninitialized.GetAnimationCount(), "Model3D handle is empty");
+  DALI_TEST_ASSERTION((void)uninitialized.GetAnimation(0u), "Model3D handle is empty");
+  DALI_TEST_ASSERTION((void)uninitialized.GetAnimation("MoveAndRotate"), "Model3D handle is empty");
+  DALI_TEST_ASSERTION((void)uninitialized.GetAnimationName(0u), "Model3D handle is empty");
   END_TEST;
 }

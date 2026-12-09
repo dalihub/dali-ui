@@ -157,6 +157,18 @@ NodeDefinition* SceneDefinition::GetNode(Index iNode)
   return (iNode < mNodes.size()) ? &mNodes[iNode] : nullptr;
 }
 
+Index SceneDefinition::AddAnimation(AnimationDefinition&& animation)
+{
+  const Index newIdx = static_cast<Index>(mAnimations.size());
+  mAnimations.push_back(std::move(animation));
+  return newIdx;
+}
+
+const std::vector<AnimationDefinition>& SceneDefinition::GetAnimations() const
+{
+  return mAnimations;
+}
+
 bool SceneDefinition::ComputeBoundingBox(const ResourceBundle& resources, Dali::Vector3& outMin, Dali::Vector3& outMax) const
 {
   if(mNodes.empty())

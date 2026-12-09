@@ -21,8 +21,10 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/object/type-registry-helper.h>
 #include <dali/integration-api/string-utils.h>
+#include <dali/public-api/animation/key-frames.h>
 #include <dali/public-api/math/math-utils.h>
 #include <algorithm>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -155,7 +157,8 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
                                           Scene3D::Material3D&                    defaultMaterial,
                                           const ShaderManagerPtr&                 shaderManager,
                                           Loader::Index                           nodeIdx,
-                                          std::vector<bool>&                      visited)
+                                          std::vector<bool>&                      visited,
+                                          std::vector<Scene3D::ModelNode3D>&      runtimeNodes)
 {
   if(nodeIdx >= scene.GetNodeCount() || visited[nodeIdx])
   {
@@ -170,6 +173,7 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
 
   visited[nodeIdx]          = true;
   Scene3D::ModelNode3D node = Scene3D::ModelNode3D::New();
+  runtimeNodes[nodeIdx]     = node;
   GetImpl(node).SetShaderManager(shaderManager);
 
   if(!nodeDef->mName.empty())
@@ -218,7 +222,7 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
 
   for(Loader::Index childIdx : nodeDef->mChildren)
   {
-    Scene3D::ModelNode3D childNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, shaderManager, childIdx, visited);
+    Scene3D::ModelNode3D childNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, shaderManager, childIdx, visited, runtimeNodes);
     if(childNode)
     {
       node.Add(childNode);
@@ -227,6 +231,99 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
 
   visited[nodeIdx] = false;
   return node;
+}
+
+Dali::Animation BuildAnimationFromDefinition(const Loader::AnimationDefinition&       animDef,
+                                             const std::vector<Scene3D::ModelNode3D>& runtimeNodes)
+{
+  static constexpr float MIN_DURATION_SECONDS = 1e-2f;
+  const float            duration             = (animDef.mDuration > MIN_DURATION_SECONDS) ? animDef.mDuration : MIN_DURATION_SECONDS;
+
+  Dali::Animation animation = Dali::Animation::New(duration);
+  for(const Loader::AnimationChannel& channel : animDef.mChannels)
+  {
+    if(channel.mTargetNodeIdx >= runtimeNodes.size() || channel.mTimeStamps.empty())
+    {
+      continue;
+    }
+
+    Scene3D::ModelNode3D targetNode = runtimeNodes[channel.mTargetNodeIdx];
+    if(!targetNode)
+    {
+      continue;
+    }
+
+    Dali::Property::Index targetProperty = Dali::Property::INVALID_INDEX;
+    if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::TRANSLATION)
+    {
+      targetProperty = Actor::Property::POSITION;
+    }
+    else if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::ROTATION)
+    {
+      targetProperty = Actor::Property::ORIENTATION;
+    }
+    else if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::SCALE)
+    {
+      targetProperty = Actor::Property::SCALE;
+    }
+    else
+    {
+      continue;
+    }
+
+    const size_t    keyCount  = channel.mTimeStamps.size();
+    const bool      isStep    = (channel.mInterpolation == Loader::AnimationChannel::Interpolation::STEP);
+    Dali::KeyFrames keyFrames = Dali::KeyFrames::New();
+
+    if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::ROTATION)
+    {
+      if(channel.mQuatValues.size() < keyCount)
+      {
+        continue;
+      }
+
+      for(size_t k = 0u; k < keyCount; ++k)
+      {
+        const float progress = Dali::Clamp(channel.mTimeStamps[k] / duration, 0.0f, 1.0f);
+        if(isStep && k > 0u)
+        {
+          const float prevProgress = Dali::Clamp(channel.mTimeStamps[k - 1u] / duration, 0.0f, 1.0f);
+          const float holdProgress = std::nextafter(progress, prevProgress);
+          if(holdProgress > prevProgress)
+          {
+            keyFrames.Add(holdProgress, channel.mQuatValues[k - 1u]);
+          }
+        }
+        keyFrames.Add(progress, channel.mQuatValues[k]);
+      }
+    }
+    else
+    {
+      if(channel.mVec3Values.size() < keyCount)
+      {
+        continue;
+      }
+
+      for(size_t k = 0u; k < keyCount; ++k)
+      {
+        const float progress = Dali::Clamp(channel.mTimeStamps[k] / duration, 0.0f, 1.0f);
+        if(isStep && k > 0u)
+        {
+          const float prevProgress = Dali::Clamp(channel.mTimeStamps[k - 1u] / duration, 0.0f, 1.0f);
+          const float holdProgress = std::nextafter(progress, prevProgress);
+          if(holdProgress > prevProgress)
+          {
+            keyFrames.Add(holdProgress, channel.mVec3Values[k - 1u]);
+          }
+        }
+        keyFrames.Add(progress, channel.mVec3Values[k]);
+      }
+    }
+
+    animation.AnimateBetween(Dali::Property(targetNode, targetProperty), keyFrames, Dali::Animation::Interpolation::LINEAR);
+  }
+
+  return animation;
 }
 
 Vector3 ComputeModelPivot(const Vector3& aabbMin, const Vector3& aabbMax)
@@ -290,6 +387,34 @@ Scene3D::Model3D::ResourceStatus Model3D::GetResourceStatus() const
 Scene3D::Model3D::ResourceReadySignalType& Model3D::ResourceReadySignal()
 {
   return mResourceReadySignal;
+}
+
+uint32_t Model3D::GetAnimationCount() const
+{
+  return static_cast<uint32_t>(mAnimations.size());
+}
+
+Dali::Animation Model3D::GetAnimation(uint32_t index) const
+{
+  return (index < mAnimations.size()) ? mAnimations[index].animation : Dali::Animation();
+}
+
+Dali::Animation Model3D::GetAnimation(const Dali::String& animationName) const
+{
+  const std::string targetName = ToStdString(animationName);
+  for(const auto& entry : mAnimations)
+  {
+    if(entry.name == targetName)
+    {
+      return entry.animation;
+    }
+  }
+  return Dali::Animation();
+}
+
+Dali::String Model3D::GetAnimationName(uint32_t index) const
+{
+  return (index < mAnimations.size()) ? ToDaliString(mAnimations[index].name) : Dali::String();
 }
 
 Scene3D::ModelNode3D Model3D::GetModelRoot() const
@@ -409,15 +534,24 @@ void Model3D::InstantiateModelTree(const CachedModel& cachedModel)
     instanceMaterials.push_back(CreateMaterialFromEntry(matEntry));
   }
 
-  Scene3D::Material3D defaultMaterial;
-  std::vector<bool>   visited(scene.GetNodeCount(), false);
+  Scene3D::Material3D               defaultMaterial;
+  std::vector<bool>                 visited(scene.GetNodeCount(), false);
+  std::vector<Scene3D::ModelNode3D> runtimeNodes(scene.GetNodeCount());
   for(Loader::Index rootIdx : scene.GetRoots())
   {
-    Scene3D::ModelNode3D rootNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, mShaderManager, rootIdx, visited);
+    Scene3D::ModelNode3D rootNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, mShaderManager, rootIdx, visited, runtimeNodes);
     if(rootNode)
     {
       mModelRoot.Add(rootNode);
     }
+  }
+
+  mAnimations.clear();
+  const auto& animationDefs = scene.GetAnimations();
+  mAnimations.reserve(animationDefs.size());
+  for(const Loader::AnimationDefinition& animDef : animationDefs)
+  {
+    mAnimations.push_back(NamedAnimation{animDef.mName, BuildAnimationFromDefinition(animDef, runtimeNodes)});
   }
 
   if(mHasIbl && mModelRoot)

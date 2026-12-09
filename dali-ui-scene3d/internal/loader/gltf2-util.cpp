@@ -22,6 +22,8 @@
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/common/dali-utility.h>
 #include <dali/public-api/math/math-utils.h>
+#include <cstring>
+#include <limits>
 #include <locale>
 #include <sstream>
 #include <stdexcept>
@@ -390,6 +392,64 @@ Gltf2::Node ReadNode(const Json::Node& node)
   return result;
 }
 
+Gltf2::Animation::Channel::Target ReadAnimationTarget(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Animation::Channel::Target> reader;
+    reader.RegisterMember("node", Json::Read::Number<Index>, &Gltf2::Animation::Channel::Target::mNode);
+    reader.RegisterMember("path", Json::Read::StringView, &Gltf2::Animation::Channel::Target::mPath);
+    return reader;
+  }();
+  Gltf2::Animation::Channel::Target result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Animation::Channel ReadAnimationChannel(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Animation::Channel> reader;
+    reader.RegisterMember("sampler", Json::Read::Number<Index>, &Gltf2::Animation::Channel::mSampler);
+    reader.RegisterMember("target", ReadAnimationTarget, &Gltf2::Animation::Channel::mTarget);
+    return reader;
+  }();
+  Gltf2::Animation::Channel result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Animation::Sampler ReadAnimationSampler(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Animation::Sampler> reader;
+    reader.RegisterMember("input", Json::Read::Number<Index>, &Gltf2::Animation::Sampler::mInput);
+    reader.RegisterMember("output", Json::Read::Number<Index>, &Gltf2::Animation::Sampler::mOutput);
+    reader.RegisterMember("interpolation", Json::Read::StringView, &Gltf2::Animation::Sampler::mInterpolation);
+    return reader;
+  }();
+  Gltf2::Animation::Sampler result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Animation ReadAnimation(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Animation> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Animation::mName);
+    reader.RegisterMember("channels", Json::Read::Array<Gltf2::Animation::Channel, ReadAnimationChannel>, &Gltf2::Animation::mChannels);
+    reader.RegisterMember("samplers", Json::Read::Array<Gltf2::Animation::Sampler, ReadAnimationSampler>, &Gltf2::Animation::mSamplers);
+    return reader;
+  }();
+  Gltf2::Animation result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
 Gltf2::Scene ReadScene(const Json::Node& node)
 {
   static const auto sReader = []()
@@ -418,6 +478,7 @@ const Json::Reader<Gltf2::Document>& GetDocumentReader()
     reader.RegisterMember("materials", Json::Read::Array<Gltf2::Material, ReadMaterial>, &Gltf2::Document::mMaterials);
     reader.RegisterMember("meshes", Json::Read::Array<Gltf2::Mesh, ReadMesh>, &Gltf2::Document::mMeshes);
     reader.RegisterMember("nodes", Json::Read::Array<Gltf2::Node, ReadNode>, &Gltf2::Document::mNodes);
+    reader.RegisterMember("animations", Json::Read::Array<Gltf2::Animation, ReadAnimation>, &Gltf2::Document::mAnimations);
     reader.RegisterMember("scenes", Json::Read::Array<Gltf2::Scene, ReadScene>, &Gltf2::Document::mScenes);
     reader.RegisterMember("scene", Json::Read::Number<Index>, &Gltf2::Document::mScene);
     reader.RegisterMember("extensionsUsed", Json::Read::Array<std::string_view, Json::Read::StringView>, &Gltf2::Document::mExtensionsUsed);
@@ -767,6 +828,7 @@ void ConvertGltfNodeRecursive(const Gltf2::Document&                 doc,
                               Index                                  gltfNodeIdx,
                               Index                                  parentRuntimeIdx,
                               std::vector<bool>&                     visitedGltfNodes,
+                              std::vector<Index>&                    gltfToRuntimeNode,
                               Index&                                 defaultMaterialIdx,
                               LoadResult&                            outResult)
 {
@@ -817,10 +879,241 @@ void ConvertGltfNodeRecursive(const Gltf2::Document&                 doc,
     }
   }
 
-  const Index runtimeIdx = outResult.mScene.AddNode(std::move(nodeDef));
+  const Index runtimeIdx         = outResult.mScene.AddNode(std::move(nodeDef));
+  gltfToRuntimeNode[gltfNodeIdx] = runtimeIdx;
   for(Index childGltfIdx : gltfNode.mChildren)
   {
-    ConvertGltfNodeRecursive(doc, meshRanges, childGltfIdx, runtimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+    ConvertGltfNodeRecursive(doc, meshRanges, childGltfIdx, runtimeIdx, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
+  }
+}
+
+bool ReadAccessorAsFloats(const Gltf2::Document&         doc,
+                          std::vector<BufferDefinition>& buffers,
+                          Index                          accessorIdx,
+                          uint32_t                       expectedComponents,
+                          std::vector<float>&            outValues)
+{
+  if(accessorIdx >= doc.mAccessors.size())
+  {
+    return false;
+  }
+
+  const auto&    acc      = doc.mAccessors[accessorIdx];
+  const uint32_t elemCnt  = Gltf2::GetAccessorElementCount(acc.mType);
+  const uint32_t compSize = Gltf2::GetComponentByteSize(acc.mComponentType);
+  if(elemCnt != expectedComponents || compSize == 0u || acc.mCount == 0u || acc.mBufferView >= doc.mBufferViews.size())
+  {
+    return false;
+  }
+
+  const auto& view = doc.mBufferViews[acc.mBufferView];
+  if(view.mBuffer >= buffers.size() || !buffers[view.mBuffer].IsAvailable())
+  {
+    return false;
+  }
+
+  const uint32_t elemBytes   = compSize * elemCnt;
+  const uint32_t stride      = (view.mByteStride == 0u) ? elemBytes : view.mByteStride;
+  const uint64_t totalOffset = static_cast<uint64_t>(view.mByteOffset) + acc.mByteOffset;
+  const uint64_t requiredEnd = static_cast<uint64_t>(acc.mByteOffset) + static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
+  if(stride < elemBytes || requiredEnd > view.mByteLength)
+  {
+    return false;
+  }
+
+  const uint64_t       readSpan = static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
+  std::vector<uint8_t> rawBytes(static_cast<size_t>(readSpan));
+  std::iostream&       stream = buffers[view.mBuffer].GetBufferStream();
+  stream.clear();
+  stream.seekg(static_cast<std::streamoff>(totalOffset), std::ios::beg);
+  stream.read(reinterpret_cast<char*>(rawBytes.data()), static_cast<std::streamsize>(readSpan));
+  if(!stream || static_cast<uint64_t>(stream.gcount()) != readSpan)
+  {
+    return false;
+  }
+
+  outValues.resize(static_cast<size_t>(acc.mCount) * elemCnt);
+  const bool normalized = acc.mNormalized;
+
+  for(uint32_t i = 0u; i < acc.mCount; ++i)
+  {
+    const uint8_t* elemPtr = rawBytes.data() + static_cast<size_t>(i) * stride;
+    float*         dst     = outValues.data() + static_cast<size_t>(i) * elemCnt;
+    for(uint32_t c = 0u; c < elemCnt; ++c)
+    {
+      const uint8_t* src = elemPtr + static_cast<size_t>(c) * compSize;
+      switch(acc.mComponentType)
+      {
+        case Gltf2::ComponentType::FLOAT:
+        {
+          float value = 0.0f;
+          std::memcpy(&value, src, sizeof(float));
+          dst[c] = value;
+          break;
+        }
+        case Gltf2::ComponentType::BYTE:
+        {
+          int8_t value = 0;
+          std::memcpy(&value, src, sizeof(int8_t));
+          dst[c] = normalized ? Dali::Max(static_cast<float>(value) / 127.0f, -1.0f) : static_cast<float>(value);
+          break;
+        }
+        case Gltf2::ComponentType::UNSIGNED_BYTE:
+        {
+          uint8_t value = 0u;
+          std::memcpy(&value, src, sizeof(uint8_t));
+          dst[c] = normalized ? (static_cast<float>(value) / 255.0f) : static_cast<float>(value);
+          break;
+        }
+        case Gltf2::ComponentType::SHORT:
+        {
+          int16_t value = 0;
+          std::memcpy(&value, src, sizeof(int16_t));
+          dst[c] = normalized ? Dali::Max(static_cast<float>(value) / 32767.0f, -1.0f) : static_cast<float>(value);
+          break;
+        }
+        case Gltf2::ComponentType::UNSIGNED_SHORT:
+        {
+          uint16_t value = 0u;
+          std::memcpy(&value, src, sizeof(uint16_t));
+          dst[c] = normalized ? (static_cast<float>(value) / 65535.0f) : static_cast<float>(value);
+          break;
+        }
+        default:
+        {
+          return false;
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
+void ConvertGltfAnimations(const Gltf2::Document&         document,
+                           std::vector<BufferDefinition>& buffers,
+                           const std::vector<Index>&      gltfToRuntimeNode,
+                           LoadResult&                    outResult)
+{
+  for(const auto& srcAnim : document.mAnimations)
+  {
+    AnimationDefinition animDef;
+    animDef.mName = std::string(srcAnim.mName);
+
+    float maxTime = 0.0f;
+    for(const auto& srcChannel : srcAnim.mChannels)
+    {
+      if(srcChannel.mTarget.mNode >= gltfToRuntimeNode.size() ||
+         gltfToRuntimeNode[srcChannel.mTarget.mNode] == INVALID_INDEX ||
+         srcChannel.mSampler >= srcAnim.mSamplers.size())
+      {
+        continue;
+      }
+
+      AnimationChannel::TargetPath targetPath         = AnimationChannel::TargetPath::TRANSLATION;
+      uint32_t                     expectedComponents = 3u;
+      if(srcChannel.mTarget.mPath == "translation")
+      {
+        targetPath         = AnimationChannel::TargetPath::TRANSLATION;
+        expectedComponents = 3u;
+      }
+      else if(srcChannel.mTarget.mPath == "rotation")
+      {
+        targetPath         = AnimationChannel::TargetPath::ROTATION;
+        expectedComponents = 4u;
+      }
+      else if(srcChannel.mTarget.mPath == "scale")
+      {
+        targetPath         = AnimationChannel::TargetPath::SCALE;
+        expectedComponents = 3u;
+      }
+      else
+      {
+        // Unsupported channel path (e.g. morph target weights); skip gracefully.
+        continue;
+      }
+
+      const auto& srcSampler = srcAnim.mSamplers[srcChannel.mSampler];
+
+      AnimationChannel::Interpolation interpolation = AnimationChannel::Interpolation::LINEAR;
+      if(srcSampler.mInterpolation == "STEP")
+      {
+        interpolation = AnimationChannel::Interpolation::STEP;
+      }
+      else if(srcSampler.mInterpolation == "CUBICSPLINE")
+      {
+        interpolation = AnimationChannel::Interpolation::CUBICSPLINE;
+      }
+
+      std::vector<float> timeStamps;
+      if(!ReadAccessorAsFloats(document, buffers, srcSampler.mInput, 1u, timeStamps) || timeStamps.empty())
+      {
+        continue;
+      }
+
+      std::vector<float> rawOutputs;
+      if(!ReadAccessorAsFloats(document, buffers, srcSampler.mOutput, expectedComponents, rawOutputs))
+      {
+        continue;
+      }
+
+      const size_t keyCount       = timeStamps.size();
+      const bool   isCubicSpline  = (interpolation == AnimationChannel::Interpolation::CUBICSPLINE);
+      const size_t expectedTuples = isCubicSpline ? (keyCount * 3u) : keyCount;
+      if(rawOutputs.size() < expectedTuples * expectedComponents)
+      {
+        continue;
+      }
+
+      AnimationChannel channel;
+      channel.mTargetNodeIdx = gltfToRuntimeNode[srcChannel.mTarget.mNode];
+      channel.mTargetPath    = targetPath;
+      channel.mInterpolation = interpolation;
+      channel.mTimeStamps    = std::move(timeStamps);
+
+      for(float t : channel.mTimeStamps)
+      {
+        if(t > maxTime)
+        {
+          maxTime = t;
+        }
+      }
+
+      if(targetPath == AnimationChannel::TargetPath::ROTATION)
+      {
+        channel.mQuatValues.reserve(keyCount);
+        for(size_t k = 0u; k < keyCount; ++k)
+        {
+          const size_t     tupleIdx = isCubicSpline ? (k * 3u + 1u) : k;
+          const float*     v        = rawOutputs.data() + tupleIdx * 4u;
+          Dali::Quaternion q(Dali::Vector4(v[0], v[1], v[2], v[3]));
+          if(!Dali::EqualsZero(q.LengthSquared()))
+          {
+            q.Normalize();
+          }
+          else
+          {
+            q = Dali::Quaternion::IDENTITY;
+          }
+          channel.mQuatValues.push_back(q);
+        }
+      }
+      else
+      {
+        channel.mVec3Values.reserve(keyCount);
+        for(size_t k = 0u; k < keyCount; ++k)
+        {
+          const size_t tupleIdx = isCubicSpline ? (k * 3u + 1u) : k;
+          const float* v        = rawOutputs.data() + tupleIdx * 3u;
+          channel.mVec3Values.emplace_back(v[0], v[1], v[2]);
+        }
+      }
+
+      animDef.mChannels.push_back(std::move(channel));
+    }
+
+    animDef.mDuration = maxTime;
+    outResult.mScene.AddAnimation(std::move(animDef));
   }
 }
 } // namespace
@@ -979,8 +1272,9 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
     meshRanges.push_back(MeshPrimitiveRange{firstEntry, static_cast<uint32_t>(srcMesh.mPrimitives.size())});
   }
 
-  Index             defaultMaterialIdx = INVALID_INDEX;
-  std::vector<bool> visitedGltfNodes(document.mNodes.size(), false);
+  Index              defaultMaterialIdx = INVALID_INDEX;
+  std::vector<bool>  visitedGltfNodes(document.mNodes.size(), false);
+  std::vector<Index> gltfToRuntimeNode(document.mNodes.size(), INVALID_INDEX);
 
   if(!document.mScenes.empty())
   {
@@ -989,7 +1283,7 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
     if(activeScene.mNodes.size() == 1u)
     {
       const Index rootRuntimeIdx = outResult.mScene.GetNodeCount();
-      ConvertGltfNodeRecursive(document, meshRanges, activeScene.mNodes[0], INVALID_INDEX, visitedGltfNodes, defaultMaterialIdx, outResult);
+      ConvertGltfNodeRecursive(document, meshRanges, activeScene.mNodes[0], INVALID_INDEX, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
       if(outResult.mScene.GetNodeCount() > rootRuntimeIdx)
       {
         outResult.mScene.AddRootNode(rootRuntimeIdx);
@@ -1003,7 +1297,7 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
       outResult.mScene.AddRootNode(rootRuntimeIdx);
       for(Index rootGltfIdx : activeScene.mNodes)
       {
-        ConvertGltfNodeRecursive(document, meshRanges, rootGltfIdx, rootRuntimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+        ConvertGltfNodeRecursive(document, meshRanges, rootGltfIdx, rootRuntimeIdx, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
       }
     }
   }
@@ -1025,10 +1319,12 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
     {
       if(!isChild[i])
       {
-        ConvertGltfNodeRecursive(document, meshRanges, i, rootRuntimeIdx, visitedGltfNodes, defaultMaterialIdx, outResult);
+        ConvertGltfNodeRecursive(document, meshRanges, i, rootRuntimeIdx, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
       }
     }
   }
+
+  ConvertGltfAnimations(document, outBuffers, gltfToRuntimeNode, outResult);
 
   return true;
 }

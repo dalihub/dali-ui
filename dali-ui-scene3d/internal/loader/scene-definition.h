@@ -23,6 +23,7 @@
 #include <vector>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/loader/animation-definition.h>
 #include <dali-ui-scene3d/internal/loader/index.h>
 #include <dali-ui-scene3d/internal/loader/node-definition.h>
 
@@ -101,6 +102,21 @@ public:
   NodeDefinition* GetNode(Index iNode);
 
   /**
+   * @brief Appends a decoded animation definition to the scene.
+   *
+   * @param[in] animation AnimationDefinition to move into the scene
+   * @return Assigned animation index
+   */
+  Index AddAnimation(AnimationDefinition&& animation);
+
+  /**
+   * @brief Returns all decoded animation definitions in the scene.
+   *
+   * @return Const reference to animation definitions vector
+   */
+  const std::vector<AnimationDefinition>& GetAnimations() const;
+
+  /**
    * @brief Computes the world-space axis-aligned bounding box of all visible renderables in the scene.
    *
    * @param[in] resources ResourceBundle containing decoded mesh AABBs
@@ -111,7 +127,8 @@ public:
   bool ComputeBoundingBox(const class ResourceBundle& resources, Dali::Vector3& outMin, Dali::Vector3& outMax) const;
 
 private:
-  std::vector<NodeDefinition> mNodes;
-  std::vector<Index>          mRootNodeIds;
+  std::vector<NodeDefinition>      mNodes;
+  std::vector<Index>               mRootNodeIds;
+  std::vector<AnimationDefinition> mAnimations;
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

@@ -18,10 +18,12 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/public-api/animation/animation.h>
 #include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/rendering/texture.h>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/devel-api/model-components/model-node3d.h>
@@ -63,6 +65,26 @@ public:
    * @copydoc Scene3D::Model3D::ResourceReadySignal()
    */
   Scene3D::Model3D::ResourceReadySignalType& ResourceReadySignal();
+
+  /**
+   * @copydoc Scene3D::Model3D::GetAnimationCount()
+   */
+  uint32_t GetAnimationCount() const;
+
+  /**
+   * @copydoc Scene3D::Model3D::GetAnimation(uint32_t)
+   */
+  Dali::Animation GetAnimation(uint32_t index) const;
+
+  /**
+   * @copydoc Scene3D::Model3D::GetAnimation(const Dali::String&)
+   */
+  Dali::Animation GetAnimation(const Dali::String& animationName) const;
+
+  /**
+   * @copydoc Scene3D::Model3D::GetAnimationName()
+   */
+  Dali::String GetAnimationName(uint32_t index) const;
 
   /**
    * @brief Returns the internal root ModelNode3D holding the instantiated model hierarchy.
@@ -138,11 +160,18 @@ private:
   void UpdateModelFitToSize(const Vector3& targetSize);
 
 private:
+  struct NamedAnimation
+  {
+    std::string     name;
+    Dali::Animation animation;
+  };
+
   std::string                               mModelUrl{};
   std::string                               mResourceDirectoryUrl{};
   std::string                               mCacheKey{};
   uint32_t                                  mLoadId{0u};
   Scene3D::ModelNode3D                      mModelRoot{};
+  std::vector<NamedAnimation>               mAnimations{};
   ShaderManagerPtr                          mShaderManager{};
   Vector3                                   mNaturalSize{Vector3::ZERO};
   Vector3                                   mModelPivot{0.5f, 0.5f, 0.5f};
