@@ -8,7 +8,8 @@ This sample demonstrates loading and displaying a glTF 2.0 PBR metallic-roughnes
 
 - `Dali::Ui::Scene3D::SceneView` — `SceneView::New()`, `SceneView::SetCamera()`, `SceneView::AddView3D()`, `SceneView::SetImageBasedLightSource()`
 - `Dali::Ui::Scene3D::Camera3D` — `Camera3D::New()`, `SetFieldOfView()`, `SetNearClippingPlane()`, `SetFarClippingPlane()`, `SetPosition()`, `SetTargetPosition()`
-- `Dali::Ui::Scene3D::Model3D` — `Model3D::New(modelUrl)`, `GetResourceStatus()`, `ResourceReadySignal()`, and automatic bounding-box fit-to-size scaling when `Dali::Actor::Property::SIZE` is set
+- `Dali::Ui::Scene3D::Model3D` — `Model3D::New(modelUrl)`, `GetResourceStatus()`, `ResourceReadySignal()`, `GetAnimationCount()` / `GetAnimationName()` / `GetAnimation()`, and automatic bounding-box fit-to-size scaling when `Dali::Actor::Property::SIZE` is set
+- Animation controls — `Play All`, `Stop All`, and per-sphere (`S0`–`S8`) toggle buttons to play/stop the 9 embedded glTF animations (`Bounce_0`–`Bounce_8`) in `pbr-spheres.glb`
 - `Dali::PanGestureDetector` — attached to `SceneView` to translate pointer/touch drag displacements into smooth X/Y camera panning
 
 > Note: Like other desktop samples in `samples/`, this sample uses `<dali/devel-api/adaptor-framework/application.h>` (`Dali::Application`) solely for application main-loop bootstrap. All 3D scene, camera, model, and gesture interactions use public APIs.

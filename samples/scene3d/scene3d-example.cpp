@@ -15,6 +15,7 @@
  *
  */
 
+#include <dali-ui-components/public-api/text-button.h>
 #include <dali-ui-scene3d/dali-ui-scene3d.h>
 #include <dali/devel-api/adaptor-framework/application.h>
 #include <dali/public-api/adaptor-framework/key.h>
@@ -24,6 +25,7 @@
 #include <iomanip>
 #include <locale>
 #include <sstream>
+#include <vector>
 
 using namespace Dali;
 using namespace Dali::Ui;
@@ -62,7 +64,7 @@ private:
     root.SetSpacing(6.0f);
     root.SetPadding(Insets(12.0f, 12.0f, 12.0f, 12.0f));
 
-    Label title = MakeLabel("Scene3D PBR + IBL Sample — Drag to Pan, I to Toggle IBL, R / Right-Click to Reset", 18.0f, 0xFFFFFF, 40.0f);
+    Label title = MakeLabel("Scene3D PBR + IBL + Animation Sample — Drag to Pan, I: IBL, R/Right-Click: Reset", 18.0f, 0xFFFFFF, 40.0f);
     title.SetBackgroundColor(UiColor(0x1F2E46));
     root.Add(title);
 
@@ -72,6 +74,29 @@ private:
     mSceneView.SetImageBasedLightSource(DIFFUSE_IBL_FILE, SPECULAR_IBL_FILE);
     mSceneView.TouchEventSignal().Connect(this, &Scene3DExample::OnSceneTouch);
     root.Add(mSceneView);
+
+    mControlRow = StackLayout::New(StackOrientation::HORIZONTAL);
+    mControlRow.SetRequestedWidth(MATCH_PARENT);
+    mControlRow.SetRequestedHeight(42.0f);
+    mControlRow.SetSpacing(6.0f);
+    mControlRow.SetPadding(Insets(6.0f, 6.0f, 4.0f, 4.0f));
+    mControlRow.SetBackgroundColor(UiColor(0x192538));
+
+    mPlayAllButton = MakeButton("Play All", 96.0f, 0x2A6F4E);
+    mPlayAllButton.AsInteractive().ClickedSignal().Connect(this, [this](View, InputEvent)
+    {
+      PlayAllAnimations();
+    });
+    mControlRow.Add(mPlayAllButton);
+
+    mStopAllButton = MakeButton("Stop All", 96.0f, 0x7A2E3A);
+    mStopAllButton.AsInteractive().ClickedSignal().Connect(this, [this](View, InputEvent)
+    {
+      StopAllAnimations();
+    });
+    mControlRow.Add(mStopAllButton);
+
+    root.Add(mControlRow);
 
     mStatusLabel = MakeLabel("Loading model: pbr-spheres.glb ...", 14.0f, 0xCFE2F3, 38.0f);
     mStatusLabel.SetBackgroundColor(UiColor(0x151E2E));
@@ -108,6 +133,110 @@ private:
     return label;
   }
 
+  TextButton MakeButton(const Dali::String& text, float width, uint32_t bgRgbColor)
+  {
+    TextButton button = TextButton::New(text);
+    button.SetRequestedWidth(width);
+    button.SetRequestedHeight(34.0f);
+    button.SetBackgroundColor(UiColor(bgRgbColor));
+    button.SetTextColor(UiColor(0xFFFFFF));
+    button.SetFontSize(13.0f);
+    button.SetHorizontalAlignment(LayoutAlignment::CENTER);
+    button.SetVerticalAlignment(LayoutAlignment::CENTER);
+    return button;
+  }
+
+  void PopulateAnimationButtons()
+  {
+    const uint32_t animCount = mModel.GetAnimationCount();
+    mAnimations.clear();
+    mAnimationPlaying.assign(animCount, false);
+    mAnimationButtons.clear();
+    mAnimations.reserve(animCount);
+    mAnimationButtons.reserve(animCount);
+
+    for(uint32_t i = 0u; i < animCount; ++i)
+    {
+      const Dali::String animName = mModel.GetAnimationName(i);
+      Animation          anim     = animName.Empty() ? mModel.GetAnimation(i) : mModel.GetAnimation(animName);
+      if(anim)
+      {
+        anim.SetLoopCount(0);
+      }
+      mAnimations.push_back(anim);
+
+      std::ostringstream labelStream;
+      labelStream << "S" << i;
+      TextButton btn = MakeButton(labelStream.str().c_str(), 44.0f, 0x2B3B55);
+      btn.AsInteractive().ClickedSignal().Connect(this, [this, i](View, InputEvent)
+      {
+        ToggleAnimation(i);
+      });
+      mControlRow.Add(btn);
+      mAnimationButtons.push_back(btn);
+    }
+  }
+
+  void UpdateAnimationButtonColors()
+  {
+    for(size_t i = 0u; i < mAnimationButtons.size(); ++i)
+    {
+      const bool playing = (i < mAnimationPlaying.size()) && mAnimationPlaying[i];
+      mAnimationButtons[i].SetBackgroundColor(UiColor(playing ? 0x2E7D9E : 0x2B3B55));
+    }
+  }
+
+  void PlayAllAnimations()
+  {
+    for(size_t i = 0u; i < mAnimations.size(); ++i)
+    {
+      if(mAnimations[i])
+      {
+        mAnimations[i].SetLoopCount(0);
+        mAnimations[i].Play();
+        mAnimationPlaying[i] = true;
+      }
+    }
+    UpdateAnimationButtonColors();
+    UpdateStatusText();
+  }
+
+  void StopAllAnimations()
+  {
+    for(size_t i = 0u; i < mAnimations.size(); ++i)
+    {
+      if(mAnimations[i])
+      {
+        mAnimations[i].Stop();
+      }
+      mAnimationPlaying[i] = false;
+    }
+    UpdateAnimationButtonColors();
+    UpdateStatusText();
+  }
+
+  void ToggleAnimation(uint32_t index)
+  {
+    if(index >= mAnimations.size() || !mAnimations[index])
+    {
+      return;
+    }
+
+    if(mAnimationPlaying[index])
+    {
+      mAnimations[index].Stop();
+      mAnimationPlaying[index] = false;
+    }
+    else
+    {
+      mAnimations[index].SetLoopCount(0);
+      mAnimations[index].Play();
+      mAnimationPlaying[index] = true;
+    }
+    UpdateAnimationButtonColors();
+    UpdateStatusText();
+  }
+
   void ApplyCameraPan()
   {
     const Vector3 cameraPosition(mCameraPanOffset.x, mCameraPanOffset.y, CAMERA_DEFAULT_Z);
@@ -118,19 +247,33 @@ private:
 
   void UpdateStatusText()
   {
+    uint32_t playingCount = 0u;
+    for(bool playing : mAnimationPlaying)
+    {
+      if(playing)
+      {
+        ++playingCount;
+      }
+    }
+
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
     stream << std::fixed << std::setprecision(1)
            << "Model ready: " << (mModelReady ? "yes" : "loading")
+           << " | Anims: " << playingCount << "/" << mAnimations.size()
            << " | IBL: " << (mIblEnabled ? "forest" : "default")
            << " | Camera XY: (" << mCameraPanOffset.x << ", " << mCameraPanOffset.y << ")"
-           << " | I: toggle IBL, R/Right-click: reset, Esc: quit";
+           << " | I: IBL, R/Right-click: reset, Esc: quit";
     mStatusLabel.SetText(stream.str().c_str());
   }
 
   void OnModelResourceReady(Model3D model)
   {
     mModelReady = (model.GetResourceStatus() == Model3D::ResourceStatus::READY);
+    if(mModelReady)
+    {
+      PopulateAnimationButtons();
+    }
     UpdateStatusText();
   }
 
@@ -205,15 +348,21 @@ private:
   }
 
 private:
-  Application&       mApplication;
-  SceneView          mSceneView;
-  Camera3D           mCamera;
-  Model3D            mModel;
-  Label              mStatusLabel;
-  PanGestureDetector mPanDetector;
-  Vector2            mCameraPanOffset{Vector2::ZERO};
-  bool               mModelReady{false};
-  bool               mIblEnabled{true};
+  Application&            mApplication;
+  SceneView               mSceneView;
+  Camera3D                mCamera;
+  Model3D                 mModel;
+  StackLayout             mControlRow;
+  TextButton              mPlayAllButton;
+  TextButton              mStopAllButton;
+  std::vector<TextButton> mAnimationButtons;
+  std::vector<Animation>  mAnimations;
+  std::vector<bool>       mAnimationPlaying;
+  Label                   mStatusLabel;
+  PanGestureDetector      mPanDetector;
+  Vector2                 mCameraPanOffset{Vector2::ZERO};
+  bool                    mModelReady{false};
+  bool                    mIblEnabled{true};
 };
 
 int DALI_EXPORT_API main(int argc, char** argv)
