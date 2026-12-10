@@ -141,6 +141,15 @@ Requires:   %{dali_ui_scene3d} = %{version}-%{release}
 %description -n %{dali_ui_scene3d}-devel
 Development components for dali-ui-scene3d.
 
+%package -n %{dali_ui_scene3d}-integration-devel
+Summary:    Integration development package for dali-ui-scene3d
+Group:      Development/Building
+Requires:   %{dali_ui_scene3d} = %{version}-%{release}
+Requires:   %{dali_ui_scene3d}-devel = %{version}-%{release}
+
+%description -n %{dali_ui_scene3d}-integration-devel
+Integration development package for dali-ui-scene3d - headers for integrating and features still in development.
+
 %if %{with dali2_aliases}
 ##############################
 # DALi 2.x names (aliases)
@@ -462,6 +471,9 @@ end
 %{_libdir}/pkgconfig/%{dali_ui_scene3d}.pc
 %{_includedir}/dali3/dali-ui-scene3d/*.h
 %{_includedir}/dali3/dali-ui-scene3d/public-api/*
+
+%files -n %{dali_ui_scene3d}-integration-devel
+%defattr(-,root,root,-)
 %{_includedir}/dali3/dali-ui-scene3d/devel-api/*
 
 %if %{with dali2_aliases}
