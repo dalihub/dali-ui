@@ -41,7 +41,7 @@
 
 Name:       dali3-ui-foundation
 Summary:    DALi UI Library
-Version:    3.0.3.11852
+Version:    3.0.4.11880
 Release:    1
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
