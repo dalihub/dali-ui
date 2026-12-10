@@ -475,6 +475,7 @@ end
 
 %files -n %{dali_ui_scene3d}-integration-devel
 %defattr(-,root,root,-)
+%{_libdir}/pkgconfig/%{dali_ui_scene3d}-integration.pc
 %{_includedir}/dali3/dali-ui-scene3d/devel-api/*
 
 %if %{with dali2_aliases}
