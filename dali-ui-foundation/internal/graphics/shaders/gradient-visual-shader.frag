@@ -36,6 +36,9 @@ UNIFORM_BLOCK FragBlock
 #ifdef CONIC
   UNIFORM highp float uStartAngle;
 #endif
+#ifdef IS_REQUIRED_BORDERLINE
+  UNIFORM lowp float borderlineTexturePolicy;
+#endif
 };
 
 #ifdef IS_REQUIRED_BORDERLINE
@@ -189,6 +192,15 @@ lowp vec4 convertBorderlineColor(lowp vec4 textureColor)
     borderlineOpacity *= min(1.0, borderlineWidth * viewEffectiveScale / gPotentialRange);
   }
 
+  // If borderlienTexturePolicy is 1, outside of borderline is transparent and inside of borderline
+  // multiplied by texture color. We should use it's own logic without below codes.
+  // textureColor already includes uActorColor through uColor.
+  if(borderlineTexturePolicy > 0.5)
+  {
+    // NOTE : gradient-visual is always preMultiplied.
+    return textureColor * vec4(borderlineColor.rgb * borderlineColor.a, borderlineColor.a) * borderlineOpacity;
+  }
+
   highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
   highp float borderlineColorAlpha = borderlineColor.a * uActorColor.a;
   // NOTE : gradient-visual is always preMultiplied.
@@ -276,7 +288,18 @@ void main()
   // skip most potential calculate for performance
   if(abs(vPosition.x) < vOptRectSize.x && abs(vPosition.y) < vOptRectSize.y)
   {
+#ifdef IS_REQUIRED_BORDERLINE
+    if(borderlineTexturePolicy > 0.5)
+    {
+      gl_FragColor = vec4(0.0);
+    }
+    else
+    {
+      gl_FragColor = textureColor;
+    }
+#else
     gl_FragColor = textureColor;
+#endif
   }
   else
   {

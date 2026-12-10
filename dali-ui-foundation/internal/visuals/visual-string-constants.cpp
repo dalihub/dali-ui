@@ -359,6 +359,7 @@ const char* const FITTING_MODE("fittingMode");
 const char* const BORDERLINE_WIDTH("borderlineWidth");
 const char* const BORDERLINE_COLOR("borderlineColor");
 const char* const BORDERLINE_OFFSET("borderlineOffset");
+const char* const BORDERLINE_TEXTURE_POLICY("borderlineTexturePolicy");
 
 // Corner radius
 const char* const CORNER_RADIUS("cornerRadius");
