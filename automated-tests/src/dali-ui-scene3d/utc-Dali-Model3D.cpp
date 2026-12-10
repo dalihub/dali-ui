@@ -72,8 +72,9 @@ constexpr const char* NON_EXISTENT_GLTF    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "
 
 struct ReadySignalTracker
 {
-  int     count{0};
-  Model3D lastModel;
+  int                     count{0};
+  Model3D                 lastModel;
+  Model3D::ResourceStatus lastStatus{Model3D::ResourceStatus::PREPARING};
 };
 
 bool PumpAsyncLoad(UiTestApplication& application, int triggerCount = 1)
@@ -164,7 +165,14 @@ int UtcDaliModel3DHandleOperationsAndEmptyModelP(void)
   Model3D           emptyHandle;
   DALI_TEST_CHECK(!emptyHandle);
 
-  Model3D model = Model3D::New();
+  ReadySignalTracker emptyTracker;
+  Model3D            model = Model3D::New();
+  model.ResourceReadySignal().Connect(&application, [&emptyTracker](Model3D readyModel, Model3D::ResourceStatus status)
+  {
+    ++emptyTracker.count;
+    emptyTracker.lastModel  = readyModel;
+    emptyTracker.lastStatus = status;
+  });
   DALI_TEST_CHECK(model);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_CHECK(View3D::DownCast(model) == model);
@@ -188,9 +196,16 @@ int UtcDaliModel3DHandleOperationsAndEmptyModelP(void)
   DALI_TEST_CHECK(moveAssigned == model);
 
   Model3D emptyUrlModel = Model3D::New("");
+  emptyUrlModel.ResourceReadySignal().Connect(&application, [&emptyTracker](Model3D readyModel, Model3D::ResourceStatus status)
+  {
+    ++emptyTracker.count;
+    emptyTracker.lastModel  = readyModel;
+    emptyTracker.lastStatus = status;
+  });
   DALI_TEST_CHECK(emptyUrlModel);
   Dali::Adaptor::Get().ProcessIdle();
   DALI_TEST_EQUALS(emptyUrlModel.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+  DALI_TEST_EQUALS(emptyTracker.count, 0, TEST_LOCATION);
 
   TypeInfo typeInfo = TypeRegistry::Get().GetTypeInfo("Model3D");
   DALI_TEST_CHECK(typeInfo);
@@ -212,16 +227,18 @@ int UtcDaliModel3DLoadGlbAsyncP(void)
   DALI_TEST_CHECK(model);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
 
-  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker.count;
-    tracker.lastModel = readyModel;
+    tracker.lastModel  = readyModel;
+    tracker.lastStatus = status;
   });
   sceneView.AddView3D(model);
 
   DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
   DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(tracker.lastModel == model);
+  DALI_TEST_EQUALS(tracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_CHECK(model.GetChildCount() > 0u);
 
@@ -247,16 +264,18 @@ int UtcDaliModel3DLoadGltfDefaultResourceDirP(void)
 
   Model3D model = Model3D::New(QUAD_GLTF_URL);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
-  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker.count;
-    tracker.lastModel = readyModel;
+    tracker.lastModel  = readyModel;
+    tracker.lastStatus = status;
   });
   sceneView.AddView3D(model);
 
   DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
   DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(tracker.lastModel == model);
+  DALI_TEST_EQUALS(tracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_CHECK(model.GetChildCount() > 0u);
 
@@ -276,16 +295,18 @@ int UtcDaliModel3DLoadGltfExplicitResourceDirP(void)
 
   Model3D model = Model3D::New(QUAD_GLTF_URL, TEST_RESOURCE_DIR);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
-  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker.count;
-    tracker.lastModel = readyModel;
+    tracker.lastModel  = readyModel;
+    tracker.lastStatus = status;
   });
   sceneView.AddView3D(model);
 
   DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
   DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(tracker.lastModel == model);
+  DALI_TEST_EQUALS(tracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   END_TEST;
 }
@@ -352,15 +373,17 @@ int UtcDaliModel3DCacheDeduplicationAndWarmCacheIdleP(void)
   // Request the same URL from two Model3D instances simultaneously; a single worker task serves both.
   Model3D model1 = Model3D::New(TRIANGLE_GLB_URL);
   Model3D model2 = Model3D::New(TRIANGLE_GLB_URL);
-  model1.ResourceReadySignal().Connect(&application, [&tracker1](Model3D readyModel)
+  model1.ResourceReadySignal().Connect(&application, [&tracker1](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker1.count;
-    tracker1.lastModel = readyModel;
+    tracker1.lastModel  = readyModel;
+    tracker1.lastStatus = status;
   });
-  model2.ResourceReadySignal().Connect(&application, [&tracker2](Model3D readyModel)
+  model2.ResourceReadySignal().Connect(&application, [&tracker2](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker2.count;
-    tracker2.lastModel = readyModel;
+    tracker2.lastModel  = readyModel;
+    tracker2.lastStatus = status;
   });
   sceneView.AddView3D(model1);
   sceneView.AddView3D(model2);
@@ -370,6 +393,8 @@ int UtcDaliModel3DCacheDeduplicationAndWarmCacheIdleP(void)
   DALI_TEST_EQUALS(tracker2.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(tracker1.lastModel == model1);
   DALI_TEST_CHECK(tracker2.lastModel == model2);
+  DALI_TEST_EQUALS(tracker1.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
+  DALI_TEST_EQUALS(tracker2.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model1.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model2.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_CHECK(model1.GetChildAt(0u) != model2.GetChildAt(0u));
@@ -377,10 +402,11 @@ int UtcDaliModel3DCacheDeduplicationAndWarmCacheIdleP(void)
   // Create a third Model3D while cache is warm; signal must arrive on ProcessIdle() after Connect().
   ReadySignalTracker cachedTracker;
   Model3D            cached = Model3D::New(TRIANGLE_GLB_URL);
-  cached.ResourceReadySignal().Connect(&application, [&cachedTracker](Model3D readyModel)
+  cached.ResourceReadySignal().Connect(&application, [&cachedTracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++cachedTracker.count;
-    cachedTracker.lastModel = readyModel;
+    cachedTracker.lastModel  = readyModel;
+    cachedTracker.lastStatus = status;
   });
   DALI_TEST_EQUALS(cachedTracker.count, 0, TEST_LOCATION);
 
@@ -391,16 +417,18 @@ int UtcDaliModel3DCacheDeduplicationAndWarmCacheIdleP(void)
 
   DALI_TEST_EQUALS(cachedTracker.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(cachedTracker.lastModel == cached);
+  DALI_TEST_EQUALS(cachedTracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(cached.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
 
   // Destroying a warm-cache Model3D before ProcessIdle() cancels its queued cache-hit notification cleanly.
   ReadySignalTracker canceledHitTracker;
   {
     Model3D canceledHit = Model3D::New(TRIANGLE_GLB_URL);
-    canceledHit.ResourceReadySignal().Connect(&application, [&canceledHitTracker](Model3D readyModel)
+    canceledHit.ResourceReadySignal().Connect(&application, [&canceledHitTracker](Model3D readyModel, Model3D::ResourceStatus status)
     {
       ++canceledHitTracker.count;
-      canceledHitTracker.lastModel = readyModel;
+      canceledHitTracker.lastModel  = readyModel;
+      canceledHitTracker.lastStatus = status;
     });
   }
   Dali::Adaptor::Get().ProcessIdle();
@@ -434,24 +462,27 @@ int UtcDaliModel3DCancellationBeforeCompletionP(void)
   ReadySignalTracker survivorTracker;
 
   Model3D survivor = Model3D::New(TRIANGLE_GLB_URL);
-  survivor.ResourceReadySignal().Connect(&application, [&survivorTracker](Model3D readyModel)
+  survivor.ResourceReadySignal().Connect(&application, [&survivorTracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++survivorTracker.count;
-    survivorTracker.lastModel = readyModel;
+    survivorTracker.lastModel  = readyModel;
+    survivorTracker.lastStatus = status;
   });
 
   {
     Model3D transient = Model3D::New(TRIANGLE_GLB_URL);
-    transient.ResourceReadySignal().Connect(&application, [&canceledTracker](Model3D readyModel)
+    transient.ResourceReadySignal().Connect(&application, [&canceledTracker](Model3D readyModel, Model3D::ResourceStatus status)
     {
       ++canceledTracker.count;
-      canceledTracker.lastModel = readyModel;
+      canceledTracker.lastModel  = readyModel;
+      canceledTracker.lastStatus = status;
     });
   }
 
   DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
   DALI_TEST_EQUALS(canceledTracker.count, 0, TEST_LOCATION);
   DALI_TEST_EQUALS(survivorTracker.count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(survivorTracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(survivor.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
 
   // Leave one warm-cache hit pending when UiTestApplication tears down to cover ~Impl() RemoveIdle cleanup.
@@ -484,16 +515,18 @@ int UtcDaliModel3DLoadPbrFullMaterialGlbP(void)
   DALI_TEST_CHECK(model);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
 
-  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+  model.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++tracker.count;
-    tracker.lastModel = readyModel;
+    tracker.lastModel  = readyModel;
+    tracker.lastStatus = status;
   });
   sceneView.AddView3D(model);
 
   DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
   DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
   DALI_TEST_CHECK(tracker.lastModel == model);
+  DALI_TEST_EQUALS(tracker.lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
   DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
 
   ModelNode3D meshNode = FindFirstNodeWithPrimitive(model);
@@ -637,16 +670,22 @@ int UtcDaliModel3DInvalidAndCorruptAssetsN(void)
   for(const char* url : badUrls)
   {
     ReadySignalTracker tracker;
-    Model3D            badModel = Model3D::New(url);
+    bool               statusMatchedInCallback = false;
+    Model3D            badModel                = Model3D::New(url);
     DALI_TEST_EQUALS(badModel.GetResourceStatus(), Model3D::ResourceStatus::PREPARING, TEST_LOCATION);
-    badModel.ResourceReadySignal().Connect(&application, [&tracker](Model3D readyModel)
+    badModel.ResourceReadySignal().Connect(&application, [&tracker, &statusMatchedInCallback](Model3D readyModel, Model3D::ResourceStatus status)
     {
       ++tracker.count;
-      tracker.lastModel = readyModel;
+      tracker.lastModel       = readyModel;
+      tracker.lastStatus      = status;
+      statusMatchedInCallback = (readyModel.GetResourceStatus() == status);
     });
 
     DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
-    DALI_TEST_EQUALS(tracker.count, 0, TEST_LOCATION);
+    DALI_TEST_EQUALS(tracker.count, 1, TEST_LOCATION);
+    DALI_TEST_CHECK(tracker.lastModel == badModel);
+    DALI_TEST_EQUALS(tracker.lastStatus, Model3D::ResourceStatus::FAILED, TEST_LOCATION);
+    DALI_TEST_CHECK(statusMatchedInCallback);
     DALI_TEST_EQUALS(badModel.GetResourceStatus(), Model3D::ResourceStatus::FAILED, TEST_LOCATION);
     DALI_TEST_EQUALS(badModel.GetChildCount(), 0u, TEST_LOCATION);
   }

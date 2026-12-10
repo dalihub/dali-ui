@@ -56,10 +56,10 @@ public:
   };
 
   /**
-   * @brief Signal type emitted when all resources of this Model3D are ready.
+   * @brief Signal type emitted when asynchronous resource loading of this Model3D finishes (READY or FAILED).
    * @SINCE_3_0.4
    */
-  using ResourceReadySignalType = Signal<void(Model3D)>;
+  using ResourceReadySignalType = Signal<void(Model3D, ResourceStatus)>;
 
 public: // Creation & Destruction
   /**
@@ -158,7 +158,12 @@ public: // Resources
   ResourceStatus GetResourceStatus() const;
 
   /**
-   * @brief Returns the signal emitted when this Model3D's resources are ready.
+   * @brief Returns the signal emitted when asynchronous resource loading finishes.
+   *
+   * The connected callback receives this Model3D handle and the terminal ResourceStatus
+   * (ResourceStatus::READY on success, or ResourceStatus::FAILED on failure).
+   * An empty Model3D created via Model3D::New() or with an empty URL starts in
+   * ResourceStatus::READY synchronously and does not emit this signal.
    *
    * @SINCE_3_0.4
    * @return A reference to the ResourceReady signal

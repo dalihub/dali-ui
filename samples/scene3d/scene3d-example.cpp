@@ -256,10 +256,20 @@ private:
       }
     }
 
+    const char* statusText = "loading";
+    if(mModelStatus == Model3D::ResourceStatus::READY)
+    {
+      statusText = "yes";
+    }
+    else if(mModelStatus == Model3D::ResourceStatus::FAILED)
+    {
+      statusText = "failed";
+    }
+
     std::ostringstream stream;
     stream.imbue(std::locale::classic());
     stream << std::fixed << std::setprecision(1)
-           << "Model ready: " << (mModelReady ? "yes" : "loading")
+           << "Model ready: " << statusText
            << " | Anims: " << playingCount << "/" << mAnimations.size()
            << " | IBL: " << (mIblEnabled ? "forest" : "default")
            << " | Camera XY: (" << mCameraPanOffset.x << ", " << mCameraPanOffset.y << ")"
@@ -267,10 +277,10 @@ private:
     mStatusLabel.SetText(stream.str().c_str());
   }
 
-  void OnModelResourceReady(Model3D model)
+  void OnModelResourceReady(Model3D /*model*/, Model3D::ResourceStatus status)
   {
-    mModelReady = (model.GetResourceStatus() == Model3D::ResourceStatus::READY);
-    if(mModelReady)
+    mModelStatus = status;
+    if(mModelStatus == Model3D::ResourceStatus::READY)
     {
       PopulateAnimationButtons();
     }
@@ -361,7 +371,7 @@ private:
   Label                   mStatusLabel;
   PanGestureDetector      mPanDetector;
   Vector2                 mCameraPanOffset{Vector2::ZERO};
-  bool                    mModelReady{false};
+  Model3D::ResourceStatus mModelStatus{Model3D::ResourceStatus::PREPARING};
   bool                    mIblEnabled{true};
 };
 

@@ -48,7 +48,7 @@ Alternatively, `cd samples && ./build.sh Debug` builds and installs all samples,
 ## Expected Verification Behavior
 
 1. On startup, the window displays a header bar, a central `SceneView` viewport, and a bottom status bar.
-2. Once asynchronous loading finishes, `Model3D::ResourceReadySignal()` fires, the status bar changes to `Model ready: yes | IBL: forest | Camera XY: (0.0, 0.0) | ...`, and the 3x3 PBR sphere grid appears centered and uniformly scaled within its `360 x 360 x 360` bounding box under forest IBL reflections:
+2. Once asynchronous loading finishes, `Model3D::ResourceReadySignal()` fires with `Model3D::ResourceStatus::READY`, the status bar changes to `Model ready: yes | IBL: forest | Camera XY: (0.0, 0.0) | ...`, and the 3x3 PBR sphere grid appears centered and uniformly scaled within its `360 x 360 x 360` bounding box under forest IBL reflections:
    - Top row: gold metal (`metallic = 1.0`) from mirror-smooth (`roughness = 0.08`) to matte (`roughness = 0.90`).
    - Middle row: normal-mapped brushed chrome (`metallic = 0.85`) with ambient occlusion and a glowing cyan emissive band on the center sphere.
    - Bottom row: crimson dielectric ceramic (`metallic = 0.0`) from glossy clearcoat reflection to diffuse matte.

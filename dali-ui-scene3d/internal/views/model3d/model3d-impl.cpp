@@ -504,16 +504,17 @@ void Model3D::OnModelLoaded(uint32_t loadId, const CachedModel* cachedModel, boo
   {
     mCacheKey.clear();
     mResourceStatus = Scene3D::Model3D::ResourceStatus::FAILED;
-    return;
   }
-
-  InstantiateModelTree(*cachedModel);
-  mResourceStatus = Scene3D::Model3D::ResourceStatus::READY;
+  else
+  {
+    InstantiateModelTree(*cachedModel);
+    mResourceStatus = Scene3D::Model3D::ResourceStatus::READY;
+  }
 
   if(!mResourceReadySignal.Empty())
   {
     Scene3D::Model3D handle(GetOwner());
-    mResourceReadySignal.Emit(handle);
+    mResourceReadySignal.Emit(handle, mResourceStatus);
   }
 }
 

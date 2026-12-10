@@ -523,16 +523,19 @@ int UtcDaliSceneViewSetImageBasedLightSourceOnSceneP(void)
   SceneView         sceneView = SceneView::New();
   application.GetWindow().Add(sceneView);
 
-  int     readyCount = 0;
-  Model3D model      = Model3D::New(TRIANGLE_GLB_URL);
-  model.ResourceReadySignal().Connect(&application, [&readyCount](Model3D)
+  int                     readyCount = 0;
+  Model3D::ResourceStatus lastStatus = Model3D::ResourceStatus::PREPARING;
+  Model3D                 model      = Model3D::New(TRIANGLE_GLB_URL);
+  model.ResourceReadySignal().Connect(&application, [&readyCount, &lastStatus](Model3D, Model3D::ResourceStatus status)
   {
     ++readyCount;
+    lastStatus = status;
   });
   sceneView.AddView3D(model);
 
   DALI_TEST_CHECK(PumpUntilModelReady(application, model));
   DALI_TEST_EQUALS(readyCount, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(lastStatus, Model3D::ResourceStatus::READY, TEST_LOCATION);
 
   Renderer renderer = FindFirstRenderer(model);
   DALI_TEST_CHECK(renderer);

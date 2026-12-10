@@ -340,6 +340,10 @@ private:
         std::shared_ptr<CachedModel> cachedModel = iter->second.model;
         item.observer->OnModelLoaded(item.loadId, cachedModel.get(), true);
       }
+      else
+      {
+        item.observer->OnModelLoaded(item.loadId, nullptr, false);
+      }
     }
   }
 
