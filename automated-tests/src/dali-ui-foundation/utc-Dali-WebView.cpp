@@ -50,6 +50,7 @@ using namespace Dali;
 using namespace Dali::Ui;
 
 namespace WebProfileExtension = Dali::Ui::Extension::WebProfile;
+namespace WebViewExtension = Dali::Ui::Extension::WebView;
 namespace WebCookieManagerExtension = Dali::Ui::Extension::WebCookieManager;
 
 namespace Test
@@ -1316,16 +1317,23 @@ int UtcDaliWebViewLayoutAndInputFallbackP(void)
   impl.OnFrameRendered();
   DALI_TEST_EQUALS(frameCount, 1u, TEST_LOCATION);
 
+  auto& runtime = Test::WebEngine::GetRuntimeState();
+  const int keysSent = runtime.keyEventsSent;
   view.SetKeyEventsEnabled(false);
   view.SetMouseEventsEnabled(false);
   DALI_TEST_CHECK(!impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent, TEST_LOCATION);
   DALI_TEST_CHECK(!impl.OnTouchEvent(TouchEvent::New(0u)));
   DALI_TEST_CHECK(impl.HasIntrinsicTouchHandling());
   view.SetKeyEventsEnabled(true);
   view.SetMouseEventsEnabled(true);
   DALI_TEST_CHECK(view.FeedKeyEvent(KeyEvent::New()));
   DALI_TEST_CHECK(view.FeedTouchEvent(TouchEvent::New(0u)));
-  DALI_TEST_CHECK(impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_CHECK(!impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent + 2, TEST_LOCATION);
+  runtime.keyEventResult = false;
+  DALI_TEST_CHECK(!view.FeedKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent + 3, TEST_LOCATION);
   DALI_TEST_CHECK(impl.OnTouchEvent(TouchEvent::New(0u)));
 
   END_TEST;
@@ -3007,5 +3015,41 @@ int UtcDaliWebRequestCancellationInfoValueSemanticsP(void)
   DALI_TEST_EQUALS(moved.GetWebViewId(), 0u, TEST_LOCATION);
   DALI_TEST_CHECK(moved.GetMethod().Empty());
   DALI_TEST_EQUALS(moved.GetHeaders().Count(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+
+int UtcDaliWebViewCertificateConfirmationP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto engine = GetWebViewImpl(view).mWebEngine;
+  using Decision = WebViewExtension::CertificateConfirmationDecision;
+  Test::WebEngine::CertificateConfirmationState state;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 0, TEST_LOCATION);
+
+  Decision result = Decision::DENY;
+  WebViewExtension::SetCertificateConfirmationCallback(view, WebViewExtension::CertificateConfirmationCallback::New([&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    return result;
+  }));
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!state.allowed);
+
+  result = Decision::ALLOW;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(state.allowed);
+
+  result = Decision::USE_DEFAULT;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
+
+  WebViewExtension::SetCertificateConfirmationCallback(view, {});
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
   END_TEST;
 }

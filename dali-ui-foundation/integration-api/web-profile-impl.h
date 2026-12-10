@@ -66,8 +66,12 @@ public:
   void SetMaxRefreshRate(int32_t rate);
   void RegisterUrlSchemesAsCorsEnabled(const Dali::Vector<Dali::String>& schemes);
 
-  bool SetRequestInterceptedCallback(Extension::WebProfile::RequestInterceptedCallback callback);
-  bool SetRequestCancelledCallback(Extension::WebProfile::RequestCancelledCallback callback);
+  bool     SetRequestInterceptedCallback(Extension::WebProfile::RequestInterceptedCallback callback);
+  bool     SetRequestCancelledCallback(Extension::WebProfile::RequestCancelledCallback callback);
+  void     SetApplicationType(Extension::WebProfile::ApplicationType type);
+  uint32_t StartInspectorServer(uint32_t port);
+  bool     StopInspectorServer();
+  bool     SetMimeOverrideCallback(Extension::WebProfile::MimeOverrideCallback callback);
 
 protected:
   WebProfileImpl(const Dali::String& name, bool incognito, Dali::WebEngineProfilePtr profile);

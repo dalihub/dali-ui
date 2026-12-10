@@ -92,6 +92,26 @@ bool SetRequestCancelledCallback(Ui::WebProfile profile, RequestCancelledCallbac
   return Integration::GetImpl(profile).SetRequestCancelledCallback(std::move(callback));
 }
 
+void SetApplicationType(Ui::WebProfile profile, ApplicationType type)
+{
+  Integration::GetImpl(profile).SetApplicationType(type);
+}
+
+uint32_t StartInspectorServer(Ui::WebProfile profile, uint32_t port)
+{
+  return Integration::GetImpl(profile).StartInspectorServer(port);
+}
+
+bool StopInspectorServer(Ui::WebProfile profile)
+{
+  return Integration::GetImpl(profile).StopInspectorServer();
+}
+
+bool SetMimeOverrideCallback(Ui::WebProfile profile, MimeOverrideCallback callback)
+{
+  return Integration::GetImpl(profile).SetMimeOverrideCallback(std::move(callback));
+}
+
 } // namespace WebProfile
 } // namespace Extension
 } // namespace Ui
