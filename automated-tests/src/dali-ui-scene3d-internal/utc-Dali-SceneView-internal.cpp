@@ -20,21 +20,11 @@
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali/devel-api/adaptor-framework/image-loading-devel.h>
-#include <dali/devel-api/adaptor-framework/window-devel.h>
 #include <dali/public-api/actors/actor.h>
 #include <dali/public-api/actors/camera-actor.h>
 #include <dali/public-api/math/vector2.h>
 
 #include <cstdint>
-
-namespace Dali::DevelWindow
-{
-// UiTestApplication uses a stub window with no native display rotation.
-int GetPhysicalOrientation(Window)
-{
-  return 0;
-}
-} // namespace Dali::DevelWindow
 
 namespace Test
 {
