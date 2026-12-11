@@ -25,7 +25,6 @@
 #include <dali-ui-test-suite-utils.h>
 #include <dali-ui/ui-event-thread-callback.h>
 #include <dali/devel-api/actors/camera-actor-devel.h>
-#include <dali/devel-api/adaptor-framework/window-devel.h>
 #include <dali/devel-api/object/type-registry.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/public-api/actors/actor.h>
@@ -42,15 +41,6 @@
 #include <cmath>
 #include <cstdint>
 #include <utility>
-
-namespace Dali::DevelWindow
-{
-// UiTestApplication uses a stub window with no native display rotation.
-int GetPhysicalOrientation(Window)
-{
-  return 0;
-}
-} // namespace Dali::DevelWindow
 
 using namespace Dali;
 using namespace Dali::Ui::Scene3D;
