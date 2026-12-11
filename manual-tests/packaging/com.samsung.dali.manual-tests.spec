@@ -42,8 +42,8 @@ sed -i 's|SET(TEST_RESOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/res")|SET(TEST_RESO
 
 %build
 PREFIX="/usr"
-CXXFLAGS+=" -Wall -g -O2"
-LDFLAGS+=" -Wl,--rpath=$PREFIX/lib -Wl,--as-needed"
+CXXFLAGS="${CXXFLAGS} -Wall -g -O2"
+LDFLAGS="${LDFLAGS} -Wl,--rpath=$PREFIX/lib -Wl,--as-needed"
 
 cd %{_builddir}/%{name}-%{version}/%{app_src_dir}
 cmake -DCMAKE_INSTALL_PREFIX=%{app_ro_dir} -DTIZEN:BOOL=ON .
