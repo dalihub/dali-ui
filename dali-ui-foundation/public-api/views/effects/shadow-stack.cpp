@@ -20,6 +20,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/public-api/common/dali-common.h>
+#include <dali/public-api/common/type-traits.h>
 #include <cstdint>
 #include <new>
 #include <type_traits>
@@ -108,12 +109,12 @@ private:
 
   Shadow& GetFirstShadow()
   {
-    return *reinterpret_cast<Shadow*>(&mFirstShadowStorage[0]);
+    return *Dali::AssumeAlignedCast<Shadow*>(&mFirstShadowStorage[0]);
   }
 
   const Shadow& GetFirstShadow() const
   {
-    return *reinterpret_cast<const Shadow*>(&mFirstShadowStorage[0]);
+    return *Dali::AssumeAlignedCast<const Shadow*>(&mFirstShadowStorage[0]);
   }
 
   alignas(Shadow) uint8_t mFirstShadowStorage[sizeof(Shadow)];
