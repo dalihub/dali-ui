@@ -108,12 +108,12 @@ private:
 
   Shadow& GetFirstShadow()
   {
-    return *reinterpret_cast<Shadow*>(&mFirstShadowStorage[0]);
+    return *DALI_ASSUME_ALIGNED_CAST(&mFirstShadowStorage[0], Shadow*);
   }
 
   const Shadow& GetFirstShadow() const
   {
-    return *reinterpret_cast<const Shadow*>(&mFirstShadowStorage[0]);
+    return *DALI_ASSUME_ALIGNED_CAST(&mFirstShadowStorage[0], const Shadow*);
   }
 
   alignas(Shadow) uint8_t mFirstShadowStorage[sizeof(Shadow)];

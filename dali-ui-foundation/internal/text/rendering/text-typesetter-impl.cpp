@@ -19,6 +19,7 @@
 #include <dali/devel-api/text-abstraction/font-client.h>
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/common/constants.h>
+#include <dali/public-api/common/dali-common.h>
 #include <dali/public-api/math/math-utils.h>
 #include <memory.h>
 #include <algorithm>
@@ -461,7 +462,7 @@ void TypesetGlyph(GlyphData& __restrict__ data, const Vector2* const __restrict_
 
   if(Pixel::RGBA8888 == pixelFormat)
   {
-    uint32_t* __restrict__ bitmapBuffer = reinterpret_cast<uint32_t*>(data.bitmapBuffer.GetBuffer());
+    uint32_t* __restrict__ bitmapBuffer = DALI_ASSUME_ALIGNED_CAST(data.bitmapBuffer.GetBuffer(), uint32_t*);
     // Skip basic line.
     bitmapBuffer += (lineIndexRangeMin + yOffset) * static_cast<int32_t>(data.width);
 
@@ -507,7 +508,7 @@ void TypesetGlyph(GlyphData& __restrict__ data, const Vector2* const __restrict_
           const int32_t xOffsetIndex = xOffset + index;
 
           // Retrieves the color from the color glyph.
-          uint32_t packedColorGlyph                    = *(reinterpret_cast<const uint32_t*>(glyphScanline + (index << 2)));
+          uint32_t packedColorGlyph                    = *(DALI_ASSUME_ALIGNED_CAST(glyphScanline + (index << 2), const uint32_t*));
           uint8_t* __restrict__ packedColorGlyphBuffer = reinterpret_cast<uint8_t*>(&packedColorGlyph);
 
           if(data.rawOverlapCoverageBuffer)
@@ -711,7 +712,7 @@ void TypesetGradientGlyph(GlyphData& __restrict__ data,
   const int32_t  lineIndexRangeMax = clip.bottom;
   const uint32_t glyphAlphaIndex   = glyphPixelSize - 1u;
 
-  uint32_t* __restrict__ bitmapBuffer = reinterpret_cast<uint32_t*>(data.bitmapBuffer.GetBuffer());
+  uint32_t* __restrict__ bitmapBuffer = DALI_ASSUME_ALIGNED_CAST(data.bitmapBuffer.GetBuffer(), uint32_t*);
   bitmapBuffer += (lineIndexRangeMin + yOffset) * static_cast<int32_t>(data.width);
 
   BEGIN_GLYPH_BITMAP(data);
@@ -779,7 +780,7 @@ void DrawBackgroundColor(Vector4 backgroundColor, const uint32_t bufferWidth, co
   // We can optimize by memset when backgroundColor.a is near zero
   uint8_t backgroundColorAlpha = static_cast<uint8_t>(backgroundColor.a * 255.f);
 
-  uint32_t* bitmapBuffer = reinterpret_cast<uint32_t*>(glyphData.bitmapBuffer.GetBuffer());
+  uint32_t* bitmapBuffer = DALI_ASSUME_ALIGNED_CAST(glyphData.bitmapBuffer.GetBuffer(), uint32_t*);
 
   // Skip yRangeMin line.
   bitmapBuffer += static_cast<size_t>(yRangeMin) * glyphData.width;
@@ -876,7 +877,7 @@ void DrawUnderline(const uint32_t bufferWidth, const uint32_t bufferHeight, Glyp
   // We can optimize by memset when underlineColor.a is near zero
   uint8_t underlineColorAlpha = static_cast<uint8_t>(underlineColor.a * 255.f);
 
-  uint32_t* bitmapBuffer = reinterpret_cast<uint32_t*>(glyphData.bitmapBuffer.GetBuffer());
+  uint32_t* bitmapBuffer = DALI_ASSUME_ALIGNED_CAST(glyphData.bitmapBuffer.GetBuffer(), uint32_t*);
 
   // Skip yRangeMin line.
   bitmapBuffer += static_cast<size_t>(yRangeMin) * glyphData.width;
@@ -894,7 +895,7 @@ void DrawUnderline(const uint32_t bufferWidth, const uint32_t bufferHeight, Glyp
     {
       // Rewind bitmapBuffer pointer, and skip secondYRangeMin line.
       bitmapBuffer =
-        reinterpret_cast<uint32_t*>(glyphData.bitmapBuffer.GetBuffer()) + secondYRangeMin * glyphData.width;
+        DALI_ASSUME_ALIGNED_CAST(glyphData.bitmapBuffer.GetBuffer(), uint32_t*) + secondYRangeMin * glyphData.width;
 
       for(uint32_t y = secondYRangeMin; y < secondYRangeMax; y++)
       {
@@ -956,7 +957,7 @@ void DrawUnderline(const uint32_t bufferWidth, const uint32_t bufferHeight, Glyp
     {
       // Rewind bitmapBuffer pointer, and skip secondYRangeMin line.
       bitmapBuffer =
-        reinterpret_cast<uint32_t*>(glyphData.bitmapBuffer.GetBuffer()) + secondYRangeMin * glyphData.width;
+        DALI_ASSUME_ALIGNED_CAST(glyphData.bitmapBuffer.GetBuffer(), uint32_t*) + secondYRangeMin * glyphData.width;
 
       for(uint32_t y = secondYRangeMin; y < secondYRangeMax; y++)
       {
@@ -993,7 +994,7 @@ void DrawStrikethrough(const uint32_t bufferWidth, const uint32_t bufferHeight, 
   // We can optimize by memset when strikethroughColor.a is near zero
   uint8_t strikethroughColorAlpha = static_cast<uint8_t>(strikethroughColor.a * 255.f);
 
-  uint32_t* bitmapBuffer = reinterpret_cast<uint32_t*>(glyphData.bitmapBuffer.GetBuffer());
+  uint32_t* bitmapBuffer = DALI_ASSUME_ALIGNED_CAST(glyphData.bitmapBuffer.GetBuffer(), uint32_t*);
 
   // Skip yRangeMin line.
   bitmapBuffer += static_cast<size_t>(yRangeMin) * glyphData.width;
