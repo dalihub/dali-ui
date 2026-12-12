@@ -1605,7 +1605,7 @@ void ViewDataImpl::VisualData::ApplyFittingMode(const Vector2& size, FittingMode
 {
   Actor  self;
   Insets padding;
-  float  effectiveScale;
+  float  effectiveScale = 1.0f; ///< Just to avoid compiler warning, will be set when paddingFetched is false.
   bool   paddingFetched = false;
 
   for(RegisteredVisualContainer::Iterator iter = mVisuals.Begin(); iter != mVisuals.End(); iter++)
