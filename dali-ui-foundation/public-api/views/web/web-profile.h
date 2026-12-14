@@ -160,7 +160,7 @@ public:
   /**
    * @brief Creates a named profile after application initialization and UiConfig::Apply().
    *
-   * Call on the DALi event thread. This may initialize the web engine, fixing its
+   * This may initialize the web engine, fixing its
    * type and arguments. Names are case-sensitive; empty, Default and live duplicate
    * names are assertion errors. A released name may be reused. Incognito sessions
    * live as long as the profile or a dependent view/cookie manager is retained.
