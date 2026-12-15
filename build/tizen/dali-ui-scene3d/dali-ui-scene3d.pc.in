@@ -1,0 +1,11 @@
+prefix=@PREFIX@
+exec_prefix=@EXEC_PREFIX@
+libdir=@LIB_DIR@
+includedir=@INCLUDE_DIR@
+
+Name: dali-ui-scene3d
+Description: DALi UI Scene3D Library
+Version: @DALI_UI_VERSION@
+Requires: @foundation_name@ @core_name@ @adaptor_name@
+Libs: -L${libdir} -l@PROJECT_LIB_NAME@
+Cflags: -I${includedir}

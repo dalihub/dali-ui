@@ -44,12 +44,12 @@ DALi UI sample application demonstrating WindowFrame with a customizable partial
 ##############################
 %build
 PREFIX="/usr"
-CXXFLAGS+=" -Wall -g -O2"
-LDFLAGS+=" -Wl,--rpath=$PREFIX/lib -Wl,--as-needed"
+CXXFLAGS="${CXXFLAGS} -Wall -g -O2"
+LDFLAGS="${LDFLAGS} -Wl,--rpath=$PREFIX/lib -Wl,--as-needed"
 
 %ifarch %{arm}
-CFLAGS+=" -fno-use-linker-plugin"
-CXXFLAGS+=" -D_ARCH_ARM_ -fno-use-linker-plugin"
+CFLAGS="${CFLAGS} -fno-use-linker-plugin"
+CXXFLAGS="${CXXFLAGS} -D_ARCH_ARM_ -fno-use-linker-plugin"
 %endif
 
 cd %{_builddir}/%{name}-%{version}/%{app_root_dir}

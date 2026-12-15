@@ -59,6 +59,11 @@ public:
   void RemoveFocus(Ui::View view);
 
   /**
+   * @copydoc KeyInputFocusManager::ClearWindowFocus(Window)
+   */
+  void ClearWindowFocus(Window window);
+
+  /**
    * @copydoc KeyInputFocusManager::GetCurrentFocusView()const
    */
   Ui::View GetCurrentFocusView() const;
@@ -199,6 +204,9 @@ private:
     WeakHandle<View>   view;
   };
   std::vector<WindowKeyTarget> mWindowTargets;
+
+  struct PendingFocusLoss;
+  PendingFocusLoss* mPendingFocusLoss{nullptr};
 };
 
 inline KeyInputFocusManagerImpl& GetImpl(KeyInputFocusManager& obj)

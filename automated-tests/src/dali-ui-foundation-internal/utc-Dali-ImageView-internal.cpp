@@ -31,6 +31,7 @@
 #include <dali-ui-foundation/public-api/image-loader/image-url.h>
 #include <dali-ui-foundation/public-api/layouts/layout-controller.h>
 #include <dali-ui-foundation/public-api/views/image/image-view.h>
+#include <dali-ui-foundation/public-api/views/image/animated-image-view.h>
 #include <dali-ui-foundation/public-api/views/image/lottie-animation-view.h>
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 #include <dali-ui-foundation/public-api/visuals/visual-types.h>
@@ -957,6 +958,51 @@ int UtcDaliVectorViewsBrokenImageBlendFollowsTextureP(void)
     checkBrokenImage(svgView, false);
     checkBrokenImage(lottieView, true);
   }
+  END_TEST;
+}
+
+int UtcDaliAnimatedImageViewReloadAfterFailureP(void)
+{
+  tet_infoline("An animated image that failed to load is shown when the file is there and the view is reloaded");
+
+  UiTestApplication application(CreatePlaceholderFailureConfig());
+
+  // A file that does not exist yet.
+  const std::filesystem::path path = std::filesystem::temp_directory_path() / "dali-ui-animated-view-reload-after-failure.gif";
+  std::filesystem::remove(path);
+
+  AnimatedImageView view = AnimatedImageView::New(path.string().c_str());
+  view.SetRequestedWidth(160.0f);
+  view.SetRequestedHeight(100.0f);
+  application.GetScene().Add(view);
+  application.SendNotification();
+  application.Render();
+  for(int i = 0; i < 8 && view.GetLoadingStatus() != Ui::Visual::ResourceStatus::FAILED; ++i)
+  {
+    Test::WaitForEventThreadTrigger(1, 1);
+    application.SendNotification();
+    application.Render();
+  }
+  DALI_TEST_EQUALS(view.GetLoadingStatus(), Ui::Visual::ResourceStatus::FAILED, TEST_LOCATION);
+
+  // The file appears, and the application tries again.
+  std::filesystem::copy_file("../samples/image-view/res/dali-logo-anim.gif", path);
+  view.Reload();
+  for(int i = 0; i < 8 && view.GetLoadingStatus() != Ui::Visual::ResourceStatus::READY; ++i)
+  {
+    Test::WaitForEventThreadTrigger(1, 1);
+    application.SendNotification();
+    application.Render();
+  }
+  std::filesystem::remove(path);
+  DALI_TEST_EQUALS(view.GetLoadingStatus(), Ui::Visual::ResourceStatus::READY, TEST_LOCATION);
+  DALI_TEST_CHECK(view.GetRendererCount() > 0u);
+
+  // It is blended the way it is loaded.
+  Renderer   renderer = view.GetRendererAt(0u);
+  TextureSet textures = renderer.GetTextures();
+  DALI_TEST_CHECK(textures && textures.GetTexture(0u));
+  DALI_TEST_EQUALS(renderer.GetProperty<bool>(Renderer::Property::BLEND_PRE_MULTIPLIED_ALPHA), textures.GetTexture(0u).IsAlphaPreMultiplied(), TEST_LOCATION);
   END_TEST;
 }
 

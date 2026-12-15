@@ -44,8 +44,8 @@ namespace Extension
  * when the interception callback returns. Releasing the last retained copy
  * without responding sends an empty HTTP 503 response, or finishes an active
  * chunked response.
+ * A value can be used, copied, and released on any thread, except Ignore().
  * @SINCE_3_0.3
- * @note Asynchronous request interception requires a Tizen TV build.
  * @supported TIZEN_CHROMIUM
  */
 class DALI_UI_API WebRequest
@@ -187,8 +187,7 @@ public:
   /**
    * @brief Submits a complete response.
    *
-   * May be called from a worker thread. The header and body buffers may be
-   * released or reused after this call returns.
+   * The header and body buffers may be released or reused after this call returns.
    *
    * A null body with nonzero length is rejected without ending response
    * handling. Corrected arguments may be retried while the request still
@@ -210,8 +209,7 @@ public:
   /**
    * @brief Responds with the complete body using the previously configured status and headers.
    *
-   * May be called from a worker thread. The body buffer may be released or
-   * reused after this call returns.
+   * The body buffer may be released or reused after this call returns.
    *
    * A null body with nonzero length is rejected without ending response
    * handling. Corrected arguments may be retried while the request still
@@ -231,8 +229,7 @@ public:
   /**
    * @brief Writes a response body chunk after the interception callback has returned.
    *
-   * May be called from a worker thread. The buffer may be released or reused
-   * after this call returns. Status and headers cannot be changed after the
+   * The buffer may be released or reused after this call returns. Status and headers cannot be changed after the
    * first nonempty chunk.
    * Invalid body/length combinations are rejected without ending response
    * handling. A failure while writing stops further

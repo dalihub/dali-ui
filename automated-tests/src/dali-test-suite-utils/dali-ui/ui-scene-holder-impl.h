@@ -83,6 +83,8 @@ public:
 
   int32_t GetNativeId() const;
 
+  uint8_t GetMultiSampledAntiAliasingLevel() const;
+
   void SetGeometryHittestEnabled(bool enabled);
   bool IsGeometryHittestEnabled();
 

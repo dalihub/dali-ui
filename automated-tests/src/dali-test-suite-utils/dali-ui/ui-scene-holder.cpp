@@ -256,6 +256,11 @@ void SceneHolder::FocusChanged(bool focusIn)
   }
 }
 
+uint8_t SceneHolder::GetMultiSampledAntiAliasingLevel() const
+{
+  return 0u;
+}
+
 } // namespace Adaptor
 
 } // namespace Internal

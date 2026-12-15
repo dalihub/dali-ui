@@ -50,7 +50,9 @@ Install-DaliRuntimeScripts -Context $Context -Configuration $Configuration
 Assert-DaliPaths -Paths @(
   (Join-Path $Context.InstallPrefix "bin\dali3-ui-foundation.dll"),
   (Join-Path $Context.InstallPrefix "bin\dali3-ui-components.dll"),
+  (Join-Path $Context.InstallPrefix "bin\dali3-ui-scene3d.dll"),
   (Join-Path $Context.InstallPrefix "share\dali3-ui-foundation\dali3-ui-foundation-config.cmake"),
-  (Join-Path $Context.InstallPrefix "share\dali3-ui-components\dali3-ui-components-config.cmake")
+  (Join-Path $Context.InstallPrefix "share\dali3-ui-components\dali3-ui-components-config.cmake"),
+  (Join-Path $Context.InstallPrefix "share\dali3-ui-scene3d\dali3-ui-scene3d-config.cmake")
 ) -Description "dali-ui installation output"
 Write-Host "`ndali-ui installed in $($Context.InstallPrefix)." -ForegroundColor Green

@@ -71,6 +71,8 @@ samples/text/res/locale/windows/*/LC_MESSAGES/*.mo
 samples/accessibility-localized-name/res/locale/*/LC_MESSAGES/*.mo
 
 /dali-ui-foundation/internal/graphics/generated
+/dali-ui-scene3d/internal/graphics/generated
+/dali-ui-scene3d/internal/graphics/builtin-shader-extern-gen.h
 /build/tizen/dali-ui-foundation/dali-ui-shader-generator
 /build/tizen/dali-ui-foundation/dali*-ui-shader-generator
 

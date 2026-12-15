@@ -80,6 +80,7 @@ OPTION(ENABLE_TRACE              "Enable Trace" OFF)
 OPTION(ENABLE_COVERAGE           "Coverage" OFF)
 OPTION(ENABLE_PKG_CONFIGURE      "Use pkgconfig" ${ENABLE_PKG_CONFIGURE_DEFAULT})
 OPTION(ENABLE_VECTOR_BASED_TEXT_RENDERING "Enable vector based text rendering" ${ENABLE_VECTOR_BASED_TEXT_RENDERING_DEFAULT})
+OPTION(ENABLE_SCENE3D            "Build UI Scene3D" ON)
 OPTION(INSTALL_CMAKE_MODULES     "Install CMake package configuration files" ${INSTALL_CMAKE_MODULES_DEFAULT})
 OPTION(GBS_BUILD                 "Whether it is for GBS build" OFF)
 
@@ -306,6 +307,10 @@ ENDIF()
 # Add libraries
 ADD_SUBDIRECTORY(dali-ui-foundation)
 ADD_SUBDIRECTORY(dali-ui-components)
+
+IF( ENABLE_SCENE3D )
+  ADD_SUBDIRECTORY(dali-ui-scene3d)
+ENDIF()
 
 SET(CUSTOM_COMPILE_OPTIONS "")
 

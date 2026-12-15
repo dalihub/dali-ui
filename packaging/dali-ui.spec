@@ -1,5 +1,6 @@
 # Auto-generated from dali-ui.spec.in by makespec.sh
-# This source builds DALi 3 (dali3-ui-foundation, dali3-ui-components). On
+# This source builds DALi 3 (dali3-ui-foundation, dali3-ui-components,
+# dali3-ui-scene3d). On
 # Tizen 10.1 and 11, where applications are still moving from DALi 2.x, it
 # also produces the DALi 2.x package names (dali2-ui-*) as alias packages:
 # links to the dali3 files plus the Provides that 2.x binaries and specs
@@ -40,7 +41,7 @@
 
 Name:       dali3-ui-foundation
 Summary:    DALi UI Library
-Version:    3.0.3.11852
+Version:    3.0.4.11896
 Release:    1
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
@@ -119,6 +120,36 @@ Requires:   %{dali_ui_components} = %{version}-%{release}
 
 %description -n %{dali_ui_components}-devel
 Development components for dali-ui-components.
+
+##############################
+# dali-ui-scene3d
+##############################
+%define dali_ui_scene3d dali3-ui-scene3d
+%package -n %{dali_ui_scene3d}
+Summary:    DALi UI Scene3D
+Group:      System/Libraries
+License:    Apache-2.0 and BSD-3-Clause and MIT
+Requires:   dali3-ui-foundation
+
+%description -n %{dali_ui_scene3d}
+DALi UI Scene3D library providing 3D scene views and controls.
+
+%package -n %{dali_ui_scene3d}-devel
+Summary:    Development components for dali-ui-scene3d
+Group:      Development/Building
+Requires:   %{dali_ui_scene3d} = %{version}-%{release}
+
+%description -n %{dali_ui_scene3d}-devel
+Development components for dali-ui-scene3d.
+
+%package -n %{dali_ui_scene3d}-integration-devel
+Summary:    Integration development package for dali-ui-scene3d
+Group:      Development/Building
+Requires:   %{dali_ui_scene3d} = %{version}-%{release}
+Requires:   %{dali_ui_scene3d}-devel = %{version}-%{release}
+
+%description -n %{dali_ui_scene3d}-integration-devel
+Integration development package for dali-ui-scene3d - headers for integrating and features still in development.
 
 %if %{with dali2_aliases}
 ##############################
@@ -295,16 +326,20 @@ install_resources() {
   # Images
   mkdir -p %{buildroot}${imagedir}
   mkdir -p %{buildroot}${imagedir}/components
+  mkdir -p %{buildroot}${imagedir}/scene3d
   cp -r ${src}/dali-ui-foundation/images/* %{buildroot}${imagedir}/ || true
   cp -r ${src}/dali-ui-components/images/* %{buildroot}${imagedir}/components || true
+  cp -r ${src}/dali-ui-scene3d/images/* %{buildroot}${imagedir}/scene3d || true
 }
 
 cd %{_builddir}/%{name}-%{version}
 install_resources dali3-ui-foundation %{dali3_ui_image_files}
 cp dali-ui.manifest %{name}.manifest
 cp dali-ui.manifest %{dali_ui_components}.manifest
+cp dali-ui.manifest %{dali_ui_scene3d}.manifest
 cp dali-ui.manifest-smack %{name}.manifest-smack
 cp dali-ui.manifest-smack %{dali_ui_components}.manifest-smack
+cp dali-ui.manifest-smack %{dali_ui_scene3d}.manifest-smack
 %if %{with dali2_aliases}
 cp dali-ui.manifest dali2-ui-foundation.manifest
 cp dali-ui.manifest dali2-ui-components.manifest
@@ -420,6 +455,28 @@ end
 %{_libdir}/pkgconfig/%{dali_ui_components}.pc
 %{_includedir}/dali3/dali-ui-components/*.h
 %{_includedir}/dali3/dali-ui-components/public-api/*
+
+%files -n %{dali_ui_scene3d}
+%if 0%{?enable_dali_smack_rules}
+%manifest %{dali_ui_scene3d}.manifest-smack
+%else
+%manifest %{dali_ui_scene3d}.manifest
+%endif
+%defattr(-,root,root,-)
+%{_libdir}/lib%{dali_ui_scene3d}.so*
+%license LICENSE
+%{dali3_ui_image_files}/scene3d/*
+
+%files -n %{dali_ui_scene3d}-devel
+%defattr(-,root,root,-)
+%{_libdir}/pkgconfig/%{dali_ui_scene3d}.pc
+%{_includedir}/dali3/dali-ui-scene3d/*.h
+%{_includedir}/dali3/dali-ui-scene3d/public-api/*
+
+%files -n %{dali_ui_scene3d}-integration-devel
+%defattr(-,root,root,-)
+%{_libdir}/pkgconfig/%{dali_ui_scene3d}-integration.pc
+%{_includedir}/dali3/dali-ui-scene3d/devel-api/*
 
 %if %{with dali2_aliases}
 %files -n dali2-ui-foundation

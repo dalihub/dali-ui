@@ -34,5 +34,8 @@
 #include <dali-ui-foundation/extension-api/ui-config-impl.h>
 #include <dali-ui-foundation/extension-api/ui-scale-policy.h>
 #include <dali-ui-foundation/extension-api/view.h>
+#include <dali-ui-foundation/extension-api/web-certificate-policy-decision.h>
 #include <dali-ui-foundation/extension-api/web-cookie-manager.h>
 #include <dali-ui-foundation/extension-api/web-profile.h>
+#include <dali-ui-foundation/extension-api/web-settings.h>
+#include <dali-ui-foundation/extension-api/web-view.h>
