@@ -485,7 +485,7 @@ int UtcDaliViewAccessibilityDirectApiDefaultsAndMetadataP(void)
   view.SetAccessibilityValue("Value");
   view.SetAccessibilityValue("Value");
   view.SetAccessibilityRole(UiAccessibility::Role::BUTTON);
-  view.SetAccessibilityRole(static_cast<UiAccessibility::Role>(UiAccessibility::Role::MAX_COUNT));
+  view.SetAccessibilityRole(static_cast<UiAccessibility::Role>(Dali::Ui::Internal::ACCESSIBILITY_ROLE_END));
   view.SetAccessibilityHidden(true);
   view.SetAccessibilityHidden(true);
   view.SetAccessibilityScrollable(true);
@@ -518,9 +518,9 @@ int UtcDaliViewAccessibilityDirectApiDefaultsAndMetadataP(void)
   view.RemoveAccessibilityState(UiAccessibility::State::ENABLED);
   DALI_TEST_CHECK(view.HasAccessibilityState(UiAccessibility::State::BUSY));
   DALI_TEST_CHECK(!view.HasAccessibilityState(UiAccessibility::State::ENABLED));
-  view.AddAccessibilityState(static_cast<UiAccessibility::State>(UiAccessibility::State::MAX_COUNT));
-  view.RemoveAccessibilityState(static_cast<UiAccessibility::State>(UiAccessibility::State::MAX_COUNT));
-  DALI_TEST_CHECK(!view.HasAccessibilityState(static_cast<UiAccessibility::State>(UiAccessibility::State::MAX_COUNT)));
+  view.AddAccessibilityState(static_cast<UiAccessibility::State>(Dali::Ui::Internal::ACCESSIBILITY_STATE_COUNT));
+  view.RemoveAccessibilityState(static_cast<UiAccessibility::State>(Dali::Ui::Internal::ACCESSIBILITY_STATE_COUNT));
+  DALI_TEST_CHECK(!view.HasAccessibilityState(static_cast<UiAccessibility::State>(Dali::Ui::Internal::ACCESSIBILITY_STATE_COUNT)));
   view.ClearAccessibilityStates();
   DALI_TEST_CHECK(!view.HasAccessibilityState(UiAccessibility::State::BUSY));
 
@@ -575,9 +575,9 @@ int UtcDaliViewAccessibilityReadingInfoAndLanguageSpansP(void)
   view.AddAccessibilityReadingInfo(UiAccessibility::ReadingInfo::ROLE);
   view.AddAccessibilityReadingInfo(UiAccessibility::ReadingInfo::ROLE);
   DALI_TEST_CHECK(view.HasAccessibilityReadingInfo(UiAccessibility::ReadingInfo::ROLE));
-  view.AddAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(UiAccessibility::ReadingInfo::MAX_COUNT));
-  view.RemoveAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(UiAccessibility::ReadingInfo::MAX_COUNT));
-  DALI_TEST_CHECK(!view.HasAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(UiAccessibility::ReadingInfo::MAX_COUNT)));
+  view.AddAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(Dali::Ui::Internal::ACCESSIBILITY_READING_INFO_COUNT));
+  view.RemoveAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(Dali::Ui::Internal::ACCESSIBILITY_READING_INFO_COUNT));
+  DALI_TEST_CHECK(!view.HasAccessibilityReadingInfo(static_cast<UiAccessibility::ReadingInfo>(Dali::Ui::Internal::ACCESSIBILITY_READING_INFO_COUNT)));
   view.ClearAccessibilityReadingInfo();
   DALI_TEST_CHECK(!view.HasAccessibilityReadingInfo(UiAccessibility::ReadingInfo::NAME));
 
@@ -750,7 +750,7 @@ int UtcDaliViewAccessibilityRelationsActionsAndSignalsP(void)
   source.RemoveAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, first);
   source.ClearAccessibilityRelations();
   DALI_TEST_CHECK(!source.HasAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, first));
-  source.AddAccessibilityRelation(UiAccessibility::RelationType::MAX_COUNT, first);
+  source.AddAccessibilityRelation(static_cast<UiAccessibility::RelationType>(Dali::Ui::Internal::ACCESSIBILITY_RELATION_TYPE_COUNT), first);
   source.AddAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, empty);
   source.AddAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, first);
   source.AddAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, first);
@@ -764,7 +764,7 @@ int UtcDaliViewAccessibilityRelationsActionsAndSignalsP(void)
   DALI_TEST_CHECK(source.HasAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, first));
   DALI_TEST_CHECK(source.HasAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, second));
   DALI_TEST_CHECK(source.HasAccessibilityRelation(UiAccessibility::RelationType::DESCRIBED_BY, liveDescription));
-  DALI_TEST_CHECK(!source.HasAccessibilityRelation(UiAccessibility::RelationType::MAX_COUNT, first));
+  DALI_TEST_CHECK(!source.HasAccessibilityRelation(static_cast<UiAccessibility::RelationType>(Dali::Ui::Internal::ACCESSIBILITY_RELATION_TYPE_COUNT), first));
   DALI_TEST_CHECK(!source.HasAccessibilityRelation(UiAccessibility::RelationType::LABEL_FOR, empty));
 
   auto* accessible = Dali::Accessibility::Accessible::Get(source);
@@ -1202,7 +1202,7 @@ int UtcDaliViewAccessibilityRoleConversionMatrixP(void)
   using LegacyRole = Dali::Integration::Accessibility::Role;
 
   for(uint32_t value = UiAccessibility::ROLE_START_INDEX;
-      value < static_cast<uint32_t>(UiAccessibility::Role::MAX_COUNT);
+      value < Dali::Ui::Internal::ACCESSIBILITY_ROLE_END;
       ++value)
   {
     const auto role = static_cast<UiAccessibility::Role>(value);

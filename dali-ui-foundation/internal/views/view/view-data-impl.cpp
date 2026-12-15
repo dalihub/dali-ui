@@ -266,17 +266,17 @@ bool IsImageVisualType(Ui::Integration::InternalVisualType type)
 bool IsValidAccessibilityRole(Accessibility::Role role)
 {
   const uint32_t value = static_cast<uint32_t>(role);
-  return value >= Accessibility::ROLE_START_INDEX && value < static_cast<uint32_t>(Accessibility::Role::MAX_COUNT);
+  return value >= Accessibility::ROLE_START_INDEX && value < ACCESSIBILITY_ROLE_END;
 }
 
 bool IsValidAccessibilityRelation(Accessibility::RelationType type)
 {
-  return static_cast<uint32_t>(type) < static_cast<uint32_t>(Accessibility::RelationType::MAX_COUNT);
+  return static_cast<uint32_t>(type) < ACCESSIBILITY_RELATION_TYPE_COUNT;
 }
 
 bool IsValidAccessibilityReadingInfo(Accessibility::ReadingInfo info)
 {
-  return static_cast<uint32_t>(info) < static_cast<uint32_t>(Accessibility::ReadingInfo::MAX_COUNT);
+  return static_cast<uint32_t>(info) < ACCESSIBILITY_READING_INFO_COUNT;
 }
 
 Dali::Integration::Accessibility::ReadingInfoType ToIntegrationReadingInfoType(Accessibility::ReadingInfo info)
@@ -292,8 +292,6 @@ Dali::Integration::Accessibility::ReadingInfoType ToIntegrationReadingInfoType(A
       return IntegrationReadingInfo::DESCRIPTION;
     case Accessibility::ReadingInfo::STATE:
       return IntegrationReadingInfo::STATE;
-    case Accessibility::ReadingInfo::MAX_COUNT:
-      break;
   }
   return IntegrationReadingInfo::NAME;
 }
@@ -9405,7 +9403,7 @@ uint32_t ViewDataImpl::GetAccessibilityStates() const
 
 void ViewDataImpl::AddAccessibilityState(Accessibility::State state)
 {
-  if(static_cast<uint32_t>(state) < static_cast<uint32_t>(Accessibility::State::MAX_COUNT))
+  if(static_cast<uint32_t>(state) < ACCESSIBILITY_STATE_COUNT)
   {
     SetAccessibilityStates(GetAccessibilityStates() | ViewAccessibilityStateToMask(state));
   }
@@ -9413,7 +9411,7 @@ void ViewDataImpl::AddAccessibilityState(Accessibility::State state)
 
 void ViewDataImpl::RemoveAccessibilityState(Accessibility::State state)
 {
-  if(static_cast<uint32_t>(state) < static_cast<uint32_t>(Accessibility::State::MAX_COUNT))
+  if(static_cast<uint32_t>(state) < ACCESSIBILITY_STATE_COUNT)
   {
     SetAccessibilityStates(GetAccessibilityStates() & ~ViewAccessibilityStateToMask(state));
   }
@@ -9426,7 +9424,7 @@ void ViewDataImpl::ClearAccessibilityStates()
 
 bool ViewDataImpl::HasAccessibilityState(Accessibility::State state) const
 {
-  return static_cast<uint32_t>(state) < static_cast<uint32_t>(Accessibility::State::MAX_COUNT) &&
+  return static_cast<uint32_t>(state) < ACCESSIBILITY_STATE_COUNT &&
          (GetAccessibilityStates() & ViewAccessibilityStateToMask(state)) != 0u;
 }
 

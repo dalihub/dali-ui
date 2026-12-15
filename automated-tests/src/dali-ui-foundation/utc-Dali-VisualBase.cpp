@@ -43,6 +43,7 @@
 #include <dali-ui-foundation/integration-api/visuals/text-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-base-impl.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/internal/views/view/view-internal-depth-slots.h>
 #include <dali-ui-foundation/internal/visuals/visual-base-impl.h>
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 
@@ -112,7 +113,7 @@ int UtcDaliVisualBaseCreateAndOwner(void)
   DALI_TEST_EQUALS(anotherView.GetVisualCount(Visual::DepthLayer::BACKGROUND_EFFECT), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(anotherView.GetVisualAt(Visual::DepthLayer::BACKGROUND_EFFECT, 0u), visual, TEST_LOCATION);
 
-  for(int type = static_cast<int>(Visual::DepthLayer::BACKGROUND_EFFECT) + 1; type < static_cast<int>(Visual::DepthLayer::MAX_COUNT); ++type)
+  for(int type = static_cast<int>(Visual::DepthLayer::BACKGROUND_EFFECT) + 1; type < static_cast<int>(Dali::Ui::Internal::VISUAL_DEPTH_LAYER_COUNT); ++type)
   {
     auto depthLayer = static_cast<Visual::DepthLayer>(type);
     DALI_TEST_EQUALS(anotherView.AddVisual(visual, depthLayer), true, TEST_LOCATION);
@@ -513,14 +514,15 @@ int UtcDaliVisualBaseInvalidDepthLayer(void)
   View       view   = View::New();
 
   // Invalid depth layers are rejected without aborting.
+  const auto pastLastLayer = static_cast<Visual::DepthLayer>(Dali::Ui::Internal::VISUAL_DEPTH_LAYER_COUNT);
   DALI_TEST_EQUALS(view.AddVisual(visual, Visual::DepthLayer::NONE), false, TEST_LOCATION);
-  DALI_TEST_EQUALS(view.AddVisual(visual, Visual::DepthLayer::MAX_COUNT), false, TEST_LOCATION);
+  DALI_TEST_EQUALS(view.AddVisual(visual, pastLastLayer), false, TEST_LOCATION);
   DALI_TEST_EQUALS(visual.GetOwner(), View(), TEST_LOCATION);
 
   DALI_TEST_EQUALS(view.GetVisualCount(Visual::DepthLayer::NONE), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(view.GetVisualCount(Visual::DepthLayer::MAX_COUNT), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(view.GetVisualCount(pastLastLayer), 0u, TEST_LOCATION);
   DALI_TEST_CHECK(!view.GetVisualAt(Visual::DepthLayer::NONE, 0u));
-  DALI_TEST_CHECK(!view.GetVisualAt(Visual::DepthLayer::MAX_COUNT, 0u));
+  DALI_TEST_CHECK(!view.GetVisualAt(pastLastLayer, 0u));
 
   // An out-of-range sibling order returns an empty handle.
   DALI_TEST_EQUALS(view.AddVisual(visual, Visual::DepthLayer::CONTENT), true, TEST_LOCATION);
