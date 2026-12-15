@@ -21,17 +21,18 @@ FLAT INPUT highp vec4 vCutoutCornerRadius;
 UNIFORM_BLOCK FragBlock
 {
     UNIFORM lowp vec4 uColor;
-#if defined(IS_REQUIRED_BORDERLINE)
+#ifdef IS_REQUIRED_BORDERLINE
+    UNIFORM lowp vec4 borderlineColor;
     UNIFORM lowp vec4 uActorColor;
 #endif
 
-#if defined(IS_REQUIRED_CUTOUT)
+#ifdef IS_REQUIRED_CUTOUT
     UNIFORM lowp int uCutoutWithCornerRadius;
     UNIFORM lowp int uCutoutOutside;
 #endif
 
 #ifdef IS_REQUIRED_BORDERLINE
-    UNIFORM lowp vec4 borderlineColor;
+    UNIFORM lowp float borderlineTexturePolicy;
 #endif
 
 #ifdef IS_REQUIRED_ROUNDED_CORNER
@@ -198,11 +199,6 @@ lowp vec4 convertBorderlineColorWithBlur(lowp vec4 textureColor, highp float cur
 
   currentBlurRadius = max(currentBlurRadius, 0.0) + vAliasMargin;
 
-  highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
-  highp float borderlineColorAlpha = borderlineColor.a * uActorColor.a;
-  // NOTE : color-visual is always preMultiplied.
-  borderlineColorRGB *= borderlineColorAlpha;
-
   highp float borderlineOpacity = 0.0;
   highp float textureOpacity = 0.0;
 
@@ -216,6 +212,20 @@ lowp vec4 convertBorderlineColorWithBlur(lowp vec4 textureColor, highp float cur
 
   borderlineOpacity = smoothstep(insideThreshold - currentBlurRadius, insideThreshold + currentBlurRadius, potential) *
                       (1.0 - smoothstep(outsideThreshold - currentBlurRadius, outsideThreshold + currentBlurRadius, potential));
+
+  // If borderlienTexturePolicy is 1, outside of borderline is transparent and inside of borderline
+  // multiplied by texture color. We should use it's own logic without below codes.
+  // textureColor already includes uActorColor through uColor.
+  if(borderlineTexturePolicy > 0.5)
+  {
+    // NOTE : color-visual is always preMultiplied.
+    return textureColor * vec4(borderlineColor.rgb * borderlineColor.a, borderlineColor.a) * borderlineOpacity;
+  }
+
+  highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
+  highp float borderlineColorAlpha = borderlineColor.a * uActorColor.a;
+  // NOTE : color-visual is always preMultiplied.
+  borderlineColorRGB *= borderlineColorAlpha;
 
   textureOpacity = 1.0 - smoothstep(textureOutlineThreshold - currentBlurRadius, textureOutlineThreshold + currentBlurRadius, potential);
 
@@ -241,11 +251,6 @@ lowp vec4 convertBorderlineColorWithBlur(lowp vec4 textureColor, highp float cur
   // TODO : Need to consider squareness.
 
   currentBlurRadius = max(currentBlurRadius, 0.0) + vAliasMargin;
-
-  highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
-  highp float borderlineColorAlpha = borderlineColor.a * uActorColor.a;
-  // NOTE : color-visual is always preMultiplied.
-  borderlineColorRGB *= borderlineColorAlpha;
 
   // Use the advanced calculateBlurOpacity() logic for more precise control
   highp vec2 v = gDiff;
@@ -320,6 +325,20 @@ lowp vec4 convertBorderlineColorWithBlur(lowp vec4 textureColor, highp float cur
   // To combine this 2 information, we can use smoothstep and multiply function.
   borderlineOpacity = innerOpacity * outerOpacity;
 
+  // If borderlienTexturePolicy is 1, outside of borderline is transparent and inside of borderline
+  // multiplied by texture color. We should use it's own logic without below codes.
+  // textureColor already includes uActorColor through uColor.
+  if(borderlineTexturePolicy > 0.5)
+  {
+    // NOTE : color-visual is always preMultiplied.
+    return textureColor * vec4(borderlineColor.rgb * borderlineColor.a, borderlineColor.a) * borderlineOpacity;
+  }
+
+  highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
+  highp float borderlineColorAlpha = borderlineColor.a * uActorColor.a;
+  // NOTE : color-visual is always preMultiplied.
+  borderlineColorRGB *= borderlineColorAlpha;
+
   highp float textureOutlineThreshold = -gCenterPosition + cy;
   textureOpacity = 1.0 - smoothstep(textureOutlineThreshold - currentBlurRadius, textureOutlineThreshold + currentBlurRadius, potential);
 
@@ -355,6 +374,15 @@ lowp vec4 convertBorderlineColor(lowp vec4 textureColor, highp float currentBord
 
     // Muliply currentBorderlineWidth to resolve very thin borderline
     borderlineOpacity *= min(1.0, currentBorderlineWidth / gPotentialRange);
+  }
+
+  // If borderlienTexturePolicy is 1, outside of borderline is transparent and inside of borderline
+  // multiplied by texture color. We should use it's own logic without below codes.
+  // textureColor already includes uActorColor through uColor.
+  if(borderlineTexturePolicy > 0.5)
+  {
+    // NOTE : color-visual is always preMultiplied.
+    return textureColor * vec4(borderlineColor.rgb * borderlineColor.a, borderlineColor.a) * borderlineOpacity;
   }
 
   highp vec3  borderlineColorRGB   = borderlineColor.rgb * uActorColor.rgb;
@@ -565,7 +593,18 @@ void main()
   // skip most potential calculate for performance
   if(abs(vPosition.x) < vOptRectSize.x && abs(vPosition.y) < vOptRectSize.y)
   {
+#ifdef IS_REQUIRED_BORDERLINE
+    if(borderlineTexturePolicy > 0.5)
+    {
+      gl_FragColor = vec4(0.0);
+    }
+    else
+    {
+      gl_FragColor = targetColor;
+    }
+#else
     gl_FragColor = targetColor;
+#endif
   }
   else
   {
