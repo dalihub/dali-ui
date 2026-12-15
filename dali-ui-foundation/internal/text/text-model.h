@@ -45,7 +45,12 @@ typedef IntrusivePtr<Model> ModelPtr;
  */
 class Model : public RefObject, public ModelInterface
 {
-public: // Constructor.
+public:
+  /**
+   * @copydoc ModelInterface::GetLanguage()
+   */
+  const std::string& GetLanguage() const override;
+
   /**
    * @brief Create a new instance of a text Model.
    *

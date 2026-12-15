@@ -40,6 +40,7 @@ namespace DALI_NAMESPACE::Ui::Text
  * @param[in] numberOfCharacters The number of characters to validate.
  * @param[out] validFonts The resulting validated font runs.
  * @param[in] variationsMapPtr The optional font variation map.
+ * @param[in] language Canonical language; an empty string uses the system locale.
  */
 void ValidateFontsForProcessingSource(MultilanguageSupport&                   multilanguageSupport,
                                       TextAbstraction::FontClient&            fontClient,
@@ -51,7 +52,8 @@ void ValidateFontsForProcessingSource(MultilanguageSupport&                   mu
                                       CharacterIndex                          startIndex,
                                       Length                                  numberOfCharacters,
                                       Vector<FontRun>&                        validFonts,
-                                      Property::Map*                          variationsMapPtr);
+                                      Property::Map*                          variationsMapPtr,
+                                      const std::string&                      language);
 
 /**
  * @brief Shapes ordinary text and emits synthetic replacement glyphs.
@@ -68,8 +70,12 @@ void ValidateFontsForProcessingSource(MultilanguageSupport&                   mu
  * @param[in] numberOfCharacters The number of characters to shape.
  * @param[in,out] visualModel The visual model receiving shaped glyph data.
  * @param[out] newParagraphGlyphs The glyph indices that begin new paragraphs.
+ * @param[in] language Canonical font selection language; empty preserves system default font selection.
+ * @param[in] shapingLanguage HarfBuzz language; empty uses the current system language.
+ * Workers pass their owned system language snapshot ("und" if empty) independently of font selection.
+ * @return True on success; false after discarding visual glyph data on shaping failure.
  */
-void ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
+bool ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
                                   TextAbstraction::FontClient& fontClient,
                                   const TextProcessingSource&  source,
                                   const Vector<Character>&     textToShape,
@@ -80,7 +86,9 @@ void ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
                                   GlyphIndex                   startGlyphIndex,
                                   Length                       numberOfCharacters,
                                   VisualModel&                 visualModel,
-                                  Vector<GlyphIndex>&          newParagraphGlyphs);
+                                  Vector<GlyphIndex>&          newParagraphGlyphs,
+                                  const std::string&           language,
+                                  const std::string&           shapingLanguage);
 
 /**
  * @brief Retrieves metrics for ordinary glyphs while preserving replacement metrics.

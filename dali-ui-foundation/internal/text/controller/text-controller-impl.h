@@ -484,6 +484,7 @@ public:
     mRenderScale(1.0f),
     mShouldClearFocusOnEscape(ClearFocusOnEscapeState::UNKNOWN),
     mIsTextDirectionRTL(false),
+    mIsLanguageDirectionRTL(false),
     mRecalculateNaturalSize(true),
     mRecalculateLayoutSize(true),
     mRecalculateHeightForWidth(true),
@@ -553,6 +554,17 @@ public:
     }
     return mFontClient;
   }
+
+  /**
+   * @brief Returns the canonical request language, or an empty string for system defaults.
+   */
+  const std::string& GetTextLanguage() const;
+
+  /**
+   * @brief Builds the default description, removing implicit family/path for an explicit language.
+   * @param[out] description Request description. An application-defined family is preserved.
+   */
+  void ResolveDefaultFontDescription(TextAbstraction::FontDescription& description) const;
 
   void ClearEndEllipsisResult()
   {
@@ -1642,7 +1654,7 @@ public:
   Length                mMaximumNumberOfLines;      ///< Maximum number of laid-out lines, or zero for unlimited.
   uint64_t              mMaximumLinesRevision;      ///< Revision used to reject stale async MaximumLines results.
   uint64_t              mRenderRevision{0u};        ///< Invalidates detached render work when another layout/render is requested.
-  LayoutDirection::Type mLayoutDirection;           ///< Current system language direction
+  LayoutDirection::Type mLayoutDirection;           ///< Direction applied to the current text layout.
 
   // Floating-point values
   float mUiScale;               ///< Scale value for text-specific UI metrics. Default 1.0
@@ -1659,6 +1671,7 @@ public:
                                    ///< Make it mutable so we can update it at const method.
 
   CharacterDirection mIsTextDirectionRTL : 1;          ///< Whether the text direction is right to left or not
+  bool               mIsLanguageDirectionRTL : 1;      ///< Cached explicit language direction; computed only on language changes.
   bool               mRecalculateNaturalSize : 1;      ///< Whether the natural size needs to be recalculated.
   bool               mRecalculateLayoutSize : 1;       ///< Whether the layout size needs to be recalculated.
   bool               mRecalculateHeightForWidth : 1;   ///< Whether the height for width needs to be recalculated.

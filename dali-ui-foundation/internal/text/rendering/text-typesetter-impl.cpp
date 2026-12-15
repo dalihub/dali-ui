@@ -1629,7 +1629,7 @@ void CreateImageBufferForEachLine(TextAbstraction::FontClient fontClient, GlyphD
                                   const InputParameterForEachGlyph& inputParamsForGlyph)
 {
   LineVerticalAdvance advance(glyphData, line, inputParamsForLine.verticalLineAlignType);
-  if(!glyphData.verticalOffsetValid)
+  if(!glyphData.verticalOffsetValid || line.glyphRun.numberOfGlyphs == 0u)
   {
     return;
   }
@@ -1818,7 +1818,7 @@ void CreateTextGradientMaskImageBufferForEachLine(TextAbstraction::FontClient   
                                                   const bool                        renderGradientTargets)
 {
   LineVerticalAdvance advance(glyphData, line, inputParamsForLine.verticalLineAlignType);
-  if(!glyphData.verticalOffsetValid)
+  if(!glyphData.verticalOffsetValid || line.glyphRun.numberOfGlyphs == 0u)
   {
     return;
   }

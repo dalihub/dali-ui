@@ -22,7 +22,10 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-impl.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali-ui/ui-event-thread-callback.h>
+#include <dali/integration-api/core.h>
 #include <initializer_list>
+#include <type_traits>
+#include <utility>
 
 using namespace Dali;
 using namespace Dali::Ui;
@@ -411,5 +414,352 @@ int UtcDaliTextLayoutDirectionAsyncRenderingP(void)
   label.Unparent();
   Relayout(application);
   DALI_TEST_EQUALS(completions, settledCompletions, TEST_LOCATION);
+  END_TEST;
+}
+
+namespace
+{
+template<typename Control, typename Implementation>
+void ExplicitLanguagePolicy(UiTestApplication& application, Control control, Implementation& implementation)
+{
+  Configure(control);
+  control.SetLayoutDirection(LTR);
+  auto  controller = ControllerFor(control);
+  Actor actor      = control;
+
+  // Detached measurements must use the language before the first scene layout.
+  control.SetLayoutDirectionMode(Text::LayoutDirectionMode::LOCALE);
+  control.SetLanguage("ar_SA.UTF-8");
+  implementation.GetNaturalSize();
+  implementation.GetHeightForWidth(BOX.width);
+  DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*controller).mLayoutDirection, RTL, TEST_LOCATION);
+  DALI_TEST_EQUALS(controller->GetLayoutDirection(actor), RTL, TEST_LOCATION);
+  DALI_TEST_EQUALS(control.GetEffectiveLayoutDirection(), LTR, TEST_LOCATION);
+  application.GetScene().Add(control);
+
+  for(auto rootDirection : {LTR, RTL})
+  {
+    SetRootDirection(application, rootDirection);
+    for(auto actorDirection : {LTR, RTL})
+    {
+      control.SetLayoutDirection(actorDirection);
+      for(auto item : {std::pair<const char*, bool>{"ko-KR", false}, {"ja-JP", false}, {"ar-SA", true}, {"he-IL", true}, {"en-US", false}, {"ckb", true}, {"syr", true}, {"ara", true}, {"arn", false}, {"ks", false}, {"sd", false}, {"ug-KZ", false}, {"mey-SN", false}, {"ff-Adlm", true}, {"ar-Latn", false}, {"", false}})
+      {
+        const auto language = item.first;
+        control.SetLanguage(language);
+        const auto languageDirection = language[0] == '\0' ? rootDirection
+                                       : item.second       ? RTL
+                                                           : LTR;
+        for(auto mode : {Text::LayoutDirectionMode::INHERIT, Text::LayoutDirectionMode::LOCALE,
+                         Text::LayoutDirectionMode::CONTENTS, Text::LayoutDirectionMode::LOCALE,
+                         Text::LayoutDirectionMode::INHERIT})
+        {
+          control.SetLayoutDirectionMode(mode);
+          implementation.GetNaturalSize();
+          implementation.GetHeightForWidth(BOX.width);
+          Relayout(application);
+          CheckAlignment(control, mode == Text::LayoutDirectionMode::CONTENTS ? LTR
+                                  : mode == Text::LayoutDirectionMode::LOCALE ? languageDirection
+                                                                              : actorDirection);
+          DALI_TEST_EQUALS(control.GetEffectiveLayoutDirection(), actorDirection, TEST_LOCATION);
+        }
+      }
+    }
+  }
+  control.SetLanguage("ar-SA");
+  control.SetLayoutDirectionMode(Text::LayoutDirectionMode::LOCALE);
+  Relayout(application);
+  const auto revision = Text::Controller::Impl::GetImplementation(*controller).mRenderRevision;
+  control.SetLanguage("AR_sa.UTF-8");
+  control.SetLanguage("ar--SA");
+  DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*controller).mRenderRevision, revision, TEST_LOCATION);
+  if constexpr(!std::is_same_v<Control, Label>)
+  {
+    control.SetLayoutDirection(LTR);
+    controller->KeyboardFocusGainEvent();
+    controller->SetPrimaryCursorPosition(3u, true);
+    Relayout(application);
+    auto&      impl  = Text::Controller::Impl::GetImplementation(*controller);
+    const auto state = impl.mEventData->mState;
+    for(auto mode : {Text::LayoutDirectionMode::INHERIT, Text::LayoutDirectionMode::CONTENTS, Text::LayoutDirectionMode::LOCALE})
+    {
+      control.SetLayoutDirectionMode(mode);
+      Relayout(application);
+      DALI_TEST_EQUALS(controller->GetPrimaryCursorPosition(), 3u, TEST_LOCATION);
+      DALI_TEST_EQUALS(impl.mEventData->mState, state, TEST_LOCATION);
+      Text::CursorInfo expected;
+      impl.GetCursorPosition(3u, expected);
+      float x, y, height, lineHeight;
+      impl.mEventData->mDecorator->GetPosition(Text::PRIMARY_CURSOR, x, y, height, lineHeight);
+      DALI_TEST_EQUALS(x, expected.primaryPosition.x + impl.mModel->mScrollPosition.x, 0.01f, TEST_LOCATION);
+      DALI_TEST_EQUALS(y, expected.primaryPosition.y + impl.mModel->mScrollPosition.y, 0.01f, TEST_LOCATION);
+    }
+  }
+  control.Unparent();
+}
+} // namespace
+
+int UtcDaliTextLayoutDirectionExplicitLanguagePolicyP(void)
+{
+  UiTestApplication application;
+  auto              label  = Label::New();
+  auto              field  = InputField::New();
+  auto              editor = InputEditor::New();
+  ExplicitLanguagePolicy(application, label, static_cast<Ui::Integration::LabelImpl&>(GetImpl(label)));
+  ExplicitLanguagePolicy(application, field, static_cast<Ui::Integration::InputFieldImpl&>(GetImpl(field)));
+  ExplicitLanguagePolicy(application, editor, static_cast<Ui::Integration::InputEditorImpl&>(GetImpl(editor)));
+  END_TEST;
+}
+
+int UtcDaliTextLayoutDirectionLocaleCallbackFixedActorP(void)
+{
+  UiTestApplication application;
+  Label             label;
+  InputField        field;
+  InputEditor       editor;
+  uint64_t          labelRevision  = 0u;
+  uint64_t          fieldRevision  = 0u;
+  uint64_t          editorRevision = 0u;
+  ConnectionTracker earlySubscriber;
+  // The subscriber precedes the components and measures before their locale callbacks.
+  application.GetAdaptor().LocaleChangedSignal().Connect(&earlySubscriber, [&](std::string)
+  {
+    label.GetNaturalSize();
+    field.GetNaturalSize();
+    editor.GetNaturalSize();
+    labelRevision  = ControllerFor(label)->GetRenderRevision();
+    fieldRevision  = ControllerFor(field)->GetRenderRevision();
+    editorRevision = ControllerFor(editor)->GetRenderRevision();
+  });
+  label  = Label::New("Latin layout");
+  field  = InputField::New();
+  editor = InputEditor::New();
+  field.SetText("Latin layout");
+  editor.SetText("Latin layout");
+  label.SetAsyncRendering(false);
+  const auto configure = [&](auto control)
+  {
+    control.SetProperty(Actor::Property::LAYOUT_DIRECTION, LTR);
+    control.SetLayoutDirectionMode(Text::LayoutDirectionMode::LOCALE);
+    control.SetRequestedWidth(BOX.width);
+    control.SetRequestedHeight(BOX.height);
+    application.GetScene().Add(control);
+  };
+  configure(label);
+  configure(field);
+  configure(editor);
+  Relayout(application);
+  for(auto direction : {RTL, LTR, RTL})
+  {
+    application.GetScene().GetRootLayer().SetProperty(Actor::Property::LAYOUT_DIRECTION, direction);
+    // This mock notification leaves the stored locale unchanged. Direction still changed.
+    application.GetAdaptor().LocaleChangedSignal().Emit(direction == RTL ? "ar_AE" : "en_US");
+    // Measurement does not consume locale notifications. The component callback
+    // must invalidate even when an earlier subscriber already measured the text.
+    DALI_TEST_CHECK(ControllerFor(label)->GetRenderRevision() != labelRevision);
+    DALI_TEST_CHECK(ControllerFor(field)->GetRenderRevision() != fieldRevision);
+    DALI_TEST_CHECK(ControllerFor(editor)->GetRenderRevision() != editorRevision);
+    Relayout(application);
+    const auto check = [&](auto control)
+    {
+      auto controller = ControllerFor(control);
+      DALI_TEST_EQUALS(control.GetEffectiveLayoutDirection(), LTR, TEST_LOCATION);
+      DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*controller).mLayoutDirection, direction, TEST_LOCATION);
+      CheckAlignment(*Text::Controller::Impl::GetImplementation(*controller).mModel, direction);
+    };
+    check(label);
+    check(field);
+    check(editor);
+    const auto beforeLabel  = ControllerFor(label)->GetRenderRevision();
+    const auto beforeField  = ControllerFor(field)->GetRenderRevision();
+    const auto beforeEditor = ControllerFor(editor)->GetRenderRevision();
+    application.GetAdaptor().LocaleChangedSignal().Emit(direction == RTL ? "ar_AE" : "en_US");
+    // Repeated locale notifications can invalidate again without a snapshot;
+    // the normal layout path must still produce the same final direction.
+    DALI_TEST_CHECK(ControllerFor(label)->GetRenderRevision() != beforeLabel);
+    DALI_TEST_CHECK(ControllerFor(field)->GetRenderRevision() != beforeField);
+    DALI_TEST_CHECK(ControllerFor(editor)->GetRenderRevision() != beforeEditor);
+    Relayout(application);
+    check(label);
+    check(field);
+    check(editor);
+  }
+  END_TEST;
+}
+
+namespace
+{
+template<typename Control>
+void MeasureDirectionBeforeRelayout(Control control)
+{
+  Configure(control);
+  auto& implementation = static_cast<typename std::conditional<std::is_same<Control, Label>::value,
+                                                               Ui::Integration::LabelImpl, typename std::conditional<std::is_same<Control, InputField>::value, Ui::Integration::InputFieldImpl, Ui::Integration::InputEditorImpl>::type>::type&>(GetImpl(control));
+  Actor parent         = Actor::New();
+  parent.Add(control);
+  control.SetLayoutDirection(LayoutDirection::INHERIT);
+  control.SetLanguage("ar-SA");
+  for(auto mode : {Text::LayoutDirectionMode::INHERIT, Text::LayoutDirectionMode::CONTENTS})
+  {
+    control.SetLayoutDirectionMode(mode);
+    for(auto direction : {RTL, LTR, RTL})
+    {
+      parent.SetProperty(Actor::Property::LAYOUT_DIRECTION, direction);
+      // The inherited callback must store the direction before measurement.
+      DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*ControllerFor(control)).mLayoutDirection, direction, TEST_LOCATION);
+      implementation.GetNaturalSize();
+      implementation.GetHeightForWidth(BOX.width);
+      DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*ControllerFor(control)).mLayoutDirection, direction, TEST_LOCATION);
+    }
+  }
+}
+} //namespace
+
+int UtcDaliTextLayoutDirectionCallbackMeasurementP(void)
+{
+  UiTestApplication application;
+  MeasureDirectionBeforeRelayout(Label::New());
+  MeasureDirectionBeforeRelayout(InputField::New());
+  MeasureDirectionBeforeRelayout(InputEditor::New());
+  END_TEST;
+}
+
+namespace
+{
+template<typename Control>
+void CheckSceneConnectionDirection(UiTestApplication& application, Control control)
+{
+  Configure(control);
+  control.SetLayoutDirection(LTR);
+  auto  controller = ControllerFor(control);
+  auto& impl       = Text::Controller::Impl::GetImplementation(*controller);
+  Actor actor      = control;
+  for(auto mode : {Text::LayoutDirectionMode::INHERIT, Text::LayoutDirectionMode::LOCALE})
+  {
+    control.SetLayoutDirectionMode(mode);
+    controller->SetLayoutDirection(LTR);
+    controller->GetNaturalSize();
+    application.GetScene().Add(control);
+    const auto expected = mode == Text::LayoutDirectionMode::LOCALE ? RTL : LTR;
+    DALI_TEST_EQUALS(controller->GetLayoutDirection(actor), expected, TEST_LOCATION);
+    DALI_TEST_EQUALS(impl.mLayoutDirection, expected, TEST_LOCATION);
+    controller->GetNaturalSize();
+    controller->GetHeightForWidth(BOX.width);
+    Relayout(application);
+    CheckAlignment(control, expected);
+    DALI_TEST_EQUALS(control.GetEffectiveLayoutDirection(), LTR, TEST_LOCATION);
+    const auto revision = controller->GetRenderRevision();
+    control.SetLayoutDirectionMode(mode);
+    DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION);
+    control.Unparent();
+    DALI_TEST_EQUALS(controller->GetLayoutDirection(actor), LTR, TEST_LOCATION);
+    // Keep the applied model across a transient detach. Rebuilding it for a
+    // detached synchronous measurement is a separate, deferred correction.
+    application.GetScene().Add(control);
+    DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION);
+    DALI_TEST_EQUALS(impl.mLayoutDirection, expected, TEST_LOCATION);
+    control.Unparent();
+  }
+}
+} // namespace
+
+int UtcDaliTextLayoutDirectionSceneConnectionMeasurementP(void)
+{
+  UiTestApplication application;
+  application.GetScene().GetRootLayer().SetLayoutDirection(RTL);
+  CheckSceneConnectionDirection(application, Label::New());
+  CheckSceneConnectionDirection(application, InputField::New());
+  CheckSceneConnectionDirection(application, InputEditor::New());
+  END_TEST;
+}
+
+namespace
+{
+template<typename Control, typename Implementation>
+void InheritedLanguageDirection(UiTestApplication& application)
+{
+  for(auto mode : {Text::LayoutDirectionMode::LOCALE, Text::LayoutDirectionMode::INHERIT})
+  {
+    application.GetCore().SetDefaultLanguage("ko_KR");
+    SetRootDirection(application, LTR);
+    auto parent = Panel(LTR);
+    parent.SetLanguage("ar_SA");
+    auto control = Control::New();
+    Configure(control);
+    control.SetLayoutDirectionMode(mode);
+    control.SetPadding(7.0f, 21.0f, 3.0f, 5.0f);
+    parent.Add(control);
+    application.GetScene().Add(parent);
+    auto& implementation = static_cast<Implementation&>(control.GetImplementation());
+    auto  controller     = ControllerFor(control);
+    auto& model          = Text::Controller::Impl::GetImplementation(*controller);
+    const auto check = [&](const char* language, LayoutDirection::Type localeDirection, LayoutDirection::Type actorDirection)
+    {
+      const auto expected = mode == Text::LayoutDirectionMode::LOCALE ? localeDirection : actorDirection;
+      DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string(language), TEST_LOCATION);
+      DALI_TEST_EQUALS(control.GetEffectiveLayoutDirection(), actorDirection, TEST_LOCATION);
+      // Direction must be ready before measurement, not repaired by it.
+      DALI_TEST_EQUALS(model.mLayoutDirection, expected, TEST_LOCATION);
+      DALI_TEST_CHECK(implementation.GetNaturalSize().width > 0.0f);
+      DALI_TEST_CHECK(implementation.GetHeightForWidth(BOX.width) > 0.0f);
+      implementation.Measure(BOX.width, BOX.height);
+      Relayout(application);
+      CheckAlignment(control, expected);
+    };
+
+    check("ar-sa", RTL, LTR); // LD08: language authored before scene connection.
+    parent.SetLanguage("ja_JP");
+    check("ja-jp", LTR, LTR);
+    parent.SetLanguage("ar_SA");
+    check("ar-sa", RTL, LTR); // LD01
+    parent.SetLayoutDirection(RTL);
+    parent.SetLanguage("ja_JP");
+    check("ja-jp", LTR, RTL); // LD02
+    parent.SetLayoutDirection(LTR);
+    check("ja-jp", LTR, LTR);
+    parent.SetLayoutDirection(RTL);
+    check("ja-jp", LTR, RTL); // LD03
+
+    parent.SetLayoutDirection(LayoutDirection::INHERIT);
+    check("ja-jp", LTR, LTR);
+    SetRootDirection(application, RTL);
+    application.GetCore().SetDefaultLanguage("ar_SA");
+    check("ja-jp", LTR, RTL); // LD05: explicit language, inherited root direction.
+    parent.SetLanguage("");
+    check("", RTL, RTL); // LD10
+    SetRootDirection(application, LTR);
+    application.GetCore().SetDefaultLanguage("ko_KR");
+    check("", LTR, LTR);
+    SetRootDirection(application, RTL);
+    application.GetCore().SetDefaultLanguage("ar_SA");
+    check("", RTL, RTL); // LD04
+
+    parent.SetLanguage("ar-SA");
+    check("ar-sa", RTL, RTL);
+    const auto revision = controller->GetRenderRevision();
+    parent.SetLanguage("AR_sa.UTF-8");
+    DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION); // LD07
+    parent.SetLanguage("invalid value");
+    DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION);
+    check("ar-sa", RTL, RTL); // LD06
+
+    parent.SetLanguage("ja_JP");
+    auto other = Panel(LTR);
+    other.SetLanguage("ar_SA");
+    application.GetScene().Add(other);
+    other.Add(control);
+    check("ar-sa", RTL, LTR); // LD09
+    parent.Unparent();
+    other.Unparent();
+  }
+}
+} // namespace
+
+int UtcDaliTextLayoutDirectionInheritedLanguageP(void)
+{
+  UiTestApplication application;
+  InheritedLanguageDirection<Label, Ui::Integration::LabelImpl>(application);
+  InheritedLanguageDirection<InputField, Ui::Integration::InputFieldImpl>(application);
+  InheritedLanguageDirection<InputEditor, Ui::Integration::InputEditorImpl>(application);
   END_TEST;
 }

@@ -64,12 +64,6 @@ AtlasGlyphManager AtlasGlyphManager::Get()
     }
   }
 
-  // Ensure locale changed signal connection is established
-  if(manager)
-  {
-    GetImplementation(manager).EnsureLocaleChangedConnection();
-  }
-
   return manager;
 }
 

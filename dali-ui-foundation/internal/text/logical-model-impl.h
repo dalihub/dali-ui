@@ -73,6 +73,20 @@ class LogicalModel : public RefObject
 {
 public:
   /**
+   * @brief Returns the canonical text language, or empty for system defaults.
+   */
+  const std::string& GetLanguage() const;
+
+  /**
+   * @brief Stores the request language, optionally retaining allocated storage.
+   * Reusable worker models keep their first explicit allocation across default
+   * requests. Models that have only used system defaults allocate nothing.
+   * @param[in] language Canonical language, or empty for system defaults.
+   * @param[in] retainStorage Whether to reuse existing storage for an empty value.
+   */
+  void SetLanguage(const std::string& language, bool retainStorage = false);
+
+  /**
    * @brief Create a new instance of a LogicalModel.
    *
    * @return A pointer to a new LogicalModel.
@@ -266,6 +280,8 @@ protected:
   virtual ~LogicalModel();
 
 private:
+  std::unique_ptr<std::string> mLanguage; ///< Current request only; no language history.
+
   /**
    * @brief Private constructor.
    */

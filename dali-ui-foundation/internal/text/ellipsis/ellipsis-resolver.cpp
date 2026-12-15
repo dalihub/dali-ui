@@ -330,11 +330,8 @@ bool ResolveEllipsisGlyph(const Model&                 model,
       fontId = syntheticReplacementDefaultFontId;
     }
   }
-  if(!ResolveFontClientEllipsisMetrics(fontClient,
-                                       fontId,
-                                       !syntheticReplacementSource,
-                                       ellipsisGlyph) ||
-     ellipsisGlyph.fontId == 0u)
+  if(!ResolveFontClientEllipsisMetrics(fontClient, fontId, !syntheticReplacementSource, ellipsisGlyph,
+                                       model.GetLanguage()))
   {
     return false;
   }

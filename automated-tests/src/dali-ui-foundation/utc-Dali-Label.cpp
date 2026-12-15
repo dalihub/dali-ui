@@ -23,6 +23,7 @@
 #include <dali/devel-api/common/singleton-service.h>
 #include <dali/devel-api/text-abstraction/font-client.h>
 #include <dali/integration-api/adaptor-framework/accessibility/accessibility-bridge.h>
+#include <dali/integration-api/adaptor-framework/locale-context.h>
 #include <dali/integration-api/string-utils.h>
 #include <stdlib.h>
 #include <cmath>
@@ -4325,6 +4326,60 @@ int UtcDaliLabelFontVariation(void)
   END_TEST;
 }
 
+int UtcDaliLabelLanguageLocaleCanonicalAndPeerP(void)
+{
+  UiTestApplication application;
+  Label             label = Label::New("ABC");
+  Label             peer  = Label::New("ABC");
+  label.SetAsyncRendering(false);
+  peer.SetAsyncRendering(false);
+  application.GetScene().Add(label);
+  application.GetScene().Add(peer);
+  auto& impl  = static_cast<Dali::Ui::Integration::LabelImpl&>(label.GetImplementation());
+  auto& other = static_cast<Dali::Ui::Integration::LabelImpl&>(peer.GetImplementation());
+  label.SetLanguage("KO_kr.UTF-8");
+  peer.SetLanguage("zh-TW");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  const Vector3 size = label.GetNaturalSize();
+  application.SendNotification();
+  application.Render();
+  label.SetLanguage("ko-KR");
+  label.SetLanguage("ko--KR");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  DALI_TEST_EQUALS(label.GetNaturalSize(), size, TEST_LOCATION);
+  label.SetLanguage("ja-JP");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
+  DALI_TEST_EQUALS(other.GetTextLanguage(), Dali::String("zh-tw"), TEST_LOCATION);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(label.GetRendererCount() > 0u);
+  DALI_TEST_CHECK(peer.GetRendererCount() > 0u);
+  label.SetLanguage("");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
+  label.SetLanguage("");
+  END_TEST;
+}
+
+int UtcDaliLabelLanguageLocaleRenderingModesP(void)
+{
+  UiTestApplication application;
+  Label             label = Label::New("ABC");
+  auto&             impl  = static_cast<Dali::Ui::Integration::LabelImpl&>(label.GetImplementation());
+  label.SetAsyncRendering(true);
+  label.SetLanguage("ko-KR");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  DALI_TEST_CHECK(label.IsAsyncRendering());
+  label.SetAsyncRendering(false);
+  label.SetLanguage("KO_kr.UTF-8");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  label.SetAsyncRendering(true);
+  DALI_TEST_CHECK(label.IsAsyncRendering());
+  label.SetLanguage("");
+  label.SetAsyncRendering(true);
+  DALI_TEST_CHECK(label.IsAsyncRendering());
+  END_TEST;
+}
+
 int UtcDaliLabelAsyncRendering(void)
 {
   UiTestApplication application;
@@ -5442,5 +5497,100 @@ int UtcDaliLabelGetLineCountScalesWidthLimitsP(void)
   DALI_TEST_EQUALS(label.GetProperty<float>(Actor::Property::SIZE_WIDTH), 300.0f, 0.01f, TEST_LOCATION);  // Not laid out again.
   DALI_TEST_EQUALS(label.GetLineCount(), label.GetLineCount(laidOutWidth), TEST_LOCATION);
 
+  END_TEST;
+}
+
+int UtcDaliLabelLocaleChangeRetainsExplicitLayoutP(void)
+{
+  UiTestApplication application;
+  // The mock adaptor exposes the signal; advance the real locale context first.
+  // Restore both legacy getter values even for a language-only encoded locale.
+  struct LocaleRestore
+  {
+    LocaleRestore()
+    : locale(TextAbstraction::GetLocaleFull())
+    {
+      const auto& language = TextAbstraction::GetLocale();
+      if(language.size() > locale.size())
+      {
+        locale = language;
+      }
+    }
+    ~LocaleRestore()
+    {
+      TextAbstraction::SetLocale(locale);
+      Dali::Adaptor::Get().LocaleChangedSignal().Emit(locale);
+    }
+    std::string locale;
+  } restore;
+  auto changeLocale = [](const std::string& locale)
+  {
+    TextAbstraction::SetLocale(locale);
+    Dali::Adaptor::Get().LocaleChangedSignal().Emit(locale);
+  };
+  changeLocale("ko_KR");
+  Label label       = Label::New("Explicit language");
+  Label systemLabel = Label::New("System default language");
+  for(auto control : {label, systemLabel})
+  {
+    control.SetAsyncRendering(false);
+    application.GetScene().Add(control);
+  }
+  auto& impl       = static_cast<Dali::Ui::Integration::LabelImpl&>(label.GetImplementation());
+  auto& systemImpl = static_cast<Dali::Ui::Integration::LabelImpl&>(systemLabel.GetImplementation());
+  label.SetLanguage("ko-KR");
+  auto settle = [&application]()
+  {
+    for(unsigned int count = 0u; count < 3u; ++count)
+    {
+      application.SendNotification();
+      application.Render();
+    }
+  };
+  settle();
+  const auto natural = label.GetNaturalSize();
+  DALI_TEST_CHECK(label.GetRendererCount() > 0u);
+  const auto        renderer        = label.GetRendererAt(0u);
+  unsigned int      explicitLayouts = 0u;
+  unsigned int      systemLayouts   = 0u;
+  ConnectionTracker tracker;
+  label.LayoutFinishedSignal().Connect(&tracker, [&explicitLayouts](View, LayoutRect)
+  { ++explicitLayouts; });
+  systemLabel.LayoutFinishedSignal().Connect(&tracker, [&systemLayouts](View, LayoutRect)
+  { ++systemLayouts; });
+
+  changeLocale("ja_JP");
+  settle();
+  DALI_TEST_CHECK(systemLayouts > 0u);
+  DALI_TEST_EQUALS(systemImpl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
+  DALI_TEST_EQUALS(explicitLayouts, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
+  DALI_TEST_EQUALS(label.GetNaturalSize(), natural, TEST_LOCATION);
+  DALI_TEST_EQUALS(label.GetRendererAt(0u), renderer, TEST_LOCATION);
+
+  const auto systemNatural = systemLabel.GetNaturalSize();
+  systemLayouts            = 0u;
+  changeLocale("ja_JP.UTF-8");
+  settle();
+  // SystemDefault may relayout on an equivalent notification without retaining
+  // a locale snapshot. Its final result and explicit-language layout stay valid.
+  DALI_TEST_CHECK(systemLayouts > 0u);
+  DALI_TEST_EQUALS(systemLabel.GetNaturalSize(), systemNatural, TEST_LOCATION);
+  DALI_TEST_EQUALS(explicitLayouts, 0u, TEST_LOCATION);
+  label.SetLanguage("KO_kr.UTF-8");
+  label.SetLanguage("ko--KR");
+  settle();
+  DALI_TEST_EQUALS(explicitLayouts, 0u, TEST_LOCATION);
+
+  label.SetLanguage("");
+  settle();
+  explicitLayouts = 0u;
+  systemLayouts   = 0u;
+  changeLocale("ko_KR");
+  settle();
+  DALI_TEST_CHECK(explicitLayouts > 0u);
+  DALI_TEST_CHECK(systemLayouts > 0u);
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
+  DALI_TEST_CHECK(label.GetNaturalSize().x > 0.0f);
   END_TEST;
 }

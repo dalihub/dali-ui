@@ -19,6 +19,8 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/devel-api/adaptor-framework/style-monitor.h>
+#include <dali/devel-api/text-abstraction/font-client.h>
 #include <dali/devel-api/text-abstraction/icu.h>
 #include <dali/public-api/object/base-object.h>
 #include <dali/public-api/signals/connection-tracker.h>
@@ -30,12 +32,6 @@
 
 namespace DALI_NAMESPACE
 {
-namespace TextAbstraction
-{
-// Forward declaration
-class FontClient;
-} // namespace TextAbstraction
-
 namespace Ui
 {
 namespace Text
@@ -73,7 +69,6 @@ struct ValidateFontsPerScript
 
   /**
    * @brief Cache the given @p fontId in the vector of valid fonts.
-   * @note If cache size is big enough, we might remove some caches.
    *
    * @param[in] fontId The font id.
    */
@@ -91,6 +86,8 @@ struct DefaultFonts
   {
     TextAbstraction::FontDescription description;
     FontId                           fontId;
+    PointSize26Dot6                  effectivePointSize{0u}; ///< FontId size after any atlas limitation.
+    std::string                      language;               ///< Canonical request language; empty means system defaults.
   };
 
   /**
@@ -114,34 +111,54 @@ struct DefaultFonts
    * @param[in] fontClient The font client.
    * @param[in] description The font's description.
    * @param[in] size The given size.
+   * @param[in] character Character that the cached font must support.
+   * @param[in] language Canonical request language; empty uses system defaults.
    *
    * @return The font id of a default font for the given @p size. If there isn't any font cached it returns 0.
    */
-  FontId FindFont(TextAbstraction::FontClient& fontClient, const TextAbstraction::FontDescription& description,
-                  PointSize26Dot6 size, Character character) const;
+  FontId FindFont(TextAbstraction::FontClient&            fontClient,
+                  const TextAbstraction::FontDescription& description,
+                  PointSize26Dot6                         size,
+                  Character                               character,
+                  const std::string&                      language = {}) const;
 
   /**
-   * @brief Cache a default font for the given @p size.
-   * @note If cache size is big enough, we might remove some caches.
+   * @brief Caches a default font for its description and request language.
    *
+   * @param[in] fontClient The client that owns the font id.
    * @param[in] description The font's description.
    * @param[in] fontId The font id.
+   * @param[in] language Canonical request language; empty uses system defaults.
    */
-  void Cache(const TextAbstraction::FontDescription& description, FontId fontId);
+  void Cache(TextAbstraction::FontClient&            fontClient,
+             const TextAbstraction::FontDescription& description,
+             FontId                                  fontId,
+             const std::string&                      language = {});
 
   std::vector<CacheItem> mFonts;
+
+private:
+  FontId mHighestFontId{0u}; ///< Upper bound remains valid when locale changes erase entries.
 };
 
 /**
- * @brief Stores font ids returned from FontClient::GetFontId().
+ * @brief Stores one font lookup result within a single language request.
  */
-struct FontIdLookupCacheItem
+struct FontIdLookupResult
 {
   TextAbstraction::FontDescription fontDescription;
   TextAbstraction::PointSize26Dot6 pointSize{0};
   TextAbstraction::FaceIndex       faceIndex{0};
   std::size_t                      variationsMapHash{0u};
   FontId                           fontId{0u};
+};
+
+/**
+ * @brief Persistent lookup results also own their language key.
+ */
+struct FontIdLookupCacheItem : FontIdLookupResult
+{
+  std::string language;
 };
 
 /**
@@ -171,25 +188,31 @@ public:
   }
 
   /**
-   * @copydoc Dali::MultilanguageSupport::Get()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::Get()
    */
   static Text::MultilanguageSupport Get();
 
   /**
-   * @copydoc Dali::MultilanguageSupport::SetScripts()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::SetScripts()
    */
   void SetScripts(const Vector<Character>& text, CharacterIndex startIndex, Length numberOfCharacters,
                   Vector<ScriptRun>& scripts);
 
   /**
-   * @copydoc Dali::MultilanguageSupport::ValidateFonts()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::ValidateFonts()
    */
-  void ValidateFonts(TextAbstraction::FontClient& fontClient, const Vector<Character>& text,
-                     const Vector<ScriptRun>& scripts, const Vector<FontDescriptionRun>& fontDescriptions,
+  void ValidateFonts(TextAbstraction::FontClient&            fontClient,
+                     const Vector<Character>&                text,
+                     const Vector<ScriptRun>&                scripts,
+                     const Vector<FontDescriptionRun>&       fontDescriptions,
                      const TextAbstraction::FontDescription& defaultFontDescription,
-                     TextAbstraction::PointSize26Dot6 defaultFontPointSize, float fontSizeScale,
-                     CharacterIndex startIndex, Length numberOfCharacters, Vector<FontRun>& fonts,
-                     Property::Map* variationsMapPtr);
+                     TextAbstraction::PointSize26Dot6        defaultFontPointSize,
+                     float                                   fontSizeScale,
+                     CharacterIndex                          startIndex,
+                     Length                                  numberOfCharacters,
+                     Vector<FontRun>&                        fonts,
+                     Property::Map*                          variationsMapPtr,
+                     const std::string&                      language);
 
   /**
    * @brief Callback function for when the locale is changed.
@@ -198,44 +221,58 @@ public:
   void OnLocaleChanged(std::string locale);
 
   /**
-   * @copydoc Dali::MultilanguageSupport::GetLocale()
+   * @brief Invalidates selections in every language after a custom font registration.
+   * @param[in] path The registered directory.
+   */
+  void OnCustomFontAdded(const std::string& path);
+
+  /**
+   * @brief Invalidates selections after a system font configuration change.
+   * @param[in] monitor The style monitor emitting the notification.
+   * @param[in] change The changed style property.
+   */
+  void OnStyleChanged(Dali::StyleMonitor monitor, Dali::StyleChange::Type change);
+
+  /**
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::GetLocale()
    */
   const std::string& GetLocale();
 
   /**
-   * @copydoc Dali::MultilanguageSupport::SetLocale()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::SetLocale()
    */
   void SetLocale(const std::string& locale);
 
   /**
-   * @copydoc Dali::MultilanguageSupport::ClearCache()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::ClearCache()
    */
   void ClearCache();
 
   /**
-   * @copydoc Dali::MultilanguageSupport::IsICULineBreakNeeded()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::IsICULineBreakNeeded()
    */
-  bool IsICULineBreakNeeded();
+  bool IsICULineBreakNeeded(const std::string& language);
 
   /**
-   * @copydoc Dali::MultilanguageSupport::UpdateICULineBreak()
+   * @copydoc Dali::Ui::Text::MultilanguageSupport::UpdateICULineBreak()
    */
-  void UpdateICULineBreak(const std::string& text, TextAbstraction::Length numberOfCharacters,
-                          TextAbstraction::LineBreakInfo* breakInfo);
+  void UpdateICULineBreak(const std::string&              text,
+                          TextAbstraction::Length         numberOfCharacters,
+                          TextAbstraction::LineBreakInfo* breakInfo,
+                          const std::string&              language);
 
 protected:
   MultilanguageSupport(bool connectLocaleChangedSignal = true);
 
   /**
-   * Destructor
-   *
-   * This is non-virtual since derived Handle types must not contain data or virtual methods.
+   * @brief Destructor.
    */
 
   ~MultilanguageSupport() override;
 
 private:
-  TextAbstraction::ICU mICU;
+  TextAbstraction::FontClient mFontClient; ///< Sync singleton instance; empty for worker-owned support.
+  TextAbstraction::ICU        mICU;
   ///< Handle to the dali ICU.
   Vector<DefaultFonts*> mDefaultFontPerScriptCache;
   ///< Caches default fonts for a script.
@@ -252,20 +289,34 @@ private:
 
   /**
    * @brief Finds a cached font id returned from FontClient::GetFontId().
+   * @param[in] fontDescription The requested font description.
+   * @param[in] pointSize The requested size in 26.6 points.
+   * @param[in] faceIndex The requested face index.
+   * @param[in] variationsMapHash Hash of the requested font variations.
+   * @param[in] language Canonical request language; empty uses system defaults.
+   * @return The cached FontId, or zero on a miss.
    */
   FontId FindCachedFontId(const TextAbstraction::FontDescription& fontDescription,
                           TextAbstraction::PointSize26Dot6        pointSize,
                           TextAbstraction::FaceIndex              faceIndex,
-                          std::size_t                             variationsMapHash);
+                          std::size_t                             variationsMapHash,
+                          const std::string&                      language = {});
 
   /**
    * @brief Caches a font id returned from FontClient::GetFontId().
+   * @param[in] fontDescription The requested font description.
+   * @param[in] pointSize The requested size in 26.6 points.
+   * @param[in] faceIndex The requested face index.
+   * @param[in] variationsMapHash Hash of the requested font variations.
+   * @param[in] fontId The selected font id.
+   * @param[in] language Canonical request language; empty uses system defaults.
    */
   void CacheFontId(const TextAbstraction::FontDescription& fontDescription,
                    TextAbstraction::PointSize26Dot6        pointSize,
                    TextAbstraction::FaceIndex              faceIndex,
                    std::size_t                             variationsMapHash,
-                   FontId                                  fontId);
+                   FontId                                  fontId,
+                   const std::string&                      language = {});
 
   /**
    * @brief Add the current script to scripts and create new script.

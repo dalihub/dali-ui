@@ -23,10 +23,12 @@
 #include <dali/devel-api/common/singleton-service.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/debug.h>
+#include <algorithm>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/text/emoji-helper.h>
 #include <dali-ui-foundation/internal/text/multi-language-helper-functions.h>
+#include <dali-ui-foundation/internal/text/text-locale.h>
 
 namespace DALI_NAMESPACE
 {
@@ -34,6 +36,7 @@ namespace Ui
 {
 namespace
 {
+
 static constexpr Dali::TypeInfoId gSingletonTypeInfoId = DALI_TYPE_ID(Text::MultilanguageSupport);
 
 #if defined(DEBUG_ENABLED)
@@ -45,8 +48,7 @@ const Dali::Ui::Text::Character UTF32_COLON = 0x3A;
 const Dali::Ui::Text::Character UTF32_EMOJI = 0x1F600; // Grinning Face
 
 const char* DALI_TEXT_ENABLE_ICU("DALI_TEXT_ENABLE_ICU");
-const int   DEFAULT_ENABLE_ICU   = 0;
-const char* THAILAND_LOCALE_CODE = "th_TH";
+const int   DEFAULT_ENABLE_ICU = 0;
 
 constexpr size_t MAX_FONT_ID_LOOKUP_CACHE_SIZE = 32u;
 
@@ -108,11 +110,11 @@ bool IsSameFontDescription(const TextAbstraction::FontDescription& lhs,
 
 struct LastFontIdLookupCache
 {
-  bool                  isValid{false};
-  FontIdLookupCacheItem item;
+  bool               isValid{false};
+  FontIdLookupResult item;
 };
 
-bool IsSameFontIdLookupCacheItem(const FontIdLookupCacheItem&            item,
+bool IsSameFontIdLookupCacheItem(const FontIdLookupResult&               item,
                                  const TextAbstraction::FontDescription& fontDescription,
                                  const TextAbstraction::PointSize26Dot6  pointSize,
                                  const TextAbstraction::FaceIndex        faceIndex,
@@ -124,7 +126,7 @@ bool IsSameFontIdLookupCacheItem(const FontIdLookupCacheItem&            item,
          IsSameFontDescription(item.fontDescription, fontDescription);
 }
 
-void StoreFontIdLookupCacheItem(FontIdLookupCacheItem&                  item,
+void StoreFontIdLookupCacheItem(FontIdLookupResult&                     item,
                                 const TextAbstraction::FontDescription& fontDescription,
                                 const TextAbstraction::PointSize26Dot6  pointSize,
                                 const TextAbstraction::FaceIndex        faceIndex,
@@ -166,15 +168,16 @@ bool FontSupportsKeycapTextSequence(TextAbstraction::FontClient& fontClient, Fon
 
 FontId FindColorEmojiFontForSequence(TextAbstraction::FontClient&            fontClient,
                                      const TextAbstraction::FontDescription& fontDescription,
-                                     const TextAbstraction::PointSize26Dot6& pointSize)
+                                     const TextAbstraction::PointSize26Dot6& pointSize,
+                                     const std::string&                      language)
 {
-  FontId fontId = fontClient.FindFallbackFont(UTF32_EMOJI, fontDescription, pointSize, true);
+  FontId fontId = fontClient.FindFallbackFont(UTF32_EMOJI, fontDescription, pointSize, true, language);
   if(0u != fontId && fontClient.IsColorFont(fontId))
   {
     return fontId;
   }
 
-  fontId = fontClient.FindDefaultFont(UTF32_EMOJI, pointSize, true);
+  fontId = fontClient.FindDefaultFont(UTF32_EMOJI, pointSize, true, language);
   if(0u != fontId && fontClient.IsColorFont(fontId))
   {
     return fontId;
@@ -189,7 +192,8 @@ FontId FindTextFontForKeycapSequence(TextAbstraction::FontClient&            fon
                                      Length                                  sequenceLength,
                                      FontId                                  preferredFontId,
                                      const TextAbstraction::FontDescription& fontDescription,
-                                     const TextAbstraction::PointSize26Dot6& pointSize)
+                                     const TextAbstraction::PointSize26Dot6& pointSize,
+                                     const std::string&                      language)
 {
   if(FontSupportsKeycapTextSequence(fontClient, preferredFontId, textBuffer, sequenceStart, sequenceLength))
   {
@@ -197,13 +201,13 @@ FontId FindTextFontForKeycapSequence(TextAbstraction::FontClient&            fon
   }
 
   const Character keycap = *(textBuffer + sequenceStart + sequenceLength - 1u);
-  FontId          fontId = fontClient.FindFallbackFont(keycap, fontDescription, pointSize, false);
+  FontId          fontId = fontClient.FindFallbackFont(keycap, fontDescription, pointSize, false, language);
   if(FontSupportsKeycapTextSequence(fontClient, fontId, textBuffer, sequenceStart, sequenceLength))
   {
     return fontId;
   }
 
-  fontId = fontClient.FindDefaultFont(keycap, pointSize, false);
+  fontId = fontClient.FindDefaultFont(keycap, pointSize, false, language);
   if(FontSupportsKeycapTextSequence(fontClient, fontId, textBuffer, sequenceStart, sequenceLength))
   {
     return fontId;
@@ -215,15 +219,16 @@ FontId FindTextFontForKeycapSequence(TextAbstraction::FontClient&            fon
 FontId FindTextPresentationFontForCharacter(TextAbstraction::FontClient&            fontClient,
                                             Character                               character,
                                             const TextAbstraction::FontDescription& fontDescription,
-                                            const TextAbstraction::PointSize26Dot6& pointSize)
+                                            const TextAbstraction::PointSize26Dot6& pointSize,
+                                            const std::string&                      language)
 {
-  FontId fontId = fontClient.FindFallbackFont(character, fontDescription, pointSize, false);
+  FontId fontId = fontClient.FindFallbackFont(character, fontDescription, pointSize, false, language);
   if(0u != fontId && !fontClient.IsColorFont(fontId) && fontClient.IsCharacterSupportedByFont(fontId, character))
   {
     return fontId;
   }
 
-  fontId = fontClient.FindDefaultFont(character, pointSize, false);
+  fontId = fontClient.FindDefaultFont(character, pointSize, false, language);
   if(0u != fontId && !fontClient.IsColorFont(fontId) && fontClient.IsCharacterSupportedByFont(fontId, character))
   {
     return fontId;
@@ -253,15 +258,23 @@ bool CanReusePreviousEmojiFont(TextAbstraction::FontClient& fontClient, FontId p
   return fontClient.IsCharacterSupportedByFont(previousFontId, character);
 }
 
-void CheckFontSupportsCharacter(bool& isValidFont, bool& isCommonScript, const Character& character,
-                                ValidateFontsPerScript**& validFontsPerScriptCacheBuffer, const Script& script,
-                                FontId& fontId, TextAbstraction::FontClient& fontClient,
-                                const bool isValidCachedDefaultFont, const FontId& cachedDefaultFontId,
+void CheckFontSupportsCharacter(bool&                                   isValidFont,
+                                bool&                                   isCommonScript,
+                                const Character&                        character,
+                                ValidateFontsPerScript**&               validFontsPerScriptCacheBuffer,
+                                const Script&                           script,
+                                FontId&                                 fontId,
+                                TextAbstraction::FontClient&            fontClient,
+                                const bool                              isValidCachedDefaultFont,
+                                const FontId&                           cachedDefaultFontId,
                                 const TextAbstraction::FontDescription& currentFontDescription,
                                 const TextAbstraction::PointSize26Dot6& currentFontPointSize,
-                                DefaultFonts**& defaultFontPerScriptCacheBuffer, bool findFallbackFont,
-                                bool useFallbackFontCache)
+                                DefaultFonts**&                         defaultFontPerScriptCacheBuffer,
+                                bool                                    findFallbackFont,
+                                bool                                    useFallbackFontCache,
+                                const std::string&                      language)
 {
+  const FontId selectedFontId = fontId;
   // Need to check if the given font supports the current character.
   if(!isValidFont && !findFallbackFont) // (1)
   {
@@ -317,7 +330,8 @@ void CheckFontSupportsCharacter(bool& isValidFont, bool& isCommonScript, const C
         validateFontsPerScript->Cache(fontId);
       }
 
-      if(!isValidFont && (fontId != cachedDefaultFontId) && (!TextAbstraction::IsNewParagraph(character))) // (3)
+      if(!isValidFont && (!isValidCachedDefaultFont || fontId != cachedDefaultFontId) &&
+         (fontId == 0u || !TextAbstraction::IsNewParagraph(character))) // (3)
       {
         // The selected font by the user or the platform's default font has failed to validate the character.
 
@@ -341,14 +355,18 @@ void CheckFontSupportsCharacter(bool& isValidFont, bool& isCommonScript, const C
           DefaultFonts* defaultFontsPerScript = NULL;
 
           // Find a fallback-font.
-          fontId = fontClient.FindFallbackFont(character, currentFontDescription, currentFontPointSize, false);
+          fontId = fontClient.FindFallbackFont(character, currentFontDescription, currentFontPointSize,
+                                               false, language);
 
+          // A default Latin face may provide .notdef, but is not proof of
+          // coverage for this character and must not enter the coverage cache.
+          const bool supportsCharacter = fontId != 0u;
           if(0u == fontId)
           {
-            fontId = fontClient.FindDefaultFont(UTF32_A, currentFontPointSize);
+            fontId = fontClient.FindDefaultFont(UTF32_A, currentFontPointSize, false, language);
           }
 
-          if(!isCommonScript && (script != TextAbstraction::UNKNOWN))
+          if(supportsCharacter && !isCommonScript && (script != TextAbstraction::UNKNOWN))
           {
             if(useFallbackFontCache)
             {
@@ -367,7 +385,7 @@ void CheckFontSupportsCharacter(bool& isValidFont, bool& isCommonScript, const C
               // the fontId is cached only if it has not been cached before.
               if(!isValidCachedDefaultFont)
               {
-                defaultFontsPerScript->Cache(currentFontDescription, fontId);
+                defaultFontsPerScript->Cache(fontClient, currentFontDescription, fontId, language);
               }
             }
 
@@ -380,13 +398,26 @@ void CheckFontSupportsCharacter(bool& isValidFont, bool& isCommonScript, const C
   else if(!isValidFont && findFallbackFont)
   {
     // Find a fallback-font.
-    fontId = fontClient.FindFallbackFont(character, currentFontDescription, currentFontPointSize, false);
+    fontId =
+      fontClient.FindFallbackFont(character, currentFontDescription, currentFontPointSize, false, language);
 
     if(0u == fontId)
     {
-      fontId = fontClient.FindDefaultFont(character, currentFontPointSize);
+      fontId = fontClient.FindDefaultFont(character, currentFontPointSize, false, language);
     }
-    isValidFont = true;
+    isValidFont = fontId != 0u;
+  }
+  if(fontId == 0u)
+  {
+    // Keep a usable selected face for its missing-glyph representation when
+    // fallback lookup fails. A missing face (FontId 0) remains a failed run.
+    TextAbstraction::FontDescription description;
+    description.type = TextAbstraction::FontDescription::INVALID;
+    fontClient.GetDescription(selectedFontId, description);
+    if(description.type != TextAbstraction::FontDescription::INVALID)
+    {
+      fontId = selectedFontId;
+    }
   }
 }
 } // unnamed namespace
@@ -405,25 +436,35 @@ bool ValidateFontsPerScript::IsValidFont(FontId fontId) const
 }
 void ValidateFontsPerScript::Cache(FontId fontId)
 {
-  mValidFonts.PushBack(fontId);
-  return;
+  if(fontId != 0u)
+  {
+    mValidFonts.PushBack(fontId);
+  }
 }
 
 FontId DefaultFonts::FindFont(TextAbstraction::FontClient&            fontClient,
-                              const TextAbstraction::FontDescription& description, PointSize26Dot6 size,
-                              Character character) const
+                              const TextAbstraction::FontDescription& description,
+                              PointSize26Dot6                         size,
+                              Character                               character,
+                              const std::string&                      language) const
 {
   for(std::vector<CacheItem>::const_iterator it = mFonts.begin(), endIt = mFonts.end(); it != endIt; ++it)
   {
     const CacheItem& item = *it;
+    if(item.effectivePointSize != size || item.language != language)
+    {
+      continue;
+    }
 
-    if(((TextAbstraction::FontWeight::NONE == description.weight) ||
-        (description.weight == item.description.weight)) &&
-       ((TextAbstraction::FontWidth::NONE == description.width) || (description.width == item.description.width)) &&
-       ((TextAbstraction::FontSlant::NONE == description.slant) || (description.slant == item.description.slant)) &&
-       (size == fontClient.GetPointSize(item.fontId)) &&
-       (description.family.empty() || (description.family == item.description.family)) &&
-       fontClient.IsCharacterSupportedByFont(item.fontId, character))
+    // Preserve legacy SystemDefault reuse; explicit requests require their own
+    // language and description so another request cannot supply their fallback.
+    const bool sameDescription = language.empty()
+                                   ? ((description.family.empty() || description.family == item.description.family) &&
+                                      (description.weight == TextAbstraction::FontWeight::NONE || description.weight == item.description.weight) &&
+                                      (description.width == TextAbstraction::FontWidth::NONE || description.width == item.description.width) &&
+                                      (description.slant == TextAbstraction::FontSlant::NONE || description.slant == item.description.slant))
+                                   : IsSameFontDescription(description, item.description);
+    if(sameDescription && fontClient.IsCharacterSupportedByFont(item.fontId, character))
     {
       return item.fontId;
     }
@@ -432,24 +473,49 @@ FontId DefaultFonts::FindFont(TextAbstraction::FontClient&            fontClient
   return 0u;
 }
 
-void DefaultFonts::Cache(const TextAbstraction::FontDescription& description, FontId fontId)
+void DefaultFonts::Cache(TextAbstraction::FontClient&            fontClient,
+                         const TextAbstraction::FontDescription& description,
+                         FontId                                  fontId,
+                         const std::string&                      language)
 {
-  CacheItem item;
-  item.description = description;
-  item.fontId      = fontId;
-  mFonts.push_back(item);
+  if(fontId == 0u)
+  {
+    return;
+  }
 
-  return;
+  const auto effectivePointSize = fontClient.GetPointSize(fontId);
+  // A larger ID cannot be a duplicate. Skip the list scan for newly issued IDs.
+  if(fontId <= mHighestFontId)
+  {
+    for(auto it = mFonts.rbegin(); it != mFonts.rend(); ++it)
+    {
+      if(it->fontId == fontId && it->effectivePointSize == effectivePointSize &&
+         it->language == language && IsSameFontDescription(it->description, description))
+      {
+        return;
+      }
+    }
+  }
+
+  CacheItem item;
+  item.language           = language;
+  item.description        = description;
+  item.fontId             = fontId;
+  item.effectivePointSize = effectivePointSize;
+  mFonts.push_back(std::move(item));
+  mHighestFontId = std::max(mHighestFontId, fontId);
 }
 
 FontId MultilanguageSupport::FindCachedFontId(const TextAbstraction::FontDescription& fontDescription,
                                               TextAbstraction::PointSize26Dot6        pointSize,
                                               TextAbstraction::FaceIndex              faceIndex,
-                                              std::size_t                             variationsMapHash)
+                                              std::size_t                             variationsMapHash,
+                                              const std::string&                      language)
 {
   for(auto it = mFontIdLookupCache.begin(), endIt = mFontIdLookupCache.end(); it != endIt; ++it)
   {
-    if(IsSameFontIdLookupCacheItem(*it, fontDescription, pointSize, faceIndex, variationsMapHash))
+    if(it->language == language &&
+       IsSameFontIdLookupCacheItem(*it, fontDescription, pointSize, faceIndex, variationsMapHash))
     {
       const FontId fontId = it->fontId;
 
@@ -470,7 +536,8 @@ void MultilanguageSupport::CacheFontId(const TextAbstraction::FontDescription& f
                                        TextAbstraction::PointSize26Dot6        pointSize,
                                        TextAbstraction::FaceIndex              faceIndex,
                                        std::size_t                             variationsMapHash,
-                                       FontId                                  fontId)
+                                       FontId                                  fontId,
+                                       const std::string&                      language)
 {
   if(0u == fontId)
   {
@@ -479,24 +546,28 @@ void MultilanguageSupport::CacheFontId(const TextAbstraction::FontDescription& f
 
   for(auto& item : mFontIdLookupCache)
   {
-    if(IsSameFontIdLookupCacheItem(item, fontDescription, pointSize, faceIndex, variationsMapHash))
+    if(item.language == language &&
+       IsSameFontIdLookupCacheItem(item, fontDescription, pointSize, faceIndex, variationsMapHash))
     {
       item.fontId = fontId;
       return;
     }
   }
 
+  FontIdLookupCacheItem item;
+  item.language = language;
+  StoreFontIdLookupCacheItem(item, fontDescription, pointSize, faceIndex, variationsMapHash, fontId);
   if(mFontIdLookupCache.size() >= MAX_FONT_ID_LOOKUP_CACHE_SIZE)
   {
     mFontIdLookupCache.erase(mFontIdLookupCache.begin());
   }
 
-  mFontIdLookupCache.emplace_back();
-  StoreFontIdLookupCacheItem(mFontIdLookupCache.back(), fontDescription, pointSize, faceIndex, variationsMapHash, fontId);
+  mFontIdLookupCache.push_back(std::move(item));
 }
 
 MultilanguageSupport::MultilanguageSupport(bool connectLocaleChangedSignal)
-: mICU(),
+: mFontClient(connectLocaleChangedSignal ? TextAbstraction::FontClient::Get() : TextAbstraction::FontClient()),
+  mICU(),
   mDefaultFontPerScriptCache(),
   mValidFontsPerScriptCache(),
   mFontIdLookupCache(),
@@ -512,7 +583,7 @@ MultilanguageSupport::MultilanguageSupport(bool connectLocaleChangedSignal)
   // Reserves space to cache the valid fonts and access them with the script as an index.
   mValidFontsPerScriptCache.Resize(TextAbstraction::GetNumberOfScripts(), NULL);
 
-  mLocale = TextAbstraction::GetLocaleFull();
+  mLocale = GetSystemTextLocale();
 
   // Check environment variable for DALI_TEXT_ENABLE_ICU.
   auto enableICUstring = Dali::EnvironmentVariable::GetEnvironmentVariable(DALI_TEXT_ENABLE_ICU);
@@ -524,9 +595,21 @@ MultilanguageSupport::MultilanguageSupport(bool connectLocaleChangedSignal)
     mICU                           = TextAbstraction::ICU::New();
   }
 
+  // FontClient can exist before Adaptor. Track exactly the sync instance whose
+  // FontIds these caches hold; workers clear their own MLS in AsyncTextModule.
+  if(mFontClient)
+  {
+    mFontClient.FontCacheClearedSignal().Connect(this, &MultilanguageSupport::ClearCache);
+    mFontClient.CustomFontAddedSignal().Connect(this, &MultilanguageSupport::OnCustomFontAdded);
+  }
   if(connectLocaleChangedSignal && Dali::Adaptor::IsAvailable())
   {
     Dali::Adaptor::Get().LocaleChangedSignal().Connect(this, &MultilanguageSupport::OnLocaleChanged);
+    auto styleMonitor = Dali::StyleMonitor::Get();
+    if(styleMonitor)
+    {
+      styleMonitor.StyleChangeSignal().Connect(this, &MultilanguageSupport::OnStyleChanged);
+    }
   }
 }
 
@@ -552,31 +635,36 @@ MultilanguageSupport::~MultilanguageSupport()
 void MultilanguageSupport::OnLocaleChanged(std::string locale)
 {
   SetLocale(locale);
+}
+
+void MultilanguageSupport::OnCustomFontAdded(const std::string& /* path */)
+{
   ClearCache();
+}
+
+void MultilanguageSupport::OnStyleChanged(Dali::StyleMonitor /* monitor */, Dali::StyleChange::Type change)
+{
+  if(change == Dali::StyleChange::DEFAULT_FONT_CHANGE)
+  {
+    ClearCache();
+  }
 }
 
 void MultilanguageSupport::ClearCache()
 {
-  for(Vector<DefaultFonts*>::Iterator it    = mDefaultFontPerScriptCache.Begin(),
-                                      endIt = mDefaultFontPerScriptCache.End();
-      it != endIt; ++it)
+  // Retain the fixed script slots. Clearing FontIds must not allocate while
+  // handling FontClient's completed Full Clear notification.
+  for(auto& fonts : mDefaultFontPerScriptCache)
   {
-    delete *it;
+    delete fonts;
+    fonts = nullptr;
   }
-
-  for(Vector<ValidateFontsPerScript*>::Iterator it    = mValidFontsPerScriptCache.Begin(),
-                                                endIt = mValidFontsPerScriptCache.End();
-      it != endIt; ++it)
+  for(auto& fonts : mValidFontsPerScriptCache)
   {
-    delete *it;
+    delete fonts;
+    fonts = nullptr;
   }
-
-  mDefaultFontPerScriptCache.Clear();
-  mValidFontsPerScriptCache.Clear();
   mFontIdLookupCache.clear();
-
-  mDefaultFontPerScriptCache.Resize(TextAbstraction::GetNumberOfScripts(), NULL);
-  mValidFontsPerScriptCache.Resize(TextAbstraction::GetNumberOfScripts(), NULL);
 }
 
 const std::string& MultilanguageSupport::GetLocale()
@@ -586,21 +674,55 @@ const std::string& MultilanguageSupport::GetLocale()
 
 void MultilanguageSupport::SetLocale(const std::string& locale)
 {
-  mLocale                        = locale;
+  // Match both legacy locale outputs, as FontClient and AsyncTextManager do.
+  // en.UTF-8 -> en changes selection even though the encoding-free name is equal.
+  const bool changed = !IsSameTextLocale(mLocale, locale);
+  mLocale            = locale;
+  if(!changed)
+  {
+    return;
+  }
   mIsICULineBreakNeededForLocale = IsICULineBreakNeededForLocale();
+
+  for(auto& fonts : mDefaultFontPerScriptCache)
+  {
+    if(fonts)
+    {
+      auto& entries = fonts->mFonts;
+      entries.erase(std::remove_if(entries.begin(), entries.end(),
+                                   [](const DefaultFonts::CacheItem& item)
+      { return item.language.empty(); }),
+                    entries.end());
+      if(entries.empty())
+      {
+        delete fonts;
+        fonts = nullptr;
+      }
+    }
+  }
+  mFontIdLookupCache.erase(std::remove_if(mFontIdLookupCache.begin(), mFontIdLookupCache.end(),
+                                          [](const FontIdLookupCacheItem& item)
+  { return item.language.empty(); }),
+                           mFontIdLookupCache.end());
+  // ValidFontsPerScript records physical coverage of an already selected FontId.
+  // Locale selection is held in the two language-keyed caches above.
 }
 
-bool MultilanguageSupport::IsICULineBreakNeeded()
+bool MultilanguageSupport::IsICULineBreakNeeded(const std::string& language)
 {
-  return mIsICUEnabled && mIsICULineBreakNeededForLocale;
+  return mIsICUEnabled && (language.empty() ? mIsICULineBreakNeededForLocale
+                                            : (language == "th" || language.compare(0u, 3u, "th-") == 0));
 }
 
-void MultilanguageSupport::UpdateICULineBreak(const std::string& text, TextAbstraction::Length numberOfCharacters,
-                                              TextAbstraction::LineBreakInfo* breakInfo)
+void MultilanguageSupport::UpdateICULineBreak(const std::string&              text,
+                                              TextAbstraction::Length         numberOfCharacters,
+                                              TextAbstraction::LineBreakInfo* breakInfo,
+                                              const std::string&              language)
 {
   if(mIsICUEnabled && mICU)
   {
-    mICU.UpdateLineBreakInfoByLocale(text, numberOfCharacters, mLocale.c_str(), breakInfo);
+    mICU.UpdateLineBreakInfoByLocale(text, numberOfCharacters, (language.empty() ? mLocale : language).c_str(),
+                                     breakInfo);
   }
 }
 
@@ -891,13 +1013,18 @@ void MultilanguageSupport::SetScripts(const Vector<Character>& text, CharacterIn
   }
 }
 
-void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient, const Vector<Character>& text,
+void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient&            fontClient,
+                                         const Vector<Character>&                text,
                                          const Vector<ScriptRun>&                scripts,
                                          const Vector<FontDescriptionRun>&       fontDescriptions,
                                          const TextAbstraction::FontDescription& defaultFontDescription,
-                                         TextAbstraction::PointSize26Dot6 defaultFontPointSize, float fontSizeScale,
-                                         CharacterIndex startIndex, Length numberOfCharacters, Vector<FontRun>& fonts,
-                                         Property::Map* variationsMapPtr)
+                                         TextAbstraction::PointSize26Dot6        defaultFontPointSize,
+                                         float                                   fontSizeScale,
+                                         CharacterIndex                          startIndex,
+                                         Length                                  numberOfCharacters,
+                                         Vector<FontRun>&                        fonts,
+                                         Property::Map*                          variationsMapPtr,
+                                         const std::string&                      language)
 {
   DALI_LOG_INFO(gLogFilter, Debug::General, "-->MultilanguageSupport::ValidateFonts\n");
 
@@ -959,11 +1086,10 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
   LastFontIdLookupCache fontIdLookupCache;
   LastFontIdLookupCache fontIdWithoutBoldLookupCache;
 
-  auto getCachedFontId = [this, &fontClient](LastFontIdLookupCache&                  lastCache,
-                                             const TextAbstraction::FontDescription& fontDescription,
-                                             TextAbstraction::PointSize26Dot6        pointSize,
-                                             FaceIndex                               faceIndex,
-                                             Property::Map*                          lookupVariationsMapPtr)
+  auto getCachedFontId = [this, &fontClient, &language](LastFontIdLookupCache&                  lastCache,
+                                                        const TextAbstraction::FontDescription& fontDescription,
+                                                        TextAbstraction::PointSize26Dot6 pointSize, FaceIndex faceIndex,
+                                                        Property::Map* lookupVariationsMapPtr)
   {
     const std::size_t variationsMapHash = lookupVariationsMapPtr ? lookupVariationsMapPtr->GetHash() : 0u;
     if(lastCache.isValid &&
@@ -972,14 +1098,27 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
       return lastCache.item.fontId;
     }
 
-    FontId fontId = FindCachedFontId(fontDescription, pointSize, faceIndex, variationsMapHash);
+    FontId fontId = FindCachedFontId(fontDescription, pointSize, faceIndex, variationsMapHash, language);
+    if(fontId && fontClient.GetPointSize(fontId) == TextAbstraction::FontClient::DEFAULT_POINT_SIZE)
+    {
+      // Invalid IDs report the default size too. Inspect selection metadata,
+      // without restoring a face or rejecting an atlas-limited effective size.
+      TextAbstraction::FontDescription description;
+      description.type = TextAbstraction::FontDescription::INVALID;
+      fontClient.GetDescription(fontId, description);
+      if(description.type == TextAbstraction::FontDescription::INVALID)
+      {
+        fontId = 0u;
+      }
+    }
     if(0u == fontId)
     {
-      fontId = fontClient.GetFontId(fontDescription, pointSize, faceIndex, lookupVariationsMapPtr);
-      CacheFontId(fontDescription, pointSize, faceIndex, variationsMapHash, fontId);
+      fontId =
+        fontClient.GetFontId(fontDescription, pointSize, faceIndex, lookupVariationsMapPtr, language);
+      CacheFontId(fontDescription, pointSize, faceIndex, variationsMapHash, fontId, language);
     }
 
-    lastCache.isValid = true;
+    lastCache.isValid = fontId != 0u;
     StoreFontIdLookupCacheItem(lastCache.item, fontDescription, pointSize, faceIndex, variationsMapHash, fontId);
     return fontId;
   };
@@ -1057,7 +1196,8 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
       if(NULL != defaultFonts)
       {
         // This cache stores fall-back fonts.
-        cachedDefaultFontId = defaultFonts->FindFont(fontClient, currentFontDescription, currentFontPointSize, character);
+        cachedDefaultFontId =
+          defaultFonts->FindFont(fontClient, currentFontDescription, currentFontPointSize, character, language);
       }
     }
     // Whether the cached default font is valid.
@@ -1090,18 +1230,13 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
         if(keycapSequenceInfo.hasColorSelector || !keycapSequenceInfo.hasTextSelector)
         {
           forcedEmojiSequenceFontId =
-            FindColorEmojiFontForSequence(fontClient, currentFontDescription, currentFontPointSize);
+            FindColorEmojiFontForSequence(fontClient, currentFontDescription, currentFontPointSize, language);
         }
         else if(TextAbstraction::EMOJI_TEXT == script)
         {
           forcedEmojiSequenceFontId =
-            FindTextFontForKeycapSequence(fontClient,
-                                          textBuffer,
-                                          index,
-                                          keycapSequenceInfo.length,
-                                          fontId,
-                                          currentFontDescription,
-                                          currentFontPointSize);
+            FindTextFontForKeycapSequence(fontClient, textBuffer, index, keycapSequenceInfo.length, fontId,
+                                          currentFontDescription, currentFontPointSize, language);
         }
 
         hasForcedEmojiSequenceFont = 0u != forcedEmojiSequenceFontId;
@@ -1155,7 +1290,7 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
       }
     }
 
-    // This is valid after CheckFontSupportsCharacter();
+    // Set by CheckFontSupportsCharacter().
     bool isCommonScript = false;
 
     // If the given font is not valid, it means either:
@@ -1167,12 +1302,12 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
     CheckFontSupportsCharacter(isValidFont, isCommonScript, character, validFontsPerScriptCacheBuffer, script, fontId,
                                fontClient, isValidCachedDefaultFont, cachedDefaultFontId, currentFontDescription,
                                currentFontPointSize, defaultFontPerScriptCacheBuffer, findFallbackFont,
-                               useFallbackFontCache);
+                               useFallbackFontCache, language);
 
     if(TextAbstraction::EMOJI_TEXT == script && (!isValidFont || fontClient.IsColorFont(fontId)))
     {
-      const FontId textFontId =
-        FindTextPresentationFontForCharacter(fontClient, character, currentFontDescription, currentFontPointSize);
+      const FontId textFontId = FindTextPresentationFontForCharacter(fontClient, character, currentFontDescription,
+                                                                     currentFontPointSize, language);
       if(0u != textFontId)
       {
         fontId      = textFontId;
@@ -1213,8 +1348,8 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
           FontId requestedFontId = 0u;
           if(TextAbstraction::IsEmojiTextScript(script))
           {
-            requestedFontId =
-              FindTextPresentationFontForCharacter(fontClient, character, currentFontDescription, currentFontPointSize);
+            requestedFontId = FindTextPresentationFontForCharacter(fontClient, character, currentFontDescription,
+                                                                   currentFontPointSize, language);
           }
           else if(TextAbstraction::IsEmojiColorScript(script) &&
                   TextAbstraction::IsEmojiPresentationSelector(character))
@@ -1227,13 +1362,14 @@ void MultilanguageSupport::ValidateFonts(TextAbstraction::FontClient& fontClient
             {
               // There are Color emoji fonts that do not have Variation Selector glyphs. Search for fonts using the
               // basic emoji unicode code point.
-              requestedFontId =
-                fontClient.FindFallbackFont(UTF32_EMOJI, currentFontDescription, currentFontPointSize, true);
+              requestedFontId = fontClient.FindFallbackFont(UTF32_EMOJI, currentFontDescription,
+                                                            currentFontPointSize, true, language);
             }
           }
           if(0u == requestedFontId)
           {
-            requestedFontId = fontClient.FindDefaultFont(character, currentFontPointSize, IsEmojiColorScript(script));
+            requestedFontId = fontClient.FindDefaultFont(character, currentFontPointSize,
+                                                         IsEmojiColorScript(script), language);
           }
           if(0u != requestedFontId)
           {
@@ -1356,7 +1492,8 @@ void MultilanguageSupport::AddCurrentScriptAndCreatNewScript(const Script reques
 
 bool MultilanguageSupport::IsICULineBreakNeededForLocale()
 {
-  return mLocale == THAILAND_LOCALE_CODE;
+  return mLocale == "th" || mLocale.compare(0u, 3u, "th-") == 0 || mLocale.compare(0u, 3u, "th_") == 0 ||
+         mLocale.compare(0u, 3u, "th.") == 0;
 }
 
 } // namespace Internal

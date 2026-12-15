@@ -21,6 +21,7 @@
 #include <algorithm>
 
 // INTERNAL INCLUDES
+#include <dali-ui-foundation/internal/text/ellipsis/ellipsis-metrics.h>
 #include <dali-ui-foundation/internal/text/ellipsis/ellipsis-planner.h>
 #include <dali-ui-foundation/internal/text/glyph-metrics-helper.h>
 #include <dali-ui-foundation/internal/text/line-helper-functions.h>
@@ -129,29 +130,40 @@ void CalculateNumberOfLaidOutGlyphes(const bool hasEllipsis, bool& textElided, L
  * @param[in] fontClient Font client used to obtain marker metrics.
  * @param[in] characterSpacingGlyphRuns Spacing runs in the source glyph domain.
  * @param[in] modelCharacterSpacing Default character spacing.
- * @param[out] calculatedAdvance Advance of the last considered source glyph.
  * @param[in] textBuffer Complete source character buffer.
  * @param[in] glyphToCharacterMapBuffer Source glyph-to-character map.
  * @param[in] numberOfGlyphs Capacity of both complete glyph buffers.
  * @param[in] ellipsisLine Line containing the initial candidate.
  * @param[in] hasActiveReplacement Whether synthetic replacement advances participate.
+ * @param[in] language Language used to select the ellipsis font.
+ * @param[in] sourceModel Original glyphs and positions to restore on lookup failure.
  * @return True when a marker glyph was inserted.
  */
-bool InsertEllipsisGlyph(GlyphInfo*& glyphs, GlyphIndex& indexOfEllipsis, Length& numberOfRemovedGlyphs,
-                         Vector2*& glyphPositions, TextAbstraction::FontClient& fontClient,
+bool InsertEllipsisGlyph(GlyphInfo*&                             glyphs,
+                         GlyphIndex&                             indexOfEllipsis,
+                         Length&                                 numberOfRemovedGlyphs,
+                         Vector2*&                               glyphPositions,
+                         TextAbstraction::FontClient&            fontClient,
                          const Vector<CharacterSpacingGlyphRun>& characterSpacingGlyphRuns,
-                         const float& modelCharacterSpacing, float& calculatedAdvance, const Character*& textBuffer,
-                         const CharacterIndex*& glyphToCharacterMapBuffer, const Length& numberOfGlyphs, const LineRun*& ellipsisLine,
-                         bool hasActiveReplacement)
+                         const float&                            modelCharacterSpacing,
+                         const Character*&                       textBuffer,
+                         const CharacterIndex*&                  glyphToCharacterMapBuffer,
+                         const Length&                           numberOfGlyphs,
+                         const LineRun*&                         ellipsisLine,
+                         bool                                    hasActiveReplacement,
+                         const std::string&                      language,
+                         const VisualModel&                      sourceModel)
 {
   // firstPenX, penY and firstPenSet are used to position the ellipsis glyph if needed.
-  float firstPenX        = 0.f; // Used if rtl text is elided.
-  float penY             = 0.f;
-  bool  firstPenSet      = false;
-  bool  inserted         = false;
-  bool  ellipsisInserted = false;
+  float            firstPenX            = 0.f; // Used if rtl text is elided.
+  float            penY                 = 0.f;
+  bool             firstPenSet          = false;
+  bool             inserted             = false;
+  bool             ellipsisInserted     = false;
+  const GlyphIndex initialEllipsisIndex = indexOfEllipsis;
 
   float removedGlyphsWidth = 0.f;
+  float calculatedAdvance  = 0.f;
 
   while(!inserted)
   {
@@ -176,7 +188,31 @@ bool InsertEllipsisGlyph(GlyphInfo*& glyphs, GlyphIndex& indexOfEllipsis, Length
     if(0u != ellipsisFontId)
     {
       // Need to reshape the glyph as the font may be different in size.
-      const GlyphInfo& ellipsisGlyph = fontClient.GetEllipsisGlyph(fontClient.GetPointSize(ellipsisFontId));
+      const GlyphInfo& ellipsisGlyph =
+        fontClient.GetEllipsisGlyph(fontClient.GetPointSize(ellipsisFontId), language);
+      if(!IsValidEllipsisGlyph(ellipsisGlyph))
+      {
+        if(ellipsisInserted)
+        {
+          // Mixed-direction fitting can write a provisional marker before
+          // continuing at an earlier glyph. A later size lookup may fail.
+          // Only glyphs and X positions were changed before those continues.
+          for(const LineRun& line : sourceModel.mLines)
+          {
+            const GlyphIndex end = std::min(initialEllipsisIndex + 1u,
+                                            line.glyphRun.glyphIndex + line.glyphRun.numberOfGlyphs);
+            for(GlyphIndex index = std::max(indexOfEllipsis + 1u, line.glyphRun.glyphIndex); index < end; ++index)
+            {
+              glyphs[index]           = sourceModel.mGlyphs[index];
+              glyphPositions[index].x = sourceModel.mGlyphPositions[index].x + line.alignmentOffset;
+            }
+          }
+        }
+        // Keep the laid-out prefix when the marker is unavailable.
+        indexOfEllipsis       = initialEllipsisIndex;
+        numberOfRemovedGlyphs = 0u;
+        return false;
+      }
 
       if(!firstPenSet)
       {
@@ -653,7 +689,6 @@ Length View::GetGlyphsUncached(GlyphInfo*                   glyphs,
   const float             modelCharacterSpacing       = mImpl->mVisualModel->GetCharacterSpacing();
   Vector<CharacterIndex>& glyphToCharacterMap         = mImpl->mVisualModel->mGlyphsToCharacters;
   const CharacterIndex*   glyphToCharacterMapBuffer   = glyphToCharacterMap.Begin();
-  float                   calculatedAdvance           = 0.f;
   const Character*        textBuffer                  = mImpl->mLogicalModel->mText.Begin();
 
   if(mImpl->mVisualModel)
@@ -804,7 +839,12 @@ Length View::GetGlyphsUncached(GlyphInfo*                   glyphs,
               // callers will still classify it through FinalElisionResult.
               return numberOfLaidOutGlyphs;
             }
-            const GlyphInfo& ellipsisGlyph = ellipsisFontClient.GetEllipsisGlyph(ellipsisFontClient.GetPointSize(ellipsisFontId));
+            const GlyphInfo& ellipsisGlyph = ellipsisFontClient.GetEllipsisGlyph(
+              ellipsisFontClient.GetPointSize(ellipsisFontId), mImpl->mLogicalModel->GetLanguage());
+            if(!IsValidEllipsisGlyph(ellipsisGlyph))
+            {
+              return numberOfLaidOutGlyphs;
+            }
 
             // Change the 'x' and 'y' position of the ellipsis glyph.
             Vector2& position = *(glyphPositions + indexOfFirstGlyph);
@@ -842,6 +882,7 @@ Length View::GetGlyphsUncached(GlyphInfo*                   glyphs,
           if(hasActiveReplacement)
           {
             EndEllipsisInputView input;
+            input.language                = &mImpl->mLogicalModel->GetLanguage();
             input.glyphs                  = glyphs;
             input.glyphPositions          = glyphPositions;
             input.text                    = textBuffer;
@@ -867,9 +908,10 @@ Length View::GetGlyphsUncached(GlyphInfo*                   glyphs,
           else
           {
             ellipsisInserted =
-              InsertEllipsisGlyph(glyphs, indexOfEllipsis, numberOfRemovedGlyphs, glyphPositions,
-                                  getFontClient(), characterSpacingGlyphRuns, modelCharacterSpacing,
-                                  calculatedAdvance, textBuffer, glyphToCharacterMapBuffer, numberOfGlyphs, ellipsisLine, hasActiveReplacement);
+              InsertEllipsisGlyph(glyphs, indexOfEllipsis, numberOfRemovedGlyphs, glyphPositions, getFontClient(),
+                                  characterSpacingGlyphRuns, modelCharacterSpacing, textBuffer,
+                                  glyphToCharacterMapBuffer, numberOfGlyphs, ellipsisLine, hasActiveReplacement,
+                                  mImpl->mLogicalModel->GetLanguage(), *mImpl->mVisualModel);
           }
 
           if(sourceGlyphIndices && ellipsisInserted)

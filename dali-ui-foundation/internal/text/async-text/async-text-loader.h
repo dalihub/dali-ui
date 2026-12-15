@@ -87,6 +87,7 @@ struct AsyncTextParameters
   AsyncTextParameters()
   : text{},
     fontFamily{},
+    language{},
     textColor{Color::BLACK},
     anchorColor{Color::MEDIUM_BLUE},
     anchorClickedColor{Color::DARK_MAGENTA},
@@ -217,6 +218,7 @@ struct AsyncTextParameters
 
   std::string text;       ///< The text to be rendered encoded in utf8.
   std::string fontFamily; ///< The font's family.
+  std::string language;   ///< Owned canonical request language; empty uses the loader's system locale.
 
   Vector4 textColor; ///< The default text's color. Default is white.
   Vector4 anchorColor;
@@ -501,6 +503,12 @@ public:
    * @param[in] path The path of the custom font directory.
    */
   void RequestAddCustomFont(const std::string& path);
+
+  /**
+   * @brief Requests a font-configuration refresh before the next worker task.
+   * Physical font resources remain valid; repeated requests are coalesced.
+   */
+  void RequestFontConfigurationUpdate();
 
   /**
    * @brief Sets a flag indicating that module's cache clearing is needed.

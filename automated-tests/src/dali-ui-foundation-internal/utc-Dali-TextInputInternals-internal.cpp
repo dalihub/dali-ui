@@ -83,6 +83,98 @@ void utc_dali_text_input_internals_internal_cleanup(void)
   test_return_value = TET_PASS;
 }
 
+int UtcDaliTextInputLanguageRefreshesGeometryP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetText("editable text");
+  controller->Relayout(Size(240.f, 60.f));
+  controller->KeyboardFocusGainEvent();
+  controller->SetPrimaryCursorPosition(5u, true);
+  controller->Relayout(Size(240.f, 60.f));
+  auto&      impl  = Text::Controller::Impl::GetImplementation(*controller);
+  const auto state = impl.mEventData->mState;
+  DALI_TEST_CHECK(controller->SetTextLanguage("ko-KR"));
+  auto result = controller->Relayout(Size(240.f, 60.f));
+  DALI_TEST_CHECK((result & Text::Controller::DECORATOR_UPDATED) != 0u);
+  DALI_TEST_EQUALS(impl.mEventData->mPrimaryCursorPosition, 5u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.mEventData->mState, state, TEST_LOCATION);
+  Text::CursorInfo cursor;
+  impl.GetCursorPosition(5u, cursor);
+  DALI_TEST_EQUALS(decorator->GetPosition(Text::PRIMARY_CURSOR), cursor.primaryPosition + impl.mModel->mScrollPosition, TEST_LOCATION);
+  controller->SelectText(1u, 4u);
+  controller->Relayout(Size(240.f, 60.f));
+  const auto selection = controller->GetSelectionIndexes();
+  DALI_TEST_CHECK(controller->SetTextLanguage("ja-JP"));
+  result = controller->Relayout(Size(240.f, 60.f));
+  DALI_TEST_CHECK((result & Text::Controller::DECORATOR_UPDATED) != 0u);
+  DALI_TEST_CHECK(controller->GetSelectionIndexes() == selection);
+  DALI_TEST_EQUALS(impl.mEventData->mState, Text::EventData::SELECTING, TEST_LOCATION);
+  DALI_TEST_CHECK(!controller->SetTextLanguage("JA_jp.UTF-8"));
+  DALI_TEST_EQUALS(controller->Relayout(Size(240.f, 60.f)), Text::Controller::NONE_UPDATED, TEST_LOCATION);
+  impl.ChangeState(Text::EventData::GRAB_HANDLE_PANNING);
+  DALI_TEST_CHECK(controller->SetTextLanguage("ko-KR"));
+  DALI_TEST_CHECK(impl.mEventData->mUpdateCursorPosition);
+  DALI_TEST_CHECK(impl.mEventData->mUpdateGrabHandlePosition);
+  DALI_TEST_CHECK(impl.mEventData->mUpdateCursorHookPosition);
+  controller->Relayout(Size(240.f, 60.f));
+  DALI_TEST_EQUALS(impl.mEventData->mState, Text::EventData::GRAB_HANDLE_PANNING, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextInputEmptyCommitEndsPreeditP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetText("AB");
+  controller->KeyboardFocusGainEvent();
+  controller->Relayout(Size(240.f, 60.f));
+  controller->SetPrimaryCursorPosition(1u, true);
+  namespace InputMethod = Dali::Integration::InputMethodContext;
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::PRE_EDIT, "x", 0, 1));
+  controller->Relayout(Size(240.f, 60.f));
+  controller->SetTextLanguage("ja-JP");
+  controller->Relayout(Size(240.f, 60.f));
+  auto& impl = Text::Controller::Impl::GetImplementation(*controller);
+  DALI_TEST_CHECK(impl.mEventData->mPreEditFlag);
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::COMMIT, "", 0, 0));
+  controller->Relayout(Size(240.f, 60.f));
+  DALI_TEST_CHECK(!impl.mEventData->mPreEditFlag);
+  controller->SelectText(0u, 1u);
+  controller->Relayout(Size(240.f, 60.f));
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::PRE_EDIT, "y", 0, 1));
+  controller->Relayout(Size(240.f, 60.f));
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::COMMIT, "z", 0, 1));
+  controller->Relayout(Size(240.f, 60.f));
+  std::string text;
+  controller->GetText(text);
+  DALI_TEST_EQUALS(text, std::string("zB"), TEST_LOCATION);
+  Text::InputFilter filter;
+  filter.SetAllowPattern("[0-9]");
+  controller->SetInputFilter(filter);
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::PRE_EDIT, "1", 0, 1));
+  controller->Relayout(Size(240.f, 60.f));
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::COMMIT, "abc", 0, 3));
+  controller->Relayout(Size(240.f, 60.f));
+  DALI_TEST_CHECK(!impl.mEventData->mPreEditFlag);
+  DALI_TEST_EQUALS(impl.mEventData->mPreEditStartPosition, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.mEventData->mPreEditLength, 0u, TEST_LOCATION);
+  controller->SetMaximumNumberOfCharacters(2u);
+  controller->OnInputMethodContextEvent(context, InputMethod::EventData(InputMethod::COMMIT, "3", 0, 1));
+  controller->Relayout(Size(240.f, 60.f));
+  text.clear();
+  controller->GetText(text);
+  DALI_TEST_EQUALS(text, std::string("zB"), TEST_LOCATION);
+  DALI_TEST_CHECK(!impl.mEventData->mPreEditFlag);
+  END_TEST;
+}
+
 int UtcDaliHiddenTextModeAndRevealMatrixP(void)
 {
   UiTestApplication application;
@@ -729,6 +821,81 @@ int UtcDaliTextControllerAnchorClickAndHitTestP(void)
   controller->AnchorEvent(5.0f, 10.0f);
   DALI_TEST_CHECK(observer.clickedCount > 0u);
   DALI_TEST_EQUALS(observer.lastHref, std::string("test://"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextInputSelectionWithoutGlyphGeometryP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetSelectionEnabled(true);
+  controller->SetText("ABCD");
+  controller->KeyboardFocusGainEvent();
+  controller->Relayout(Size(240.0f, 60.0f));
+  auto& impl           = Text::Controller::Impl::GetImplementation(*controller);
+  auto  removeGeometry = [&]()
+  {
+    impl.mModel->mVisualModel->ClearGlyphData();
+  };
+  controller->SetGrabHandleEnabled(true);
+  controller->SelectText(1u, 3u);
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_CHECK(decorator->IsHandleActive(Text::LEFT_SELECTION_HANDLE));
+  removeGeometry();
+  impl.RepositionSelectionHandles();
+  DALI_TEST_CHECK(!decorator->IsHighlightActive());
+  DALI_TEST_CHECK(!decorator->IsHandleActive(Text::LEFT_SELECTION_HANDLE));
+  DALI_TEST_CHECK(!decorator->IsHandleActive(Text::RIGHT_SELECTION_HANDLE));
+  DALI_TEST_CHECK(impl.mModel->mVisualModel->mCharactersToGlyph.Empty());
+  DALI_TEST_EQUALS(controller->GetSelectedText(), std::string("BC"), TEST_LOCATION);
+  impl.ChangeState(Text::EventData::EDITING);
+  impl.RepositionSelectionHandles(10.f, 10.f, Text::Controller::NoTextTap::HIGHLIGHT);
+  DALI_TEST_EQUALS(impl.mEventData->mState, Text::EventData::EDITING, TEST_LOCATION);
+  controller->SetPrimaryCursorPosition(2u, true);
+  auto key = Dali::KeyEvent::New();
+  key.SetState(Dali::KeyEvent::DOWN);
+  key.SetKeyName("Left");
+  key.SetKeyCode(Dali::DALI_KEY_CURSOR_LEFT);
+  controller->KeyEvent(key);
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_EQUALS(controller->GetPrimaryCursorPosition(), 1u, TEST_LOCATION);
+  key.SetKeyName("Right");
+  key.SetKeyCode(Dali::DALI_KEY_CURSOR_RIGHT);
+  controller->KeyEvent(key);
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_EQUALS(controller->GetPrimaryCursorPosition(), 2u, TEST_LOCATION);
+  controller->SelectText(1u, 3u);
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_EQUALS(controller->GetSelectedText(), std::string("BC"), TEST_LOCATION);
+  DALI_TEST_CHECK(controller->SetTextLanguage("ja-JP"));
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_CHECK(decorator->IsHighlightActive());
+  DALI_TEST_CHECK(decorator->IsHandleActive(Text::LEFT_SELECTION_HANDLE));
+  DALI_TEST_CHECK(decorator->IsHandleActive(Text::RIGHT_SELECTION_HANDLE));
+  DALI_TEST_EQUALS(controller->GetSelectedText(), std::string("BC"), TEST_LOCATION);
+  namespace Im = Dali::Integration::InputMethodContext;
+  controller->OnInputMethodContextEvent(context, Im::EventData(Im::COMMIT, Dali::String("X"), 0, 0));
+  controller->Relayout(Size(240.0f, 60.0f));
+  std::string text;
+  controller->GetText(text);
+  DALI_TEST_EQUALS(text, std::string("AXD"), TEST_LOCATION);
+  removeGeometry();
+  controller->SelectWholeText();
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_EQUALS(controller->GetSelectedText(), std::string("AXD"), TEST_LOCATION);
+  key.SetKeyName("BackSpace");
+  key.SetKeyCode(Dali::DALI_KEY_BACKSPACE);
+  controller->KeyEvent(key);
+  controller->Relayout(Size(240.0f, 60.0f));
+  text.clear();
+  controller->GetText(text);
+  DALI_TEST_CHECK(text.empty());
+  controller->SelectWholeText();
+  controller->Relayout(Size(240.0f, 60.0f));
+  DALI_TEST_EQUALS(impl.mEventData->mState, Text::EventData::EDITING, TEST_LOCATION);
   END_TEST;
 }
 

@@ -76,7 +76,15 @@ float GetMockFontPixelSize(FontId fontId)
 }
 // Tests install and restore callbacks on the thread performing synchronous layout.
 thread_local TestReorderCallback testReorderCallback = nullptr;
+thread_local unsigned int        testEllipsisFailurePointSize = 0u;
 } // namespace
+
+unsigned int SetTestEllipsisFailurePointSize(unsigned int pointSize)
+{
+  const auto previous          = testEllipsisFailurePointSize;
+  testEllipsisFailurePointSize = pointSize;
+  return previous;
+}
 
 TestReorderCallback SetTestReorderCallback(TestReorderCallback callback)
 {
@@ -227,6 +235,11 @@ public:
   }
   void ResetSystemDefaults()
   {
+    ++mSystemDefaultsResetCount;
+  }
+  unsigned int GetSystemDefaultsResetCount() const
+  {
+    return mSystemDefaultsResetCount;
   }
   void GetDefaultFonts(FontList& defaultFonts)
   {
@@ -400,6 +413,11 @@ public:
   }
   const GlyphInfo& GetEllipsisGlyph(PointSize26Dot6 pointSize)
   {
+    if(testEllipsisFailurePointSize != 0u && pointSize == testEllipsisFailurePointSize)
+    {
+      static const GlyphInfo unavailable{};
+      return unavailable;
+    }
     // Some internal UTCs register the production FontClient object while the
     // test API symbols are interposed. Do not write through this test class's
     // instance layout in that case; return independent deterministic storage.
@@ -477,6 +495,7 @@ public:
   }
 
 private:
+  unsigned int mSystemDefaultsResetCount{0u};
   bool mIsAtlasLimitationEnabled;
   Size mCurrentMaximumBlockSizeFitInAtlas;
 }; // class FontClient
@@ -550,6 +569,9 @@ public:
     }
   }
 
+  std::string  mLastLanguage;
+  unsigned int mFailuresRemaining{0u};
+
   Length Shape(TextAbstraction::FontClient& fontClient, unsigned int const* text, unsigned int numChars, unsigned int fontId, Script script)
   {
     mFontId = fontId;
@@ -558,12 +580,16 @@ public:
     {
       delete[] mText;
     }
-    mText     = new unsigned int[numChars];
-    mNumChars = numChars;
+    // Match the real shaper's invalid-face contract without inventing glyphs.
+    mNumChars = fontId == 0u || mFailuresRemaining > 0u ? 0u : numChars;
+    if(mFailuresRemaining > 0u)
+    {
+      --mFailuresRemaining;
+    }
+    mText = new unsigned int[mNumChars];
+    memcpy(mText, text, mNumChars * sizeof(unsigned int));
 
-    memcpy(mText, text, numChars * sizeof(unsigned int));
-
-    return numChars;
+    return mNumChars;
   }
 
 private:
@@ -740,6 +766,11 @@ void FontClient::ClearCacheOnLocaleChanged()
   GetImplementation(*this).ClearCacheOnLocaleChanged();
 }
 
+void FontClient::ClearCacheOnLocaleChanged(const std::string& /* locale */)
+{
+  GetImplementation(*this).ClearCacheOnLocaleChanged();
+}
+
 void FontClient::SetDpi(unsigned int horizontalDpi, unsigned int verticalDpi)
 {
   GetImplementation(*this).SetDpi(horizontalDpi, verticalDpi);
@@ -768,6 +799,11 @@ uint32_t FontClient::GetNumberOfPointsPerOneUnitOfPointSize() const
 void FontClient::ResetSystemDefaults()
 {
   GetImplementation(*this).ResetSystemDefaults();
+}
+
+unsigned int GetTestSystemDefaultsResetCount(FontClient& client)
+{
+  return GetImplementation(client).GetSystemDefaultsResetCount();
 }
 
 void FontClient::GetDefaultFonts(FontList& defaultFonts)
@@ -829,6 +865,39 @@ FontId FontClient::GetFontId(const FontDescription& fontDescription,
                                             pointSize,
                                             faceIndex,
                                             variationsMapPtr);
+}
+
+// The UTC backend models geometry, not Fontconfig selection. Real locale
+// matching is exercised by the OTF integration runner against the adaptor.
+FontId FontClient::GetFontId(const FontDescription& description,
+                             PointSize26Dot6        size,
+                             FaceIndex              face,
+                             Property::Map*         variations,
+                             const std::string&)
+{
+  return GetFontId(description, size, face, variations);
+}
+
+FontId FontClient::FindFallbackFont(Character              character,
+                                    const FontDescription& description,
+                                    PointSize26Dot6        size,
+                                    bool                   color,
+                                    const std::string&)
+{
+  return FindFallbackFont(character, description, size, color);
+}
+
+FontId FontClient::FindDefaultFont(Character       character,
+                                   PointSize26Dot6 size,
+                                   bool            color,
+                                   const std::string&)
+{
+  return FindDefaultFont(character, size, color);
+}
+
+void FontClient::GetDefaultPlatformFontDescription(FontDescription& description, const std::string&)
+{
+  GetDefaultPlatformFontDescription(description);
 }
 
 bool FontClient::IsScalable(const FontPath& path)
@@ -901,6 +970,11 @@ GlyphIndex FontClient::CreateEmbeddedItem(const EmbeddedItemDescription& descrip
 {
   return GetImplementation(*this).CreateEmbeddedItem(description, pixelFormat);
 }
+const GlyphInfo& FontClient::GetEllipsisGlyph(PointSize26Dot6 requestedPointSize, const std::string&)
+{
+  return GetEllipsisGlyph(requestedPointSize);
+}
+
 const GlyphInfo& FontClient::GetEllipsisGlyph(PointSize26Dot6 pointSize)
 {
   return GetImplementation(*this).GetEllipsisGlyph(pointSize);
@@ -916,6 +990,12 @@ CustomFontAddedSignalType& FontClient::CustomFontAddedSignal()
 {
   static CustomFontAddedSignalType customFontAddedSignal;
   return customFontAddedSignal;
+}
+
+FontCacheClearedSignalType& FontClient::FontCacheClearedSignal()
+{
+  static FontCacheClearedSignalType fontCacheClearedSignal;
+  return fontCacheClearedSignal;
 }
 
 bool FontClient::IsColorGlyph(FontId fontId, GlyphIndex glyphIndex)
@@ -1156,6 +1236,27 @@ void Shaping::GetGlyphs(GlyphInfo* glyphStore, unsigned int* mappingTable)
 Length Shaping::Shape(TextAbstraction::FontClient& fontClient, unsigned int const* text, unsigned int numChars, unsigned int fontId, Script script)
 {
   return GetImplementation(*this).Shape(fontClient, text, numChars, fontId, script);
+}
+
+Length Shaping::ShapeWithLanguage(TextAbstraction::FontClient& client,
+                                  const Character* const       text,
+                                  Length                       count,
+                                  FontId                       font,
+                                  Script                       script,
+                                  const std::string&           language)
+{
+  GetImplementation(*this).mLastLanguage = language;
+  return Shape(client, text, count, font, script);
+}
+
+const std::string& GetTestShapingLanguage(Shaping& shaping)
+{
+  return GetImplementation(shaping).mLastLanguage;
+}
+
+void SetTestShapingFailures(Shaping& shaping, unsigned int count)
+{
+  GetImplementation(shaping).mFailuresRemaining = count;
 }
 
 } // namespace TextAbstraction

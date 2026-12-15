@@ -33,12 +33,44 @@ namespace Text
 {
 const char* UTF8 = "UTF-8";
 
+std::string GetHyphenationLocale(TextAbstraction::Hyphenation& hyphenation, const std::string& language)
+{
+  // Explicit input is already canonical at the Text Integration boundary.
+  // SystemDefault bypasses this conversion and passes nullptr to the backend.
+  std::string locale(language);
+  size_t      start = locale.find('-');
+  while(start != std::string::npos)
+  {
+    locale[start++]     = '_';
+    const size_t end    = locale.find('-', start);
+    const size_t length = (end == std::string::npos ? locale.size() : end) - start;
+    for(size_t index = start; index < start + length; ++index)
+    {
+      if((length == 2u || (length == 4u && index == start)) && locale[index] >= 'a' && locale[index] <= 'z')
+      {
+        locale[index] += 'A' - 'a';
+      }
+    }
+    start = end;
+  }
+  if(!locale.empty() && hyphenation.GetDictionaryEncoding(locale.c_str()))
+  {
+    return locale;
+  }
+  // Only an explicit language-only English request may use the English default.
+  if(locale == "en" && hyphenation.GetDictionaryEncoding("en_US"))
+  {
+    return "en_US";
+  }
+  return {};
+}
+
 Vector<bool> GetWordHyphens(TextAbstraction::Hyphenation& hyphenation, const Character* word, Length wordSize,
                             const char* lang)
 {
   Vector<bool> hyphens;
 
-  if(0u == wordSize || word == nullptr)
+  if(0u == wordSize || word == nullptr || (lang && !*lang))
   {
     // Nothing to do if there are no characters.
     return hyphens;

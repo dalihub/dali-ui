@@ -17,6 +17,7 @@
 #include <dali-ui-foundation/integration-api/text/input-style.h>
 #include <dali-ui-foundation/internal/text/async-text/async-text-loader-impl.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-impl.h>
+#include <dali-ui-foundation/internal/text/hyphenator.h>
 #include <dali-ui-foundation/internal/text/logical-model-impl.h>
 #include <dali-ui-foundation/internal/text/multi-language-support.h>
 #define private public
@@ -169,7 +170,7 @@ int UtcDaliTextVariationsFontCacheP(void)
   {
     Vector<FontRun> fonts;
     support.ValidateFonts(client, logical->mText, logical->mScriptRuns, logical->mFontDescriptionRuns,
-                          description, size, 1.0f, 0u, characterCount, fonts, variations);
+                          description, size, 1.0f, 0u, characterCount, fonts, variations, {});
     return fonts.Empty() ? 0u : fonts[0].fontId;
   };
   const auto defaultFont = validate(logical->GetVariationsMap());
@@ -262,8 +263,8 @@ int UtcDaliTextVariationsAsyncPendingP(void)
   label.SetStyledText(StyledText::FromMarkup("<b>Hello</b>"));
   label.SetAsyncRendering(true);
   application.GetScene().Add(label);
-  ConnectionTracker tracker;
   unsigned int      completed = 0u;
+  ConnectionTracker tracker;
   label.AsyncRenderFinishedSignal().Connect(&tracker, [&](Dali::Ui::View, float, float)
   { ++completed; });
   const auto drain = [&]()
@@ -418,9 +419,9 @@ int UtcDaliMultilanguageScriptAndFontTransitionsP(void)
   auto client = TextAbstraction::FontClient::Get();
   support.SetLocale("th_TH");
   DALI_TEST_EQUALS(support.GetLocale(), std::string("th_TH"), TEST_LOCATION);
-  support.IsICULineBreakNeeded();
+  support.IsICULineBreakNeeded({});
   support.SetLocale("en_US");
-  DALI_TEST_CHECK(!support.IsICULineBreakNeeded());
+  DALI_TEST_CHECK(!support.IsICULineBreakNeeded({}));
   support.ClearCache();
 
   const std::vector<std::vector<Character>> samples =
@@ -459,10 +460,10 @@ int UtcDaliMultilanguageScriptAndFontTransitionsP(void)
     Vector<FontDescriptionRun> descriptions;
     Vector<FontRun> fonts;
     support.ValidateFonts(client, text, scripts, descriptions, defaultFont, pointSize, 1.0f,
-                          0u, static_cast<Length>(text.Count()), fonts);
+                          0u, static_cast<Length>(text.Count()), fonts, nullptr, {});
     DALI_TEST_CHECK(!fonts.Empty());
     support.ValidateFonts(client, text, scripts, descriptions, defaultFont, pointSize, 1.0f,
-                          0u, static_cast<Length>(text.Count()), fonts);
+                          0u, static_cast<Length>(text.Count()), fonts, nullptr, {});
 
     Vector<ScriptRun> incremental;
     const Length firstHalf = static_cast<Length>(text.Count() / 2u);
@@ -483,14 +484,14 @@ int UtcDaliMultilanguageScriptAndFontTransitionsP(void)
     descriptions.PushBack(styled);
     fonts.Clear();
     support.ValidateFonts(client, text, scripts, descriptions, defaultFont, pointSize, 1.25f,
-                          0u, static_cast<Length>(text.Count()), fonts);
+                          0u, static_cast<Length>(text.Count()), fonts, nullptr, {});
     DALI_TEST_CHECK(!fonts.Empty());
 
     Vector<FontRun> incrementalFonts;
     support.ValidateFonts(client, text, scripts, descriptions, defaultFont, pointSize, 1.0f,
-                          0u, firstHalf, incrementalFonts);
+                          0u, firstHalf, incrementalFonts, nullptr, {});
     support.ValidateFonts(client, text, scripts, descriptions, defaultFont, pointSize, 1.0f,
-                          firstHalf, static_cast<Length>(text.Count()) - firstHalf, incrementalFonts);
+                          firstHalf, static_cast<Length>(text.Count()) - firstHalf, incrementalFonts, nullptr, {});
     DALI_TEST_CHECK(!incrementalFonts.Empty());
   }
   END_TEST;
@@ -518,6 +519,15 @@ int UtcDaliMultilanguageFontLookupCacheAndLocaleP(void)
   impl.OnLocaleChanged("ko_KR");
   DALI_TEST_EQUALS(support.GetLocale(), std::string("ko_KR"), TEST_LOCATION);
   DALI_TEST_CHECK(impl.mFontIdLookupCache.empty());
+  // Font configuration changes invalidate explicit selections as well.
+  impl.CacheFontId(description, 101u, 0u, 0u, 99u, "ja-jp");
+  impl.OnCustomFontAdded({});
+  DALI_TEST_EQUALS(impl.FindCachedFontId(description, 101u, 0u, 0u, "ja-jp"), 0u, TEST_LOCATION);
+  impl.CacheFontId(description, 101u, 0u, 0u, 99u, "ja-jp");
+  impl.OnStyleChanged({}, Dali::StyleChange::DEFAULT_FONT_SIZE_CHANGE);
+  DALI_TEST_EQUALS(impl.FindCachedFontId(description, 101u, 0u, 0u, "ja-jp"), 99u, TEST_LOCATION);
+  impl.OnStyleChanged({}, Dali::StyleChange::DEFAULT_FONT_CHANGE);
+  DALI_TEST_EQUALS(impl.FindCachedFontId(description, 101u, 0u, 0u, "ja-jp"), 0u, TEST_LOCATION);
   END_TEST;
 }
 
@@ -528,11 +538,39 @@ int UtcDaliMultilanguageICULineBreakP(void)
   auto support = MultilanguageSupport::New(false);
   EnvironmentVariable::SetTestEnvironmentVariable("DALI_TEXT_ENABLE_ICU", "");
   support.SetLocale("th_TH");
-  DALI_TEST_CHECK(support.IsICULineBreakNeeded());
+  DALI_TEST_CHECK(support.IsICULineBreakNeeded({}));
   TextAbstraction::LineBreakInfo breaks[11]{};
-  support.UpdateICULineBreak("hello world", 11u, breaks);
+  support.UpdateICULineBreak("hello world", 11u, breaks, {});
   support.SetLocale("en_US");
-  DALI_TEST_CHECK(!support.IsICULineBreakNeeded());
+  DALI_TEST_CHECK(!support.IsICULineBreakNeeded({}));
+  DALI_TEST_CHECK(support.IsICULineBreakNeeded("th-th"));
+  DALI_TEST_CHECK(!support.IsICULineBreakNeeded("en-us"));
+  support.UpdateICULineBreak("hello world", 11u, breaks, "th-th");
+  DALI_TEST_EQUALS(support.GetLocale(), std::string("en_US"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextLanguageHyphenationLocaleP(void)
+{
+  UiTestApplication application;
+  auto              hyphenation = TextAbstraction::Hyphenation::New();
+  struct LocaleCase
+  {
+    const char* language;
+    const char* dictionary;
+  };
+  for(const auto& input : {LocaleCase{"en-us", "en_US"},
+                           LocaleCase{"en-latn-us", "en_Latn_US"},
+                           LocaleCase{"sr-latn-rs", "sr_Latn_RS"},
+                           LocaleCase{"es-419", "es_419"}})
+  {
+    // Dictionary installation varies by platform; no external resource is required.
+    const std::string expected = hyphenation.GetDictionaryEncoding(input.dictionary) ? input.dictionary : "";
+    DALI_TEST_EQUALS(GetHyphenationLocale(hyphenation, input.language), expected, TEST_LOCATION);
+  }
+  const std::string english = hyphenation.GetDictionaryEncoding("en") ? "en" : hyphenation.GetDictionaryEncoding("en_US") ? "en_US"
+                                                                                                                          : "";
+  DALI_TEST_EQUALS(GetHyphenationLocale(hyphenation, "en"), english, TEST_LOCATION);
   END_TEST;
 }
 
@@ -557,7 +595,7 @@ int UtcDaliMultilanguageKeycapTextFallbackP(void)
   fontDescription.family = "DejaVu Sans";
   Vector<FontRun> fonts;
   const auto pointSize = 12u * client.GetNumberOfPointsPerOneUnitOfPointSize();
-  support.ValidateFonts(client, text, scripts, descriptions, fontDescription, pointSize, 1.0f, 0u, 3u, fonts);
+  support.ValidateFonts(client, text, scripts, descriptions, fontDescription, pointSize, 1.0f, 0u, 3u, fonts, nullptr, {});
   DALI_TEST_CHECK(!fonts.Empty());
   END_TEST;
 }
@@ -583,5 +621,64 @@ int UtcDaliTextVariationsOptionalRequestOwnershipP(void)
   DALI_TEST_CHECK(moved.variationsMap && *moved.variationsMap == values);
   controller->SetVariationsMap(values);
   DALI_TEST_CHECK(controller->GetVariationsMap() && *controller->GetVariationsMap() == values);
+  END_TEST;
+}
+
+int UtcDaliMultilanguageEmptyDefaultListsPreserveExplicitP(void)
+{
+  UiTestApplication application;
+  auto              support = MultilanguageSupport::New(false);
+  support.SetLocale("en_US");
+  auto&      impl        = Text::GetImplementation(support);
+  const auto latin       = TextAbstraction::LATIN;
+  const auto arabic      = TextAbstraction::ARABIC;
+  auto*&     systemFonts = impl.mDefaultFontPerScriptCache[latin];
+  auto*&     mixedFonts  = impl.mDefaultFontPerScriptCache[arabic];
+  DALI_TEST_CHECK(!systemFonts && !mixedFonts);
+  systemFonts = new Text::Internal::DefaultFonts();
+  mixedFonts  = new Text::Internal::DefaultFonts();
+  TextAbstraction::FontDescription description;
+  description.family = "DejaVu Sans";
+  systemFonts->mFonts.push_back({description, 1u, 768u, {}});
+  mixedFonts->mFonts.push_back({description, 2u, 768u, "ar"});
+  mixedFonts->mFonts.push_back({description, 3u, 768u, {}});
+  mixedFonts->mFonts.push_back({description, 4u, 768u, "ja"});
+  auto* retained                         = mixedFonts;
+  impl.mValidFontsPerScriptCache[arabic] = new Text::Internal::ValidateFontsPerScript();
+  impl.mValidFontsPerScriptCache[arabic]->Cache(2u);
+  const auto validFonts = impl.mValidFontsPerScriptCache[arabic];
+
+  support.SetLocale("ko_KR");
+  DALI_TEST_CHECK(systemFonts == nullptr);
+  DALI_TEST_CHECK(mixedFonts == retained);
+  DALI_TEST_EQUALS(mixedFonts->mFonts.size(), size_t(2u), TEST_LOCATION);
+  DALI_TEST_EQUALS(mixedFonts->mFonts[0].fontId, 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(mixedFonts->mFonts[0].language, std::string("ar"), TEST_LOCATION);
+  DALI_TEST_EQUALS(mixedFonts->mFonts[1].fontId, 4u, TEST_LOCATION);
+  DALI_TEST_EQUALS(mixedFonts->mFonts[1].language, std::string("ja"), TEST_LOCATION);
+  DALI_TEST_CHECK(impl.mValidFontsPerScriptCache[arabic] == validFonts);
+  DALI_TEST_CHECK(validFonts->IsValidFont(2u));
+
+  // Font validation remains usable after releasing the default script slot.
+  // The mock reports full coverage; real fallback recreation is checked separately.
+  auto              client = TextAbstraction::FontClient::Get();
+  Vector<Character> text;
+  text.PushBack('A');
+  Vector<ScriptRun> scripts;
+  support.SetScripts(text, 0u, 1u, scripts);
+  Vector<FontDescriptionRun> descriptions;
+  Vector<FontRun>            fonts;
+  support.ValidateFonts(client, text, scripts, descriptions, description, 768u, 1.0f,
+                        0u, 1u, fonts, nullptr, {});
+  DALI_TEST_CHECK(!fonts.Empty());
+  const auto fontId = fonts[0].fontId;
+  support.SetLocale("ja_JP");
+  DALI_TEST_CHECK(systemFonts == nullptr);
+  fonts.Clear();
+  support.ValidateFonts(client, text, scripts, descriptions, description, 768u, 1.0f,
+                        0u, 1u, fonts, nullptr, {});
+  DALI_TEST_CHECK(!fonts.Empty());
+  DALI_TEST_EQUALS(fonts[0].fontId, fontId, TEST_LOCATION);
+  DALI_TEST_CHECK(mixedFonts == retained && mixedFonts->mFonts.size() == 2u);
   END_TEST;
 }

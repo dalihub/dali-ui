@@ -49,6 +49,7 @@
 #include <dali-ui-foundation/internal/text/text-alignment.h>
 #include <dali-ui-foundation/internal/text/text-geometry.h>
 #include <dali-ui-foundation/internal/text/text-gradient-bounds.h>
+#include <dali-ui-foundation/internal/text/text-locale.h>
 #include <dali-ui-foundation/internal/text/text-trace.h>
 #include <dali-ui-foundation/internal/text/text-view.h>
 
@@ -295,7 +296,7 @@ AsyncTextLoader::AsyncTextLoader()
   mMetrics = Metrics::New(mModule.GetFontClient());
   mLayoutEngine.SetMetrics(mMetrics);
 
-  mLocale = TextAbstraction::GetLocaleFull();
+  SetLocale(GetSystemTextLocale());
 }
 
 AsyncTextLoader::~AsyncTextLoader()
@@ -308,8 +309,23 @@ AsyncTextLoader::~AsyncTextLoader()
 
 void AsyncTextLoader::SetLocale(const std::string& locale)
 {
+  if(mLocale != locale)
+  {
+    // Called before the first request or after a busy worker has completed.
+    // Preserve FontIds and release reconstructible resources at this idle boundary.
+    mModule.GetFontClient().ClearCacheOnLocaleChanged(locale);
+  }
   mLocale = locale;
   mModule.GetMultilanguageSupport().SetLocale(mLocale);
+  // Match LocaleContext::GetLanguageCode(), including a full BCP47 tag.
+  // This is a shaping-only snapshot; font selection still receives empty
+  // request language for SystemDefault.
+  mShapingLanguage.assign(locale, 0u, locale.find('_'));
+  if(mShapingLanguage.empty())
+  {
+    // Keep an empty system snapshot independent of later main-thread changes.
+    mShapingLanguage = "und";
+  }
 }
 
 void AsyncTextLoader::SetLocaleUpdateNeeded(bool update)
@@ -342,6 +358,12 @@ void AsyncTextLoader::RequestAddCustomFont(const std::string& path)
   mCustomFonts.push_back(path);
 }
 
+void AsyncTextLoader::RequestFontConfigurationUpdate()
+{
+  Dali::Mutex::ScopedLock lock(mMutex);
+  mFontConfigurationUpdateNeeded = true;
+}
+
 void AsyncTextLoader::SetModuleClearNeeded(bool clear)
 {
   Dali::Mutex::ScopedLock lock(mMutex);
@@ -356,17 +378,27 @@ bool AsyncTextLoader::IsModuleClearNeeded()
 // Worker thread
 void AsyncTextLoader::Initialize()
 {
-  mModule.GetFontClient().InitDefaultFontDescription();
+  TextAbstraction::FontPathList customFonts;
+  bool                          fontConfigurationUpdateNeeded = false;
   {
     Dali::Mutex::ScopedLock lock(mMutex);
-    if(!mCustomFonts.empty())
-    {
-      for(const auto& font : mCustomFonts)
-      {
-        mModule.GetFontClient().AddCustomFontDirectory(font);
-      }
-      mCustomFonts.clear();
-    }
+    customFonts.swap(mCustomFonts);
+    fontConfigurationUpdateNeeded  = mFontConfigurationUpdateNeeded;
+    mFontConfigurationUpdateNeeded = false;
+  }
+  // Consume this boundary's updates without holding the queue mutex while
+  // Fontconfig scans directories. New event-thread updates remain pending.
+  if(fontConfigurationUpdateNeeded)
+  {
+    mModule.GetFontClient().ResetSystemDefaults();
+  }
+  for(const auto& font : customFonts)
+  {
+    mModule.GetFontClient().AddCustomFontDirectory(font);
+  }
+  if(fontConfigurationUpdateNeeded || !customFonts.empty())
+  {
+    mModule.GetMultilanguageSupport().ClearCache();
   }
 
   if(mReplacementData)
@@ -452,6 +484,22 @@ void AsyncTextLoader::ClearTextModelData()
 
 void AsyncTextLoader::Update(AsyncTextParameters& parameters)
 {
+  if(parameters.language.empty())
+  {
+    mModule.GetFontClient().InitDefaultFontDescription();
+  }
+  else
+  {
+    // Font operations create the plugin lazily. Unit conversion still requires
+    // DPI before the first lookup, even for an explicit-only worker.
+    mModule.GetFontClient().SetDpiFromWindowSystem();
+  }
+  // The reusable model owns language metadata used by ellipsis and projected
+  // layout. Reset it for SystemDefault too, including empty-text requests.
+  if(mTextModel->mLogicalModel->GetLanguage() != parameters.language)
+  {
+    mTextModel->mLogicalModel->SetLanguage(parameters.language, true);
+  }
   if(parameters.text.empty())
   {
     DALI_LOG_ERROR("Text is empty\n");
@@ -644,11 +692,11 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
   SetLineBreakInfo(mModule.GetSegmentation(), utf32Characters, 0u, numberOfCharacters, lineBreakInfo);
 
   // Check if an ICU-based line break update is required.
-  if(mModule.GetMultilanguageSupport().IsICULineBreakNeeded())
+  if(mModule.GetMultilanguageSupport().IsICULineBreakNeeded(parameters.language))
   {
     std::string currentText;
     Utf32ToUtf8(mTextModel->mLogicalModel->mText.Begin(), numberOfCharacters, currentText);
-    mModule.GetMultilanguageSupport().UpdateICULineBreak(currentText, numberOfCharacters, lineBreakInfo.Begin());
+    mModule.GetMultilanguageSupport().UpdateICULineBreak(currentText, numberOfCharacters, lineBreakInfo.Begin(), parameters.language);
   }
 
   // Hyphenation
@@ -658,6 +706,11 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
     CharacterIndex startIndex          = 0u;
     CharacterIndex end                 = numberOfCharacters;
     LineBreakInfo* lineBreakInfoBuffer = lineBreakInfo.Begin();
+
+    const std::string dictionaryLocale = parameters.language.empty()
+                                           ? std::string()
+                                           : GetHyphenationLocale(mModule.GetHyphenation(), parameters.language);
+    const char*       dictionary       = parameters.language.empty() ? nullptr : dictionaryLocale.c_str();
 
     for(CharacterIndex index = startIndex; index < end; index++)
     {
@@ -674,7 +727,7 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
       }
 
       Vector<bool> hyphens =
-        GetWordHyphens(mModule.GetHyphenation(), utf32Characters.Begin() + index, wordEnd - index, nullptr);
+        GetWordHyphens(mModule.GetHyphenation(), utf32Characters.Begin() + index, wordEnd - index, dictionary);
 
       for(CharacterIndex i = 0; i < (wordEnd - index) && i < hyphens.Size(); i++)
       {
@@ -725,7 +778,8 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
                                      0u,
                                      numberOfCharacters,
                                      validFonts,
-                                     variationsMapPtr);
+                                     variationsMapPtr,
+                                     parameters.language);
 
     // AUTO replacement layout needs the exact scale-1 font choices in order
     // to make the same line-boundary decision at higher raster resolutions.
@@ -747,12 +801,10 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
                                        0u,
                                        numberOfCharacters,
                                        mReplacementData->logicalFontRuns,
-                                       variationsMapPtr);
+                                       variationsMapPtr,
+                                       parameters.language);
       mReplacementData->logicalDefaultFontId =
-        mModule.GetFontClient().GetFontId(defaultFontDescription,
-                                          logicalDefaultPointSize,
-                                          0u,
-                                          variationsMapPtr);
+        mModule.GetFontClient().GetFontId(defaultFontDescription, logicalDefaultPointSize, 0u, variationsMapPtr, parameters.language);
       mReplacementData->lineMetricRenderScale = parameters.renderScale;
     }
   }
@@ -760,7 +812,7 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
   {
     mModule.GetMultilanguageSupport().ValidateFonts(mModule.GetFontClient(), utf32Characters, scripts,
                                                     fontDescriptionRuns, defaultFontDescription, defaultPointSize,
-                                                    runScale, 0u, numberOfCharacters, validFonts, variationsMapPtr);
+                                                    runScale, 0u, numberOfCharacters, validFonts, variationsMapPtr, parameters.language);
   }
 
   ////////////////////////////////////////////////////////////////////////////////
@@ -813,18 +865,25 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
   const Vector<Character>& textToShape = mIsTextMirrored ? mirroredUtf32Characters : utf32Characters;
 
   // Shapes the text.
-  ShapeTextForProcessingSource(mModule.GetShaping(),
-                               mModule.GetFontClient(),
-                               processingSource,
-                               textToShape,
-                               lineBreakInfo,
-                               scripts,
-                               validFonts,
-                               0u,
-                               0u,
-                               numberOfCharacters,
-                               *mTextModel->mVisualModel,
-                               newParagraphGlyphs);
+  if(!ShapeTextForProcessingSource(mModule.GetShaping(),
+                                   mModule.GetFontClient(),
+                                   processingSource,
+                                   textToShape,
+                                   lineBreakInfo,
+                                   scripts,
+                                   validFonts,
+                                   0u,
+                                   0u,
+                                   numberOfCharacters,
+                                   *mTextModel->mVisualModel,
+                                   newParagraphGlyphs,
+                                   parameters.language,
+                                   parameters.language.empty() ? mShapingLanguage : parameters.language))
+  {
+    // Keep the source text in the completion model; layout/render use its
+    // empty visual state until a later request can shape successfully.
+    return;
+  }
 
   // Create the 'number of glyphs' per character and the glyph to character conversion tables.
   mTextModel->mVisualModel->CreateGlyphsPerCharacterTable(0u, 0u, numberOfCharacters);
@@ -1134,6 +1193,18 @@ Size AsyncTextLoader::Layout(AsyncTextParameters& parameters, bool& updated,
 
   const Size textLayoutArea(parameters.textWidth, parameters.textHeight);
 
+  const Length totalNumberOfGlyphs = static_cast<Dali::Ui::Text::Length>(mTextModel->mVisualModel->mGlyphs.Count());
+
+  if(0u == totalNumberOfGlyphs)
+  {
+    mTextModel->mVisualModel->SetLayoutSize(Size::ZERO);
+
+    // Nothing else to do if there is no glyphs.
+    UpdateReplacementProcessing(parameters, 0u);
+    DALI_LOG_RELEASE_INFO("no glyphs\n");
+    return Size::ZERO;
+  }
+
   // Calculate the number of glyphs to layout.
   const Vector<GlyphIndex>& charactersToGlyph        = mTextModel->mVisualModel->mCharactersToGlyph;
   const Vector<Length>&     glyphsPerCharacter       = mTextModel->mVisualModel->mGlyphsPerCharacter;
@@ -1161,18 +1232,6 @@ Size AsyncTextLoader::Layout(AsyncTextParameters& parameters, bool& updated,
     (numberOfCharacters > 0u)
       ? *(charactersToGlyphBuffer + lastIndex) + *(glyphsPerCharacterBuffer + lastIndex) - startGlyphIndex
       : 0u;
-  const Length totalNumberOfGlyphs = static_cast<Dali::Ui::Text::Length>(mTextModel->mVisualModel->mGlyphs.Count());
-
-  if(0u == totalNumberOfGlyphs)
-  {
-    mTextModel->mVisualModel->SetLayoutSize(Size::ZERO);
-
-    // Nothing else to do if there is no glyphs.
-    UpdateReplacementProcessing(parameters, 0u);
-    DALI_LOG_RELEASE_INFO("no glyphs\n");
-    return Size::ZERO;
-  }
-
   const Text::Layout::Engine::Type layoutType =
     parameters.isMultiLine ? Text::Layout::Engine::MULTI_LINE_BOX : Text::Layout::Engine::SINGLE_LINE_BOX;
   mLayoutEngine.SetLayout(layoutType);
@@ -1265,7 +1324,7 @@ Size AsyncTextLoader::Layout(AsyncTextParameters& parameters, bool& updated,
 
     ReplacementLayoutData replacementLayoutData;
     replacementLayoutData.runs                = &replacementState->projection.GetReplacementRuns();
-    replacementDefaultFontId                  = mModule.GetFontClient().GetFontId(defaultFontDescription, pointSize);
+    replacementDefaultFontId                  = mModule.GetFontClient().GetFontId(defaultFontDescription, pointSize, 0u, nullptr, parameters.language);
     replacementLayoutData.defaultFontId       = replacementDefaultFontId;
     replacementLayoutData.horizontalAlignment = parameters.horizontalAlignment;
     replacementLayoutData.layoutDirection     = parameters.layoutDirection;

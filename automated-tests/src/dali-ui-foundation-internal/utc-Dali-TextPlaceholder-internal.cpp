@@ -99,3 +99,52 @@ int UtcDaliTextPlaceholderPropertiesAndFocusP(void)
 
   END_TEST;
 }
+
+int UtcDaliTextPlaceholderFontChangesRefreshVisibleModelP(void)
+{
+  UiTestApplication   application;
+  Text::ControllerPtr controller = Text::Controller::New();
+  Text::DecoratorPtr  decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext  inputMethodContext;
+  controller->EnableTextInput(decorator, inputMethodContext);
+  controller->SetDefaultFontSize(12.0f, Text::Controller::POINT_SIZE);
+  controller->SetPlaceholderText(Text::Controller::PLACEHOLDER_TYPE_INACTIVE, "Placeholder");
+  controller->GetNaturalSize(false);
+
+  auto&      impl           = Text::Controller::Impl::GetImplementation(*controller.Get());
+  const auto state          = impl.mEventData->mState;
+  const auto cursorPosition = impl.mEventData->mPrimaryCursorPosition;
+  DALI_TEST_CHECK(impl.IsShowingPlaceholderText());
+
+  // Changing the font of an already shaped placeholder must not require a text reset.
+  controller->SetPlaceholderTextFontSize(24.0f, Text::Controller::POINT_SIZE);
+  controller->SetTextLanguage("ja-JP");
+  controller->GetNaturalSize(false);
+  const auto* model = controller->GetRenderTextModel();
+  DALI_TEST_CHECK(model->GetNumberOfGlyphs() > 0u);
+  DALI_TEST_EQUALS(model->GetLanguage(), std::string("ja-jp"), TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetFontClient().GetPointSize(model->GetGlyphs()[0u].fontId), 24u * 64u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.mEventData->mState, state, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.mEventData->mPrimaryCursorPosition, cursorPosition, TEST_LOCATION);
+  DALI_TEST_CHECK(impl.IsShowingPlaceholderText());
+  std::string text;
+  controller->GetText(text);
+  DALI_TEST_CHECK(text.empty());
+
+  // Placeholder settings remain independent while real text is visible.
+  controller->SetText("Actual text");
+  const auto actualSize = controller->GetNaturalSize(false);
+  controller->SetPlaceholderTextFontSize(30.0f, Text::Controller::POINT_SIZE);
+  DALI_TEST_EQUALS(controller->GetNaturalSize(false), actualSize, TEST_LOCATION);
+  model = controller->GetRenderTextModel();
+  DALI_TEST_EQUALS(impl.GetFontClient().GetPointSize(model->GetGlyphs()[0u].fontId), 12u * 64u, TEST_LOCATION);
+  controller->GetText(text);
+  DALI_TEST_EQUALS(text, std::string("Actual text"), TEST_LOCATION);
+
+  controller->SetText("");
+  controller->GetNaturalSize(false);
+  model = controller->GetRenderTextModel();
+  DALI_TEST_EQUALS(impl.GetFontClient().GetPointSize(model->GetGlyphs()[0u].fontId), 30u * 64u, TEST_LOCATION);
+  DALI_TEST_CHECK(impl.IsShowingPlaceholderText());
+  END_TEST;
+}

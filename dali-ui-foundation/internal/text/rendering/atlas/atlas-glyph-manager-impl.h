@@ -19,6 +19,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/devel-api/common/vector-wrapper.h>
+#include <dali/devel-api/text-abstraction/font-client.h>
 #include <dali/public-api/object/base-object.h>
 #include <dali/public-api/signals/slot-delegate.h>
 #include <cstdint>
@@ -152,34 +153,16 @@ protected:
    */
   ~AtlasGlyphManager() override;
 
-public:
-  /**
-   * @brief Ensures locale changed signal is connected.
-   *
-   * Attempts to connect to Adaptor's LocaleChangedSignal if not already connected
-   * and if Adaptor is available.
-   */
-  void EnsureLocaleChangedConnection();
-
-protected:
   AtlasGlyphManager();
 
 private:
-  /**
-   * @brief Callback for locale change event.
-   *
-   * @param[in] locale The new locale string (unused, only generation is invalidated).
-   */
-  void OnLocaleChanged(std::string locale);
-
-private:
+  TextAbstraction::FontClient     mFontClient; ///< Keeps this atlas and its font identities in the same client lifetime.
+  SlotDelegate<AtlasGlyphManager> mSlotDelegate;
   Dali::Ui::AtlasManager          mAtlasManager;
   std::vector<FontGlyphRecord>    mFontGlyphRecords;
   Ui::AtlasGlyphManager::Metrics  mMetrics;
   Sampler                         mSampler;
   uint64_t                        mCacheGeneration{1u};
-  SlotDelegate<AtlasGlyphManager> mSlotDelegate;
-  bool                            mLocaleChangedConnected{false};
 };
 
 } // namespace Internal

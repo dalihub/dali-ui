@@ -71,6 +71,11 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
 {
   DALI_LOG_INFO(gLogFilter, Debug::General, "Controller::UpdateModel\n");
 
+  if(&targetModel != impl.mModel.Get())
+  {
+    targetModel.mLogicalModel->SetLanguage(impl.GetTextLanguage());
+  }
+
   const bool isProjectedTarget = source.HasReplacements();
 
   // Calculate the operations to be done.
@@ -135,6 +140,13 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
 
   if(!isProjectedTarget)
   {
+    if(targetModel.mVisualModel->mGlyphs.Empty() && (operations & Controller::SHAPE_TEXT))
+    {
+      // There is no partial mapping to reuse after a failed shape. Rebuild on
+      // the next requested text/font/language update, not on every frame.
+      updateInfo.mClearAll           = true;
+      updateInfo.mFullRelayoutNeeded = true;
+    }
     impl.CalculateTextUpdateIndices(paragraphCharacters);
   }
 
@@ -212,11 +224,12 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
     MultilanguageSupport multilanguageSupport = MultilanguageSupport::Get();
 
     // Check if an ICU-based line break update is required.
-    if(multilanguageSupport.IsICULineBreakNeeded())
+    if(multilanguageSupport.IsICULineBreakNeeded(impl.GetTextLanguage()))
     {
       std::string currentText;
       Utf32ToUtf8(targetModel.mLogicalModel->mText.Begin(), numberOfCharacters, currentText);
-      multilanguageSupport.UpdateICULineBreak(currentText, numberOfCharacters, lineBreakInfo.Begin());
+      multilanguageSupport.UpdateICULineBreak(currentText, numberOfCharacters, lineBreakInfo.Begin(),
+                                              impl.GetTextLanguage());
     }
 
     if(targetModel.mLineWrapMode == LineWrapMode::HYPHENATION ||
@@ -225,7 +238,10 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
       CharacterIndex end                 = startIndex + requestedNumberOfCharacters;
       LineBreakInfo* lineBreakInfoBuffer = lineBreakInfo.Begin();
 
-      TextAbstraction::Hyphenation hyphenation = TextAbstraction::Hyphenation::Get();
+      TextAbstraction::Hyphenation hyphenation      = TextAbstraction::Hyphenation::Get();
+      const auto&                  language         = impl.GetTextLanguage();
+      const std::string            dictionaryLocale = language.empty() ? std::string() : GetHyphenationLocale(hyphenation, language);
+      const char*                  dictionary       = language.empty() ? nullptr : dictionaryLocale.c_str();
 
       for(CharacterIndex index = startIndex; index < end; index++)
       {
@@ -241,7 +257,7 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
           wordEnd++;
         }
 
-        Vector<bool> hyphens = GetWordHyphens(hyphenation, utf32Characters.Begin() + index, wordEnd - index, nullptr);
+        Vector<bool> hyphens = GetWordHyphens(hyphenation, utf32Characters.Begin() + index, wordEnd - index, dictionary);
 
         for(CharacterIndex i = 0; i < (wordEnd - index) && i < hyphens.Size(); i++)
         {
@@ -294,6 +310,11 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
       {
         // If the placeholder font is set specifically, only placeholder font is changed.
         defaultFontDescription = impl.mEventData->mPlaceholderFont->GetFontDescription();
+        if(!impl.GetTextLanguage().empty() && !impl.mEventData->mPlaceholderFont->familyDefined)
+        {
+          defaultFontDescription.family.clear();
+          defaultFontDescription.path.clear();
+        }
         if(impl.mEventData->mPlaceholderFont->sizeDefined)
         {
           defaultPointSize = static_cast<TextAbstraction::PointSize26Dot6>(impl.mEventData->mPlaceholderFont->mDefaultPointSize * effectiveTextScale * numberOfPointsPerOneUnitOfPointSize);
@@ -302,7 +323,7 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
       else if(nullptr != impl.mFontDefaults)
       {
         // Set the normal font and the placeholder font.
-        defaultFontDescription = impl.mFontDefaults->GetFontDescription();
+        impl.ResolveDefaultFontDescription(defaultFontDescription);
 
         if(impl.IsTextFitEnabled() || impl.IsTextFitCandidatesEnabled())
         {
@@ -321,32 +342,18 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
       // After this call, fonts are validated.
       if(source.HasReplacements())
       {
-        ValidateFontsForProcessingSource(multilanguageSupport,
-                                         impl.GetFontClient(),
-                                         source,
-                                         scripts,
-                                         defaultFontDescription,
-                                         defaultPointSize,
-                                         effectiveTextScale,
-                                         startIndex,
-                                         requestedNumberOfCharacters,
-                                         validFonts,
-                                         variationsMapPtr);
+        ValidateFontsForProcessingSource(multilanguageSupport, impl.GetFontClient(), source, scripts,
+                                         defaultFontDescription, defaultPointSize, effectiveTextScale, startIndex,
+                                         requestedNumberOfCharacters, validFonts, variationsMapPtr,
+                                         impl.GetTextLanguage());
       }
       else
       {
         // Preserve the original hidden-input source and call shape exactly on the ordinary fast path.
-        multilanguageSupport.ValidateFonts(impl.GetFontClient(),
-                                           utf32Characters,
-                                           scripts,
-                                           targetModel.mLogicalModel->mFontDescriptionRuns,
-                                           defaultFontDescription,
-                                           defaultPointSize,
-                                           effectiveTextScale,
-                                           startIndex,
-                                           requestedNumberOfCharacters,
-                                           validFonts,
-                                           variationsMapPtr);
+        multilanguageSupport.ValidateFonts(
+          impl.GetFontClient(), utf32Characters, scripts, targetModel.mLogicalModel->mFontDescriptionRuns,
+          defaultFontDescription, defaultPointSize, effectiveTextScale, startIndex, requestedNumberOfCharacters,
+          validFonts, variationsMapPtr, impl.GetTextLanguage());
       }
     }
     updated = true;
@@ -402,18 +409,16 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
     TextAbstraction::Shaping shaping = TextAbstraction::Shaping::Get();
 
     // Shapes the text.
-    ShapeTextForProcessingSource(shaping,
-                                 impl.GetFontClient(),
-                                 source,
-                                 textToShape,
-                                 lineBreakInfo,
-                                 scripts,
-                                 validFonts,
-                                 startIndex,
-                                 updateInfo.mStartGlyphIndex,
-                                 requestedNumberOfCharacters,
-                                 *targetModel.mVisualModel,
-                                 newParagraphGlyphs);
+    const auto& language = impl.GetTextLanguage();
+    if(!ShapeTextForProcessingSource(shaping, impl.GetFontClient(), source, textToShape, lineBreakInfo, scripts, validFonts,
+                                     startIndex, updateInfo.mStartGlyphIndex, requestedNumberOfCharacters,
+                                     *targetModel.mVisualModel, newParagraphGlyphs, language, language))
+    {
+      // The logical text and runs remain available for editing and recovery.
+      // Deletion bounds describe the processed logical text even without glyphs.
+      updateInfo.mPreviousNumberOfCharacters = numberOfCharacters;
+      return true;
+    }
 
     // Create the 'number of glyphs' per character and the glyph to character conversion tables.
     targetModel.mVisualModel->CreateGlyphsPerCharacterTable(startIndex, updateInfo.mStartGlyphIndex,

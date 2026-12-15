@@ -20,7 +20,6 @@
 // EXTERNAL INCLUDES
 #include <locale>
 
-#include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/debug.h>
 
 namespace
@@ -38,8 +37,13 @@ namespace Ui
 namespace Internal
 {
 AtlasGlyphManager::AtlasGlyphManager()
-: mSlotDelegate(this)
+: mFontClient(TextAbstraction::FontClient::Get()),
+  mSlotDelegate(this)
 {
+  if(mFontClient)
+  {
+    mFontClient.FontCacheClearedSignal().Connect(mSlotDelegate, &AtlasGlyphManager::InvalidateGlyphCache);
+  }
   mAtlasManager = Dali::Ui::AtlasManager::New();
   mSampler      = Sampler::New();
   mSampler.SetFilterMode(FilterMode::LINEAR, FilterMode::LINEAR);
@@ -240,22 +244,6 @@ void AtlasGlyphManager::InvalidateGlyphCache()
 {
   DALI_LOG_INFO(gLogFilter, Debug::General, "Invalidating atlas glyph cache generation\n");
   ++mCacheGeneration;
-}
-
-void AtlasGlyphManager::EnsureLocaleChangedConnection()
-{
-  if(mLocaleChangedConnected || !Dali::Adaptor::IsAvailable())
-  {
-    return;
-  }
-
-  Dali::Adaptor::Get().LocaleChangedSignal().Connect(mSlotDelegate, &AtlasGlyphManager::OnLocaleChanged);
-  mLocaleChangedConnected = true;
-}
-
-void AtlasGlyphManager::OnLocaleChanged(std::string /* locale */)
-{
-  InvalidateGlyphCache();
 }
 
 AtlasGlyphManager::~AtlasGlyphManager()

@@ -773,6 +773,30 @@ const Vector<CharacterSpacingGlyphRun>& VisualModel::GetCharacterSpacingGlyphRun
   return mCharacterSpacingRuns;
 }
 
+void VisualModel::ClearGlyphData()
+{
+  mGlyphs.Clear();
+  mGlyphsToCharacters.Clear();
+  mCharactersToGlyph.Clear();
+  mCharactersPerGlyph.Clear();
+  mGlyphsPerCharacter.Clear();
+  mGlyphPositions.Clear();
+  mLines.Clear();
+  mUnderlineRuns.Clear();
+  mStrikethroughRuns.Clear();
+  mCharacterSpacingRuns.Clear();
+  mColors.Clear();
+  mColorIndices.Clear();
+  mBackgroundColors.Clear();
+  mBackgroundColorIndices.Clear();
+  mHyphen.glyph.Clear();
+  mHyphen.position.Clear();
+  mHyphen.index.Clear();
+  mEndIndexOfElidedGlyphs = 0u;
+  mNaturalSize = mLayoutSize = mCachedLayoutSize = mHeightForWidth = Size::ZERO;
+  ClearCaches();
+}
+
 void VisualModel::ClearCaches()
 {
   mCachedLineIndex = 0u;

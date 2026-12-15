@@ -129,6 +129,11 @@ public:
   void SetStyledText(const Ui::Text::StyledText& styledText);
 
   /**
+   * @brief Returns the current canonical language, or empty for system defaults.
+   */
+  Dali::String GetTextLanguage() const;
+
+  /**
    * @copydoc Dali::Ui::InputField::SetFontFamily
    */
   void SetFontFamily(const Dali::String& fontFamily);
@@ -1114,6 +1119,21 @@ private: // Implementation
    * @param[in] locale The new system locale.
    */
   void OnLocaleChanged(std::string locale);
+
+  /**
+   * @brief Synchronizes the text language with the Actor's inherited language.
+   *
+   * Uses the system default when no explicit language is set on the Actor or its ancestors.
+   * Invalid languages leave the current text language unchanged.
+   */
+  void SynchronizeTextLanguage();
+
+  /**
+   * @brief Called when the Actor's effective language changes.
+   * @param[in] actor The actor whose language has changed.
+   * @param[in] language The new effective language.
+   */
+  void OnLanguageChanged(Actor actor, StringView language);
 
   /**
    * @brief Callback when keyboard status changes.

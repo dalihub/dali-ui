@@ -19,6 +19,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/devel-api/adaptor-framework/style-monitor.h>
 #include <dali/devel-api/common/vector-wrapper.h>
 #include <dali/devel-api/threading/mutex.h>
 #include <dali/public-api/common/dali-vector.h>
@@ -153,6 +154,16 @@ private:
    * Resolve all locale changed loader whenever we can.
    */
   void ResolveLocaleChangedLoader();
+
+  /**
+   * @brief Queues idle workers and marks busy workers for locale updates.
+   */
+  void InvalidateLoaders();
+
+  /**
+   * @brief Refreshes worker font configuration after a system default-font change.
+   */
+  void OnStyleChanged(Dali::StyleMonitor monitor, Dali::StyleChange::Type change);
 
 private: ///< Called from worker thread
   /**

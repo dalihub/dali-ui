@@ -172,7 +172,7 @@ void Controller::PlaceholderHandler::SetPlaceholderFontFamily(Controller&       
                   placeholderTextFontFamily.c_str());
     controller.mImpl->mEventData->mPlaceholderFont->familyDefined = !placeholderTextFontFamily.empty();
 
-    controller.mImpl->RequestRelayout();
+    RequestFontRelayout(controller);
   }
 }
 
@@ -196,7 +196,7 @@ void Controller::PlaceholderHandler::SetPlaceholderTextFontWeight(Controller& co
     controller.mImpl->mEventData->mPlaceholderFont->GetFontDescription().weight = weight;
     controller.mImpl->mEventData->mPlaceholderFont->weightDefined               = true;
 
-    controller.mImpl->RequestRelayout();
+    RequestFontRelayout(controller);
   }
 }
 
@@ -229,7 +229,7 @@ void Controller::PlaceholderHandler::SetPlaceholderTextFontWidth(Controller& con
     controller.mImpl->mEventData->mPlaceholderFont->GetFontDescription().width = width;
     controller.mImpl->mEventData->mPlaceholderFont->widthDefined               = true;
 
-    controller.mImpl->RequestRelayout();
+    RequestFontRelayout(controller);
   }
 }
 
@@ -262,7 +262,7 @@ void Controller::PlaceholderHandler::SetPlaceholderTextFontSlant(Controller& con
     controller.mImpl->mEventData->mPlaceholderFont->GetFontDescription().slant = slant;
     controller.mImpl->mEventData->mPlaceholderFont->slantDefined               = true;
 
-    controller.mImpl->RequestRelayout();
+    RequestFontRelayout(controller);
   }
 }
 
@@ -318,7 +318,7 @@ void Controller::PlaceholderHandler::SetPlaceholderTextFontSize(Controller& cont
       }
     }
 
-    controller.mImpl->RequestRelayout();
+    RequestFontRelayout(controller);
   }
 }
 
@@ -604,6 +604,17 @@ void Controller::PlaceholderHandler::CreatePlaceholderFont(Controller& controlle
   {
     controller.mImpl->mEventData->mPlaceholderFont = std::unique_ptr<FontDefaults>(new FontDefaults());
   }
+}
+
+void Controller::PlaceholderHandler::RequestFontRelayout(Controller& controller)
+{
+  if(controller.mImpl->IsShowingPlaceholderText())
+  {
+    // Revalidate the visible placeholder without replacing its text or editing state.
+    controller.mImpl->ClearFontData();
+    controller.mImpl->InvalidateMeasure();
+  }
+  controller.mImpl->RequestRelayout();
 }
 
 void Controller::PlaceholderHandler::SetShowPlaceholderOnFocus(Controller& controller, bool enabled)

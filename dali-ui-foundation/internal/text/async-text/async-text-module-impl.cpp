@@ -58,7 +58,7 @@ AsyncTextModule::~AsyncTextModule()
 
 void AsyncTextModule::ClearCache()
 {
-  mFontClient.ClearCacheOnLocaleChanged();
+  mFontClient.ClearCache();
   mMultilanguageSupport.ClearCache();
 }
 

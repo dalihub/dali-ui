@@ -98,21 +98,14 @@ void ValidateFontsForProcessingSource(MultilanguageSupport&                   mu
                                       CharacterIndex                          startIndex,
                                       Length                                  numberOfCharacters,
                                       Vector<FontRun>&                        validFonts,
-                                      Property::Map*                          variationsMapPtr)
+                                      Property::Map*                          variationsMapPtr,
+                                      const std::string&                      language)
 {
   if(!source.HasReplacements())
   {
-    multilanguageSupport.ValidateFonts(fontClient,
-                                       *source.text,
-                                       scripts,
-                                       *source.fontDescriptionRuns,
-                                       defaultFontDescription,
-                                       defaultPointSize,
-                                       effectiveScale,
-                                       startIndex,
-                                       numberOfCharacters,
-                                       validFonts,
-                                       variationsMapPtr);
+    multilanguageSupport.ValidateFonts(fontClient, *source.text, scripts, *source.fontDescriptionRuns,
+                                       defaultFontDescription, defaultPointSize, effectiveScale, startIndex,
+                                       numberOfCharacters, validFonts, variationsMapPtr, language);
     return;
   }
 
@@ -126,17 +119,9 @@ void ValidateFontsForProcessingSource(MultilanguageSupport&                   mu
     const CharacterIndex clippedEnd   = std::min(segmentEnd, end);
     if(clippedEnd > clippedStart)
     {
-      multilanguageSupport.ValidateFonts(fontClient,
-                                         *source.text,
-                                         scripts,
-                                         *source.fontDescriptionRuns,
-                                         defaultFontDescription,
-                                         defaultPointSize,
-                                         effectiveScale,
-                                         clippedStart,
-                                         clippedEnd - clippedStart,
-                                         validFonts,
-                                         variationsMapPtr);
+      multilanguageSupport.ValidateFonts(fontClient, *source.text, scripts, *source.fontDescriptionRuns,
+                                         defaultFontDescription, defaultPointSize, effectiveScale, clippedStart,
+                                         clippedEnd - clippedStart, validFonts, variationsMapPtr, language);
     }
   },
                            [&](const ProjectedReplacementRun& replacement)
@@ -148,7 +133,7 @@ void ValidateFontsForProcessingSource(MultilanguageSupport&                   mu
   });
 }
 
-void ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
+bool ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
                                   TextAbstraction::FontClient& fontClient,
                                   const TextProcessingSource&  source,
                                   const Vector<Character>&     textToShape,
@@ -159,58 +144,47 @@ void ShapeTextForProcessingSource(TextAbstraction::Shaping&    shaping,
                                   GlyphIndex                   startGlyphIndex,
                                   Length                       numberOfCharacters,
                                   VisualModel&                 visualModel,
-                                  Vector<GlyphIndex>&          newParagraphGlyphs)
+                                  Vector<GlyphIndex>&          newParagraphGlyphs,
+                                  const std::string&           language,
+                                  const std::string&           shapingLanguage)
 {
+  bool shaped = true;
   if(!source.HasReplacements())
   {
-    ShapeText(shaping,
-              fontClient,
-              textToShape,
-              lineBreakInfo,
-              scripts,
-              validFonts,
-              startIndex,
-              startGlyphIndex,
-              numberOfCharacters,
-              visualModel.mGlyphs,
-              visualModel.mGlyphsToCharacters,
-              visualModel.mCharactersPerGlyph,
-              newParagraphGlyphs);
-    return;
+    shaped = ShapeText(shaping, fontClient, textToShape, lineBreakInfo, scripts, validFonts, startIndex, startGlyphIndex,
+                       numberOfCharacters, visualModel.mGlyphs, visualModel.mGlyphsToCharacters, visualModel.mCharactersPerGlyph,
+                       newParagraphGlyphs, language, shapingLanguage);
   }
-
-  const CharacterIndex end = startIndex + numberOfCharacters;
-  ForEachProcessingSegment(static_cast<Dali::Ui::Text::Length>(source.text->Count()),
-                           *source.replacementRuns,
-                           [&](CharacterIndex segmentStart, Length segmentLength)
+  else
   {
-    const CharacterIndex segmentEnd   = segmentStart + segmentLength;
-    const CharacterIndex clippedStart = std::max(segmentStart, startIndex);
-    const CharacterIndex clippedEnd   = std::min(segmentEnd, end);
-    if(clippedEnd > clippedStart)
+    const CharacterIndex end = startIndex + numberOfCharacters;
+    ForEachProcessingSegment(static_cast<Dali::Ui::Text::Length>(source.text->Count()),
+                             *source.replacementRuns,
+                             [&](CharacterIndex segmentStart, Length segmentLength)
     {
-      ShapeText(shaping,
-                fontClient,
-                textToShape,
-                lineBreakInfo,
-                scripts,
-                validFonts,
-                clippedStart,
-                static_cast<Dali::Ui::Text::GlyphIndex>(visualModel.mGlyphs.Count()),
-                clippedEnd - clippedStart,
-                visualModel.mGlyphs,
-                visualModel.mGlyphsToCharacters,
-                visualModel.mCharactersPerGlyph,
-                newParagraphGlyphs);
-    }
-  },
-                           [&](const ProjectedReplacementRun& replacement)
+      const CharacterIndex clippedStart = std::max(segmentStart, startIndex);
+      const CharacterIndex clippedEnd   = std::min(segmentStart + segmentLength, end);
+      if(shaped && clippedEnd > clippedStart)
+      {
+        shaped = ShapeText(shaping, fontClient, textToShape, lineBreakInfo, scripts, validFonts, clippedStart,
+                           static_cast<GlyphIndex>(visualModel.mGlyphs.Count()), clippedEnd - clippedStart,
+                           visualModel.mGlyphs, visualModel.mGlyphsToCharacters, visualModel.mCharactersPerGlyph,
+                           newParagraphGlyphs, language, shapingLanguage);
+      }
+    },
+                             [&](const ProjectedReplacementRun& replacement)
+    {
+      if(shaped && replacement.projectedCharacterIndex >= startIndex && replacement.projectedCharacterIndex < end)
+      {
+        AppendSyntheticGlyph(replacement, visualModel);
+      }
+    });
+  }
+  if(!shaped)
   {
-    if(replacement.projectedCharacterIndex >= startIndex && replacement.projectedCharacterIndex < end)
-    {
-      AppendSyntheticGlyph(replacement, visualModel);
-    }
-  });
+    visualModel.ClearGlyphData();
+  }
+  return shaped;
 }
 
 void GetGlyphMetricsForProcessingSource(Metrics&                    metrics,

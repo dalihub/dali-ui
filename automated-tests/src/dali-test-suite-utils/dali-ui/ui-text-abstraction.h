@@ -18,6 +18,7 @@
 #define DALI_UI_TEST_TEXT_ABSTRACTION_H
 
 #include <dali/devel-api/text-abstraction/bidirectional-support.h>
+#include <dali/devel-api/text-abstraction/shaping.h>
 
 namespace DALI_NAMESPACE
 {
@@ -32,6 +33,13 @@ using TestReorderCallback = void (*)(BidiInfoIndex, CharacterIndex, Length, Char
  * @return Previous callback, which the test must restore before its state expires.
  */
 TestReorderCallback SetTestReorderCallback(TestReorderCallback callback);
+
+/** Set the failing Ellipsis point size for this thread (zero disables); returns the previous value. */
+unsigned int SetTestEllipsisFailurePointSize(unsigned int pointSize);
+// Observations and failure injection belong to each mock handle, not global state.
+unsigned int       GetTestSystemDefaultsResetCount(FontClient& client);
+const std::string& GetTestShapingLanguage(Shaping& shaping);
+void               SetTestShapingFailures(Shaping& shaping, unsigned int count);
 } // namespace TextAbstraction
 } // namespace DALI_NAMESPACE
 

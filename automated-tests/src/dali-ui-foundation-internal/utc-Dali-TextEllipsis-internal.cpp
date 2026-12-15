@@ -44,6 +44,7 @@
 #include <dali-ui-foundation/public-api/text/styled-text/styled-text-builder.h>
 #include <dali-ui-foundation/public-api/text/styled-text/underline-span.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali-ui/ui-text-abstraction.h>
 #include <dali/integration-api/pixel-data-integ.h>
 
 using namespace Dali;
@@ -2549,6 +2550,315 @@ int UtcDaliMaximumLinesAsyncLoaderP(void)
                    TEST_LOCATION);
   DALI_TEST_EQUALS(trailingNewlineFitInfo.lineCount, 2, TEST_LOCATION);
 
+  END_TEST;
+}
+
+int UtcDaliTextViewLateEllipsisFailurePreservesPrefixP(void)
+{
+  UiTestApplication application;
+  struct RestoreFailurePointSize
+  {
+    unsigned int previous = TextAbstraction::SetTestEllipsisFailurePointSize(0u);
+    ~RestoreFailurePointSize()
+    {
+      TextAbstraction::SetTestEllipsisFailurePointSize(previous);
+    }
+  } restore;
+
+  // Reduced geometry from the real-font mixed-RTL case: fitting writes a
+  // provisional marker at C, continues left, then requests B's larger size.
+  Text::VisualModelPtr  visual   = Text::VisualModel::New();
+  Text::LogicalModelPtr logical  = Text::LogicalModel::New();
+  visual->mControlSize           = Size(55.0f, 80.0f);
+  const unsigned int sizes[]     = {1152u, 1200u, 576u, 576u, 576u, 576u};
+  const float        advances[]  = {16.0f, 17.0f, 8.0f, 4.0f, 6.0f, 6.0f};
+  const float        widths[]    = {15.0f, 16.0f, 7.0f, 0.0f, 3.0f, 3.0f};
+  const float        positions[] = {14.0f, 32.0f, 47.0f, 10.0f, 3.0f, 0.0f};
+  for(unsigned int i = 0u; i < 6u; ++i)
+  {
+    Text::GlyphInfo glyph{};
+    glyph.fontId  = sizes[i];
+    glyph.index   = 'A' + i;
+    glyph.advance = advances[i];
+    glyph.width   = widths[i];
+    glyph.height  = 10.0f;
+    // The UTC GlyphInfo constructor does not initialize metrics or flags.
+    glyph.xBearing         = 0.0f;
+    glyph.yBearing         = 8.0f;
+    glyph.scaleFactor      = 1.0f;
+    glyph.isItalicRequired = false;
+    glyph.isBoldRequired   = false;
+    glyph.isShaped         = false;
+    visual->mGlyphs.PushBack(glyph);
+    visual->mGlyphPositions.PushBack(Vector2(positions[i], -8.0f));
+    visual->mGlyphsToCharacters.PushBack(i);
+    visual->mCharactersToGlyph.PushBack(i);
+    logical->mText.PushBack(i == 3u ? ' ' : 'A' + i);
+  }
+  Text::LineRun line{};
+  line.glyphRun        = {0u, 5u};
+  line.characterRun    = {0u, 5u};
+  line.ascender        = 24.0f;
+  line.descender       = -6.0f;
+  line.width           = 55.0f;
+  line.alignmentOffset = 2.0f;
+  line.ellipsis        = true;
+  line.direction       = true;
+  visual->mLines.PushBack(line);
+  const auto source = SnapshotVisualGeometry(*visual);
+  Text::View view;
+  view.SetVisualModel(visual);
+  view.SetLogicalModel(logical);
+  std::array<Text::GlyphInfo, 6u> firstGlyphs{}, lateGlyphs{};
+  std::array<Vector2, 6u>         firstPositions{}, latePositions{};
+  float                           minimumLineOffset = 0.0f;
+  TextAbstraction::SetTestEllipsisFailurePointSize(576u);
+  DALI_TEST_EQUALS(view.GetGlyphs(firstGlyphs.data(), firstPositions.data(), minimumLineOffset, 0u, 6u), 5u, TEST_LOCATION);
+  TextAbstraction::SetTestEllipsisFailurePointSize(1200u);
+  DALI_TEST_EQUALS(view.GetGlyphs(lateGlyphs.data(), latePositions.data(), minimumLineOffset, 0u, 6u), 5u, TEST_LOCATION);
+  DALI_TEST_EQUALS(view.GetEndIndexOfElidedGlyphs(), 4u, TEST_LOCATION);
+  for(unsigned int i = 0u; i < 5u; ++i)
+  {
+    DALI_TEST_EQUALS(lateGlyphs[i].index, source.glyphs[i].index, TEST_LOCATION);
+    DALI_TEST_EQUALS(lateGlyphs[i].fontId, source.glyphs[i].fontId, TEST_LOCATION);
+    DALI_TEST_EQUALS(latePositions[i], firstPositions[i], TEST_LOCATION);
+    DALI_TEST_EQUALS(visual->mGlyphsToCharacters[i], i, TEST_LOCATION);
+    DALI_TEST_EQUALS(visual->mCharactersToGlyph[i], i, TEST_LOCATION);
+  }
+  DALI_TEST_CHECK(IsSameVisualGeometry(source, *visual));
+  TextAbstraction::SetTestEllipsisFailurePointSize(0u);
+  const auto recoveredCount = view.GetGlyphs(lateGlyphs.data(), latePositions.data(), minimumLineOffset, 0u, 6u);
+  DALI_TEST_CHECK(recoveredCount > 0u);
+  DALI_TEST_EQUALS(lateGlyphs[view.GetEndIndexOfElidedGlyphs()].index, 0x2026u, TEST_LOCATION);
+  // The typesetter's renderer-owned view must preserve the same prefix.
+  auto model           = Text::Model::New();
+  model->mLogicalModel = logical;
+  model->mVisualModel  = visual;
+  model->mElideEnabled = true;
+  logical->SetLanguage("sr-rs", true);
+  auto fontClient = TextAbstraction::FontClient::Get();
+  for(bool mapping : {false, true})
+  {
+    Text::ViewModel viewModel(model.Get());
+    DALI_TEST_EQUALS(viewModel.GetLanguage(), std::string("sr-rs"), TEST_LOCATION);
+    if(mapping)
+    {
+      viewModel.EnableFinalGlyphMapping();
+    }
+    TextAbstraction::SetTestEllipsisFailurePointSize(576u);
+    viewModel.ElideGlyphs(fontClient);
+    DALI_TEST_EQUALS(viewModel.GetNumberOfGlyphs(), 5u, TEST_LOCATION);
+    DALI_TEST_EQUALS(viewModel.GetEndIndexOfElidedGlyphs(), 4u, TEST_LOCATION);
+    for(unsigned int i = 0u; i < 5u; ++i)
+    {
+      DALI_TEST_EQUALS(viewModel.GetGlyphs()[i].index, source.glyphs[i].index, TEST_LOCATION);
+      DALI_TEST_EQUALS(viewModel.GetGlyphs()[i].fontId, source.glyphs[i].fontId, TEST_LOCATION);
+    }
+    DALI_TEST_CHECK(IsSameVisualGeometry(source, *visual));
+  }
+  TextAbstraction::SetTestEllipsisFailurePointSize(0u);
+  END_TEST;
+}
+
+int UtcDaliTextViewModelLateEllipsisFailureRestoresPrefixP(void)
+{
+  UiTestApplication application;
+  struct RestoreFailurePointSize
+  {
+    unsigned int previous = TextAbstraction::SetTestEllipsisFailurePointSize(0u);
+    ~RestoreFailurePointSize()
+    {
+      TextAbstraction::SetTestEllipsisFailurePointSize(previous);
+    }
+  } restore;
+
+  struct Case
+  {
+    Text::Alignment alignment;
+    bool            rtl;
+    bool            mixed;
+    unsigned int    precedingLines;
+    float           offset;
+    float           firstX;
+    float           secondX;
+  };
+  const Case cases[] = {
+    {Text::Alignment::START, false, false, 0u, 0.0f, 0.0f, 8.0f},
+    {Text::Alignment::CENTER, false, false, 0u, 12.0f, 0.0f, 8.0f},
+    {Text::Alignment::END, false, false, 0u, 24.0f, 0.0f, 8.0f},
+    {Text::Alignment::START, true, false, 0u, 24.0f, 8.0f, 0.0f},
+    {Text::Alignment::CENTER, true, false, 0u, 12.0f, 8.0f, 0.0f},
+    {Text::Alignment::CENTER, true, true, 0u, 12.0f, 0.0f, 40.0f},
+    {Text::Alignment::END, true, true, 0u, 24.0f, 0.0f, 40.0f},
+    {Text::Alignment::CENTER, true, true, 2u, 12.0f, 0.0f, 40.0f},
+  };
+  for(const auto& testCase : cases)
+  {
+    const unsigned int base     = testCase.precedingLines;
+    auto               model    = Text::Model::New();
+    auto&              visual   = *model->mVisualModel;
+    auto&              logical  = *model->mLogicalModel;
+    visual.mControlSize         = Size(96.0f, 120.0f);
+    model->mHorizontalAlignment = testCase.alignment;
+    model->mElideEnabled        = true;
+    // In mixed-direction cases, the second glyph writes a provisional marker
+    // before fitting continues at the preceding glyph's larger font size.
+    // The third glyph is outside the last line.
+    for(unsigned int index = 0u; index < base + 3u; ++index)
+    {
+      Text::GlyphInfo glyph{};
+      glyph.fontId           = index == base ? 1200u : 576u;
+      glyph.index            = 'A' + index;
+      glyph.width            = 8.0f;
+      glyph.height           = 10.0f;
+      glyph.advance          = 8.0f;
+      glyph.xBearing         = testCase.mixed && index == base + 1u ? 2.0f : 0.0f;
+      glyph.yBearing         = 8.0f;
+      glyph.scaleFactor      = 1.0f;
+      glyph.isItalicRequired = false;
+      glyph.isBoldRequired   = false;
+      glyph.isShaped         = false;
+      visual.mGlyphs.PushBack(glyph);
+      const float x = index < base ? 4.0f : (index == base + 1u ? testCase.secondX : testCase.firstX);
+      visual.mGlyphPositions.PushBack(Vector2(x, -8.0f));
+      visual.mGlyphsToCharacters.PushBack(index);
+      visual.mCharactersToGlyph.PushBack(index);
+      logical.mText.PushBack('A' + index);
+      logical.mCharacterDirections.PushBack(testCase.rtl && (!testCase.mixed || index == base + 1u));
+    }
+    for(unsigned int index = 0u; index < base; ++index)
+    {
+      Text::LineRun preceding{};
+      preceding.glyphRun        = {index, 1u};
+      preceding.characterRun    = {index, 1u};
+      preceding.ascender        = 24.0f;
+      preceding.descender       = -6.0f;
+      preceding.width           = 8.0f;
+      preceding.alignmentOffset = 3.0f + index;
+      visual.mLines.PushBack(preceding);
+    }
+    Text::LineRun line{};
+    line.glyphRun        = {base, 2u};
+    line.characterRun    = {base, 2u};
+    line.ascender        = 24.0f;
+    line.descender       = -6.0f;
+    line.width           = 96.0f - 2.0f * testCase.offset;
+    line.alignmentOffset = testCase.offset;
+    line.ellipsis        = true;
+    line.direction       = testCase.rtl;
+    visual.mLines.PushBack(line);
+    visual.SetEndIndexOfElidedGlyphs(base + 1u);
+    logical.SetLanguage(testCase.mixed ? "sr-rs" : "", true);
+    // The reference renders precisely the laid-out prefix with its ordinary line alignment.
+    model->mElideEnabled         = false;
+    visual.mLines[base].ellipsis = false;
+    auto render                  = [&](Text::TypesetterPtr typesetter, bool mask, bool ignoreAlignment)
+    {
+      return mask ? typesetter->RenderTextGradientMask(visual.mControlSize, Text::Direction::LEFT_TO_RIGHT, ignoreAlignment, Pixel::L8)
+                  : typesetter->Render(visual.mControlSize, Text::Direction::LEFT_TO_RIGHT, Text::Typesetter::RENDER_NO_STYLES, ignoreAlignment, Pixel::L8);
+    };
+    auto       referenceTypesetter = Text::Typesetter::New(model.Get());
+    const auto reference           = render(referenceTypesetter, false, false);
+    const auto referenceMask       = render(referenceTypesetter, true, false);
+    const auto referenceUnaligned  = render(referenceTypesetter, false, true);
+    const auto referenceBuffer     = Dali::Integration::GetPixelDataBuffer(reference);
+    DALI_TEST_CHECK(referenceBuffer.buffer);
+    DALI_TEST_CHECK(std::any_of(referenceBuffer.buffer, referenceBuffer.buffer + reference.GetStrideBytes() * reference.GetHeight(), [](uint8_t value)
+    { return value != 0u; }));
+    model->mElideEnabled         = true;
+    visual.mLines[base].ellipsis = true;
+    const auto source            = SnapshotVisualGeometry(visual);
+    auto       fontClient        = TextAbstraction::FontClient::Get();
+
+    for(bool mapping : {false, true})
+    {
+      auto  typesetter = Text::Typesetter::New(model.Get());
+      auto& view       = *typesetter->GetViewModel();
+      view.ElideGlyphs(fontClient);
+      const auto markerIndex    = view.GetEndIndexOfElidedGlyphs();
+      const auto markerPosition = view.GetLayout()[markerIndex];
+      const auto markerOffset   = view.GetElidedOffset();
+      DALI_TEST_EQUALS(view.GetGlyphs()[markerIndex].index, 0x2026u, TEST_LOCATION);
+      const auto successPixels = render(typesetter, false, false);
+      for(unsigned int failureSize : {576u, 1200u})
+      {
+        if(failureSize == 1200u && !testCase.mixed)
+        {
+          continue;
+        }
+        TextAbstraction::SetTestEllipsisFailurePointSize(failureSize);
+        if(mapping)
+        {
+          view.EnableFinalGlyphMapping();
+        }
+        view.ElideGlyphs(fontClient);
+        DALI_TEST_EQUALS(view.GetNumberOfGlyphs(), base + 2u, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetEndIndexOfElidedGlyphs(), base + 1u, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetElidedOffset(), line.alignmentOffset, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetEllipsisFinalGlyphIndex(), Text::FinalElisionResult::INVALID_GLYPH_INDEX, TEST_LOCATION);
+        const auto* finalToSource = view.GetFinalToSourceGlyphIndices();
+        DALI_TEST_CHECK(mapping ? finalToSource != nullptr : finalToSource == nullptr);
+        for(unsigned int index = 0u; index < base + 2u; ++index)
+        {
+          DALI_TEST_EQUALS(view.GetGlyphs()[index].index, source.glyphs[index].index, TEST_LOCATION);
+          DALI_TEST_EQUALS(view.GetGlyphs()[index].fontId, source.glyphs[index].fontId, TEST_LOCATION);
+          DALI_TEST_EQUALS(view.GetGlyphs()[index].advance, source.glyphs[index].advance, TEST_LOCATION);
+          DALI_TEST_EQUALS(view.GetGlyphs()[index].xBearing, source.glyphs[index].xBearing, TEST_LOCATION);
+          DALI_TEST_EQUALS(view.GetLayout()[index], source.positions[index], TEST_LOCATION);
+          if(mapping)
+          {
+            DALI_TEST_EQUALS(finalToSource[index], index, TEST_LOCATION);
+          }
+        }
+        const auto pixels    = render(typesetter, false, false);
+        const auto mask      = render(typesetter, true, false);
+        const auto unaligned = render(typesetter, false, true);
+        DALI_TEST_CHECK(HaveSamePixels(pixels, reference));
+        DALI_TEST_CHECK(HaveSamePixels(mask, referenceMask));
+        DALI_TEST_CHECK(HaveSamePixels(unaligned, referenceUnaligned));
+        TextAbstraction::SetTestEllipsisFailurePointSize(0u);
+        view.ElideGlyphs(fontClient);
+        DALI_TEST_EQUALS(view.GetEndIndexOfElidedGlyphs(), markerIndex, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetGlyphs()[markerIndex].index, 0x2026u, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetLayout()[markerIndex], markerPosition, TEST_LOCATION);
+        DALI_TEST_EQUALS(view.GetElidedOffset(), markerOffset, TEST_LOCATION);
+        DALI_TEST_CHECK(HaveSamePixels(render(typesetter, false, false), successPixels));
+        DALI_TEST_CHECK(IsSameVisualGeometry(source, visual));
+      }
+    }
+  }
+  // A real narrow layout can retain an ellipsis line with no laid-out glyphs.
+  auto controller = Text::Controller::New();
+  controller->SetText("ABC");
+  controller->SetDefaultFontSize(20.0f, Text::Controller::PIXEL_SIZE);
+  controller->SetMultiLineEnabled(false);
+  controller->SetTextElideEnabled(true);
+  controller->Relayout(Size(1.0f, 40.0f));
+  const auto& visual = *Text::Controller::Impl::GetImplementation(*controller.Get()).mModel->mVisualModel;
+  DALI_TEST_EQUALS(visual.mLines.Count(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(visual.mLines[0u].glyphRun.numberOfGlyphs, 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(visual.mLines[0u].ellipsis);
+  auto fontClient = TextAbstraction::FontClient::Get();
+  TextAbstraction::SetTestEllipsisFailurePointSize(fontClient.GetPointSize(visual.mGlyphs[0u].fontId));
+  auto  typesetter = Text::Typesetter::New(controller->GetRenderTextModel());
+  auto& view       = *typesetter->GetViewModel();
+  view.EnableFinalGlyphMapping();
+  view.ElideGlyphs(fontClient);
+  DALI_TEST_EQUALS(view.GetNumberOfGlyphs(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(view.GetEndIndexOfElidedGlyphs(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(view.GetFinalToSourceGlyphIndices() == nullptr);
+  const PixelData emptyPixels[] = {
+    typesetter->Render(Size(1.0f, 40.0f), Text::Direction::LEFT_TO_RIGHT, Text::Typesetter::RENDER_NO_STYLES, false, Pixel::L8),
+    typesetter->RenderTextGradientMask(Size(1.0f, 40.0f), Text::Direction::LEFT_TO_RIGHT, false, Pixel::L8),
+  };
+  for(const auto& pixels : emptyPixels)
+  {
+    DALI_TEST_CHECK(pixels);
+    const auto buffer = Dali::Integration::GetPixelDataBuffer(pixels);
+    DALI_TEST_CHECK(buffer.buffer);
+    DALI_TEST_CHECK(std::all_of(buffer.buffer, buffer.buffer + pixels.GetStrideBytes() * pixels.GetHeight(), [](uint8_t value)
+    { return value == 0u; }));
+  }
   END_TEST;
 }
 

@@ -26,19 +26,25 @@
 
 namespace DALI_NAMESPACE::Ui::Text
 {
+inline bool IsValidEllipsisGlyph(const TextAbstraction::GlyphInfo& glyph)
+{
+  return glyph.fontId != 0u && glyph.index != 0u;
+}
+
 /**
- * @brief Resolves ellipsis metrics for a font client.
- *
- * @param[in] fontClient The font client used to resolve glyph metrics.
- * @param[in] fontId The preferred font identifier.
- * @param[in] allowDefaultFont Whether the default font may be used.
- * @param[out] metrics The resolved ellipsis metrics.
- * @return true if metrics were resolved.
+ * @brief Resolves the same platform-default ellipsis policy for a request language.
+ * @param[in] fontClient Font client owning the glyph.
+ * @param[in] fontId Source font supplying the point size.
+ * @param[in] allowDefaultFont Whether an absent source may use the default point size.
+ * @param[out] metrics Resolved ellipsis metrics.
+ * @param[in] language Canonical request language; empty means system defaults.
+ * @return True if a usable ellipsis glyph was found.
  */
 bool ResolveFontClientEllipsisMetrics(TextAbstraction::FontClient& fontClient,
                                       FontId                       fontId,
                                       bool                         allowDefaultFont,
-                                      TextAbstraction::GlyphInfo&  metrics);
+                                      TextAbstraction::GlyphInfo&  metrics,
+                                      const std::string&           language);
 
 } //namespace DALI_NAMESPACE::Ui::Text
 

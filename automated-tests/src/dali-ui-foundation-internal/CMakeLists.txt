@@ -9,6 +9,8 @@ SET(TC_SOURCES
     utc-Dali-TextureManager-internal.cpp
     utc-Dali-TextRenderScaleFallback-internal.cpp
     utc-Dali-AsyncTextLoaderOwnership-internal.cpp
+    utc-Dali-ActorTextLanguage-internal.cpp
+    utc-Dali-AsyncTextLanguage-internal.cpp
     utc-Dali-BidirectionalSupport-internal.cpp
     utc-Dali-AsyncMarqueeCoordinates-internal.cpp
     utc-Dali-AsyncTextSpanScale-internal.cpp
@@ -54,6 +56,7 @@ SET(TC_SOURCES
     utc-Dali-TextDecorationScale-internal.cpp
     utc-Dali-TextFontStyle-internal.cpp
     utc-Dali-TextLogicalModel-internal.cpp
+    utc-Dali-TextShapingFailure-internal.cpp
     utc-Dali-TextUtilities-internal.cpp
     utc-Dali-TextCursorGeometry-internal.cpp
     utc-Dali-TextDecorator-internal.cpp

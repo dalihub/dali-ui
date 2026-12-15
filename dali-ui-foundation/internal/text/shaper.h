@@ -33,11 +33,8 @@ namespace Ui
 {
 namespace Text
 {
-class LogicalModel;
-class VisualModel;
-
 /**
- * Shapes the whole text.
+ * @brief Shapes a character range and inserts its glyph clusters.
  *
  * @param[in] shaping Shaping to use in this function.
  * @param[in] fontClient FontClient to use in this function.
@@ -48,18 +45,33 @@ class VisualModel;
  * @param[in] startCharacterIndex The character from where the text is shaped.
  * @param[in] startGlyphIndex The glyph from where the text is shaped.
  * @param[in] numberOfCharacters The number of characters to be shaped.
- * @param[out] glyphs Vector of glyphs in the visual order.
- * @param[out] glyphToCharacterMap Vector containing the first character in the logical model that each glyph relates
+ * @param[in,out] glyphs Vector of glyphs in logical cluster order.
+ * @param[in,out] glyphToCharacterMap Vector containing the first character in the logical model that each glyph relates
  * to.
- * @param[out] charactersPerGlyph Vector containing the number of characters per glyph.
- * @param[out] newParagraphGlyphs Vector containing the indices to the new paragraph glyphs.
+ * @param[in,out] charactersPerGlyph Vector containing the number of characters per glyph.
+ * @param[in,out] newParagraphGlyphs Vector containing the indices to the new paragraph glyphs.
+ * @param[in] language Canonical font selection language; empty preserves system default font selection.
+ * @param[in] shapingLanguage HarfBuzz language; empty uses the current system language.
+ * Workers pass their owned system language snapshot ("und" if empty) independently of font selection.
+ * @return True if shaping completed; false if a nonempty run failed after the
+ * bounded default-face recovery attempt. On failure,
+ * all glyph output vectors are cleared and the caller must discard derived visual data.
  */
-void ShapeText(TextAbstraction::Shaping& shaping, TextAbstraction::FontClient& fontClient,
-               const Vector<Character>& text, const Vector<LineBreakInfo>& lineBreakInfo,
-               const Vector<ScriptRun>& scripts, const Vector<FontRun>& fonts, CharacterIndex startCharacterIndex,
-               GlyphIndex startGlyphIndex, Length numberOfCharacters, Vector<GlyphInfo>& glyphs,
-               Vector<CharacterIndex>& glyphToCharacterMap, Vector<Length>& charactersPerGlyph,
-               Vector<GlyphIndex>& newParagraphGlyphs);
+bool ShapeText(TextAbstraction::Shaping&    shaping,
+               TextAbstraction::FontClient& fontClient,
+               const Vector<Character>&     text,
+               const Vector<LineBreakInfo>& lineBreakInfo,
+               const Vector<ScriptRun>&     scripts,
+               const Vector<FontRun>&       fonts,
+               CharacterIndex               startCharacterIndex,
+               GlyphIndex                   startGlyphIndex,
+               Length                       numberOfCharacters,
+               Vector<GlyphInfo>&           glyphs,
+               Vector<CharacterIndex>&      glyphToCharacterMap,
+               Vector<Length>&              charactersPerGlyph,
+               Vector<GlyphIndex>&          newParagraphGlyphs,
+               const std::string&           language,
+               const std::string&           shapingLanguage);
 
 } // namespace Text
 

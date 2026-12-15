@@ -179,6 +179,99 @@ void utc_dali_input_editor_cleanup(void)
   test_return_value = TET_PASS;
 }
 
+int UtcDaliInputEditorLanguageLocaleContractP(void)
+{
+  UiTestApplication application;
+  auto              editor = InputEditor::New();
+  auto&             impl   = static_cast<Dali::Ui::Integration::InputEditorImpl&>(editor.GetImplementation());
+  editor.SetLanguage("JA_jp.UTF-8");
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
+  editor.SetRequestedWidth(300.f);
+  editor.SetRequestedHeight(140.f);
+  editor.SetText("one\ntwo");
+  application.GetScene().Add(editor);
+  auto settle = [&]()
+  { application.SendNotification(); application.Render(); };
+  settle();
+  settle();
+  unsigned int      layouts = 0u;
+  ConnectionTracker tracker;
+  editor.LayoutFinishedSignal().Connect(&tracker, [&](View, LayoutRect)
+  { ++layouts; });
+  editor.SetLanguage("ja-JP");
+  editor.SetLanguage("ja--JP");
+  settle();
+  DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
+  editor.SetLanguage("");
+  settle();
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo"), TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliInputEditorLanguageLocalePreeditP(void)
+{
+  UiTestApplication application;
+  auto              editor = InputEditor::New();
+  editor.SetFocusable(true);
+  editor.SetRequestedWidth(300.f);
+  editor.SetRequestedHeight(140.f);
+  editor.SetText("one\ntwo");
+  application.GetScene().Add(editor);
+  auto settle = [&]()
+  { application.SendNotification(); application.Render(); };
+  settle();
+  DALI_TEST_CHECK(FocusManager::Get().SetCurrentFocusView(editor));
+  editor.SetCursorPosition(7u);
+  namespace InputMethod = Dali::Integration::InputMethodContext;
+  auto context          = editor.GetInputMethodContext();
+  auto preedit          = InputMethod::EventData(InputMethod::PRE_EDIT, Dali::String("한"), 0, 1);
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, preedit);
+  settle();
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한"), TEST_LOCATION);
+  unsigned int      textChanges = 0u;
+  ConnectionTracker tracker;
+  editor.TextChangedSignal().Connect(&tracker, [&](View)
+  { ++textChanges; });
+  const auto cursor = editor.GetCursorPosition();
+  editor.SetLanguage("ko-KR");
+  settle();
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한"), TEST_LOCATION);
+  DALI_TEST_EQUALS(editor.GetCursorPosition(), cursor, TEST_LOCATION);
+  DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(FocusManager::Get().GetCurrentFocusView(), editor, TEST_LOCATION);
+  preedit = InputMethod::EventData(InputMethod::PRE_EDIT, Dali::String("한국"), 0, 2);
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, preedit);
+  settle();
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한국"), TEST_LOCATION);
+  auto commit = InputMethod::EventData(InputMethod::COMMIT, Dali::String("한국"), 0, 2);
+  textChanges = 0u;
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한국"), TEST_LOCATION);
+  DALI_TEST_EQUALS(editor.GetCursorPosition(), 9u, TEST_LOCATION);
+  // Commit notifications are preserved even when there is no text to insert.
+  commit      = InputMethod::EventData(InputMethod::COMMIT, Dali::String(), 0, 0);
+  textChanges = 0u;
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한국"), TEST_LOCATION);
+  preedit = InputMethod::EventData(InputMethod::PRE_EDIT, Dali::String("어"), 0, 1);
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, preedit);
+  settle();
+  textChanges = 0u;
+  InputMethod::KeyboardEventReceivedSignal(context).Emit(context, commit);
+  settle();
+  DALI_TEST_EQUALS(textChanges, 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한국"), TEST_LOCATION);
+  auto surrounding = InputMethod::EventData(InputMethod::GET_SURROUNDING, Dali::String(), 0, 0);
+  auto result      = InputMethod::KeyboardEventReceivedSignal(context).Emit(context, surrounding);
+  DALI_TEST_EQUALS(result.currentText, Dali::String("one\ntwo한국"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliInputEditorConstructorP(void)
 {
   UiTestApplication application;
