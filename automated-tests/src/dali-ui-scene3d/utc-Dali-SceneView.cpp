@@ -15,6 +15,9 @@
  *
  */
 
+#include <dali-ui-foundation/public-api/layouts/layout-controller.h>
+#include <dali-ui-foundation/public-api/layouts/stack-layout-params.h>
+#include <dali-ui-foundation/public-api/layouts/stack-layout.h>
 #include <dali-ui-foundation/public-api/views/view-impl.h>
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali-ui-scene3d/devel-api/model-components/model-node3d.h>
@@ -57,12 +60,12 @@ void utc_dali_scene_view_cleanup(void)
 
 namespace
 {
-constexpr const char* TRIANGLE_GLB_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
-constexpr const char* CUBEMAP_4X3_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
-constexpr const char* CUBEMAP_6X1_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
-constexpr const char* CUBEMAP_3X4_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
-constexpr const char* CUBEMAP_1X6_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
-constexpr const char* EQUIRECT_2X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
+constexpr const char* TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* CUBEMAP_4X3_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
+constexpr const char* CUBEMAP_6X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
+constexpr const char* CUBEMAP_3X4_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
+constexpr const char* CUBEMAP_1X6_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
+constexpr const char* EQUIRECT_2X1_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
 
 CameraActor GetUnderlyingCamera(Camera3D camera)
 {
@@ -403,6 +406,43 @@ int UtcDaliSceneViewSizeWindowResizeAndDisconnectionP(void)
 
   window.Remove(sceneView);
   DALI_TEST_CHECK(!viewImpl.IsOffScreenRenderTaskExclusive());
+  END_TEST;
+}
+
+int UtcDaliSceneViewLayoutResizeUpdatesCameraAspectRatioP(void)
+{
+  UiTestApplication application;
+  Window            window    = application.GetWindow();
+  Ui::StackLayout   root      = Ui::StackLayout::New(Ui::StackOrientation::VERTICAL);
+  SceneView         sceneView = SceneView::New();
+  Camera3D          camera    = Camera3D::New();
+  sceneView.SetCamera(camera);
+  sceneView.SetLayoutParams(Ui::StackLayoutParams::New().SetWeight(1.0f).SetAlignment(Ui::LayoutAlignment::FILL));
+  root.SetRequestedWidth(300.0f);
+  root.SetRequestedHeight(200.0f);
+  root.Add(sceneView);
+  window.Add(root);
+
+  Ui::LayoutController::Get(window).ProcessLayouts();
+  DALI_TEST_EQUALS(sceneView.GetProperty<float>(Actor::Property::SIZE_WIDTH), 300.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(sceneView.GetProperty<float>(Actor::Property::SIZE_HEIGHT), 200.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(camera.GetAspectRatio(), 1.5f, TEST_LOCATION);
+
+  root.SetRequestedWidth(400.0f);
+  Ui::LayoutController::Get(window).ProcessLayouts();
+  DALI_TEST_EQUALS(sceneView.GetProperty<float>(Actor::Property::SIZE_WIDTH), 400.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(sceneView.GetProperty<float>(Actor::Property::SIZE_HEIGHT), 200.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(camera.GetAspectRatio(), 2.0f, TEST_LOCATION);
+
+  root.SetRequestedHeight(100.0f);
+  Ui::LayoutController::Get(window).ProcessLayouts();
+  DALI_TEST_EQUALS(sceneView.GetProperty<float>(Actor::Property::SIZE_HEIGHT), 100.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(camera.GetAspectRatio(), 4.0f, TEST_LOCATION);
+  Ui::View asView    = sceneView;
+  Actor    rootLayer = Ui::GetImpl(asView).GetOffScreenRenderableSourceActor();
+  DALI_TEST_EQUALS(rootLayer.GetProperty<Vector3>(Actor::Property::SIZE).x, 400.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetProperty<Vector3>(Actor::Property::SIZE).y, 100.0f, TEST_LOCATION);
+
   END_TEST;
 }
 

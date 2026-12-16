@@ -46,5 +46,7 @@ int UtcDaliCamera3DInternalHelpersP(void)
   DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::GetNativeCamera(Camera3D()));
   DALI_TEST_CHECK(Dali::Ui::Scene3D::Internal::GetNativeCamera(camera) == native);
   DALI_TEST_CHECK(!Dali::Ui::Scene3D::Internal::Camera3D::New(CameraActor()));
+  Dali::Ui::Scene3D::Internal::GetImpl(camera).SetAspectRatio(1.75f);
+  DALI_TEST_EQUALS(camera.GetAspectRatio(), 1.75f, TEST_LOCATION);
   END_TEST;
 }

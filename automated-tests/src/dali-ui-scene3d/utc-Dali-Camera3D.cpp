@@ -99,13 +99,10 @@ int UtcDaliCamera3DProjectionProperties(void)
   END_TEST;
 }
 
-int UtcDaliCamera3DAspectRatioAndTargetPositionP(void)
+int UtcDaliCamera3DTargetPositionP(void)
 {
   UiTestApplication application;
   Camera3D          camera = Camera3D::New();
-
-  camera.SetAspectRatio(1.75f);
-  DALI_TEST_EQUALS(camera.GetAspectRatio(), 1.75f, TEST_LOCATION);
 
   const Vector3 target(12.0f, -24.0f, 36.0f);
   camera.SetTargetPosition(target);
@@ -133,7 +130,7 @@ int UtcDaliCamera3DUninitializedHandleN(void)
 
   try
   {
-    emptyCamera.SetAspectRatio(1.0f);
+    emptyCamera.GetAspectRatio();
     DALI_TEST_CHECK(false);
   }
   catch(Dali::DaliException&)

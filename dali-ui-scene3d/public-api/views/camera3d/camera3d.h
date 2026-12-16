@@ -164,6 +164,7 @@ public: // Projection & Lens
   /**
    * @brief Sets the camera's aspect ratio.
    *
+   * @DEPRECATED_3_0.5 SceneView updates the aspect ratio from its size. This method will be removed in a future release.
    * @SINCE_3_0.4
    * @param[in] ratio The aspect ratio (width divided by height)
    */
@@ -171,6 +172,8 @@ public: // Projection & Lens
 
   /**
    * @brief Gets the camera's aspect ratio.
+   *
+   * SceneView updates this value when its size changes.
    *
    * @SINCE_3_0.4
    * @return The current aspect ratio

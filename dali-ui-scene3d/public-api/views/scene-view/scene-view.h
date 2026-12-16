@@ -154,6 +154,7 @@ public: // Camera Management
    *
    * If @p camera is not already a descendant of this SceneView, it is added to
    * the SceneView's hierarchy. Has no effect while a camera transition is in progress.
+   * The camera's aspect ratio follows this SceneView's size.
    *
    * @SINCE_3_0.4
    * @param[in] camera The Camera3D to set as active

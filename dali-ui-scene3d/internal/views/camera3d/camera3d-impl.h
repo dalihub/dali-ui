@@ -68,7 +68,9 @@ public:
   Radian GetFieldOfView() const;
 
   /**
-   * @copydoc Scene3D::Camera3D::SetAspectRatio()
+   * @brief Sets the aspect ratio used by the native camera.
+   *
+   * @param[in] ratio The aspect ratio (width divided by height)
    */
   void SetAspectRatio(float ratio);
 
