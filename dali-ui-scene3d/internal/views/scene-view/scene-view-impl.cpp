@@ -604,13 +604,13 @@ void SceneView::OnSceneConnection(int depth)
     UpdateCamera(selectedCamera);
   }
 
-  ViewImpl::OnSceneConnection(depth);
-
   if(mIblLoadPending)
   {
     mIblLoadPending = false;
     StartIblLoad();
   }
+
+  ViewImpl::OnSceneConnection(depth);
 }
 
 void SceneView::OnSceneDisconnection()
@@ -732,21 +732,33 @@ void SceneView::UpdateCamera(CameraActor camera)
 
 void SceneView::UpdateRenderTask()
 {
+  UpdateRenderTask(Vector2(Self().GetProperty<float>(Actor::Property::SIZE_WIDTH), Self().GetProperty<float>(Actor::Property::SIZE_HEIGHT)));
+}
+
+void SceneView::UpdateRenderTask(const Vector2& size)
+{
   if(mRenderTask)
   {
     if(mSelectedCamera != mRenderTask.GetCameraActor())
     {
       mRenderTask.SetCameraActor(mSelectedCamera);
     }
-    const auto width  = static_cast<uint32_t>(Self().GetProperty<float>(Actor::Property::SIZE_WIDTH));
-    const auto height = static_cast<uint32_t>(Self().GetProperty<float>(Actor::Property::SIZE_HEIGHT));
     mRenderTask.SetOrderIndex(SCENE_ORDER_INDEX);
     mRenderTask.SetViewportGuideActor(Self());
 
-    if(width > 0u && height > 0u)
+    if(size.width > 0.0f && size.height > 0.0f)
     {
-      float aspectRatio = static_cast<float>(width) / static_cast<float>(height);
-      mSelectedCamera.SetAspectRatio(aspectRatio);
+      float             aspectRatio  = size.width / size.height;
+      Scene3D::Camera3D publicCamera = Internal::GetPublicCamera(mSelectedCamera);
+      if(publicCamera)
+      {
+        Internal::GetImpl(publicCamera).SetAspectRatio(aspectRatio);
+      }
+      else
+      {
+        // Camera transitions use a temporary CameraActor without a Camera3D wrapper.
+        mSelectedCamera.SetAspectRatio(aspectRatio);
+      }
     }
 
     RotateCamera();
@@ -1062,6 +1074,19 @@ void SceneView::OnCaptureFailedIdle()
     mCaptureFinishedSignal.Emit(handle, captureId, Dali::Ui::ImageUrl());
   }
   mFailedCaptureCallbacks = nullptr;
+}
+
+LayoutRect SceneView::OnArrange(const LayoutRect& bounds)
+{
+  LayoutRect arranged = Ui::ViewImpl::OnArrange(bounds);
+  Vector2    size(arranged.width, arranged.height);
+  // Layout applies each size axis separately, so it does not call OnSizeSet.
+  if(mRootLayer)
+  {
+    mRootLayer.SetSize(Vector3(size.width, size.height, 0.0f));
+  }
+  UpdateRenderTask(size);
+  return arranged;
 }
 
 void SceneView::OnSizeSet(const Vector3& size)

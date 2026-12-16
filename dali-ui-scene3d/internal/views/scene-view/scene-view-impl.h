@@ -202,6 +202,11 @@ private:
   void OnInitialize() override;
 
   /**
+   * @copydoc Ui::ViewImpl::OnArrange()
+   */
+  LayoutRect OnArrange(const LayoutRect& bounds) override;
+
+  /**
    * @copydoc Ui::ViewImpl::OnSizeSet()
    */
   void OnSizeSet(const Vector3& size) override;
@@ -217,6 +222,11 @@ private:
    * @brief Updates RenderTask to use the selected camera
    */
   void UpdateRenderTask();
+
+  /**
+   * @brief Updates the render task using the size selected by the layout pass.
+   */
+  void UpdateRenderTask(const Vector2& size);
 
   /**
    * @brief Callback that will be called when window is resized.
