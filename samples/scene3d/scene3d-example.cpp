@@ -33,13 +33,29 @@ using namespace Dali::Ui::Scene3D;
 
 namespace
 {
-constexpr const char* MODEL_FILE        = RESOURCES_DIR "pbr-spheres.glb";
-constexpr const char* DIFFUSE_IBL_FILE  = RESOURCES_DIR "diffuse.webp";
-constexpr const char* SPECULAR_IBL_FILE = RESOURCES_DIR "specular.webp";
-constexpr float       MODEL_FIT_SIZE    = 360.0f;
-constexpr float       CAMERA_DEFAULT_Z  = 650.0f;
-constexpr float       PAN_LIMIT_XY      = 500.0f;
-constexpr float       PAN_SENSITIVITY   = 1.0f;
+constexpr const char* MODEL_FILE               = RESOURCES_DIR "pbr-spheres.glb";
+constexpr const char* STUDIO_DIFFUSE_IBL_FILE  = RESOURCES_DIR "Irradiance.ktx";
+constexpr const char* STUDIO_SPECULAR_IBL_FILE = RESOURCES_DIR "Radiance.ktx";
+constexpr const char* FOREST_DIFFUSE_IBL_FILE  = RESOURCES_DIR "diffuse.webp";
+constexpr const char* FOREST_SPECULAR_IBL_FILE = RESOURCES_DIR "specular.webp";
+constexpr float       MODEL_FIT_SIZE           = 360.0f;
+constexpr float       CAMERA_DEFAULT_Z         = 650.0f;
+constexpr float       PAN_LIMIT_XY             = 500.0f;
+constexpr float       PAN_SENSITIVITY          = 1.0f;
+
+struct IblPreset
+{
+  const char* name;
+  const char* diffuseUrl;
+  const char* specularUrl;
+};
+
+constexpr IblPreset IBL_PRESETS[] = {
+  {"studio (ktx)", STUDIO_DIFFUSE_IBL_FILE, STUDIO_SPECULAR_IBL_FILE},
+  {"forest (webp)", FOREST_DIFFUSE_IBL_FILE, FOREST_SPECULAR_IBL_FILE},
+  {"default", "", ""},
+};
+constexpr uint32_t IBL_PRESET_COUNT = sizeof(IBL_PRESETS) / sizeof(IBL_PRESETS[0]);
 } // namespace
 
 class Scene3DExample : public ConnectionTracker
@@ -71,7 +87,7 @@ private:
     mSceneView = SceneView::New();
     mSceneView.SetBackgroundColor(UiColor(0x162033));
     mSceneView.SetLayoutParams(StackLayoutParams::New().SetWeight(1.0f).SetAlignment(LayoutAlignment::FILL));
-    mSceneView.SetImageBasedLightSource(DIFFUSE_IBL_FILE, SPECULAR_IBL_FILE);
+    mSceneView.SetImageBasedLightSource(IBL_PRESETS[mIblPresetIndex].diffuseUrl, IBL_PRESETS[mIblPresetIndex].specularUrl);
     mSceneView.TouchEventSignal().Connect(this, &Scene3DExample::OnSceneTouch);
     root.Add(mSceneView);
 
@@ -82,19 +98,26 @@ private:
     mControlRow.SetPadding(Insets(6.0f, 6.0f, 4.0f, 4.0f));
     mControlRow.SetBackgroundColor(UiColor(0x192538));
 
-    mPlayAllButton = MakeButton("Play All", 96.0f, 0x2A6F4E);
+    mPlayAllButton = MakeButton("Play All", 88.0f, 0x2A6F4E);
     mPlayAllButton.AsInteractive().ClickedSignal().Connect(this, [this](View, InputEvent)
     {
       PlayAllAnimations();
     });
     mControlRow.Add(mPlayAllButton);
 
-    mStopAllButton = MakeButton("Stop All", 96.0f, 0x7A2E3A);
+    mStopAllButton = MakeButton("Stop All", 88.0f, 0x7A2E3A);
     mStopAllButton.AsInteractive().ClickedSignal().Connect(this, [this](View, InputEvent)
     {
       StopAllAnimations();
     });
     mControlRow.Add(mStopAllButton);
+
+    mIblButton = MakeButton("Next IBL", 92.0f, 0x3D5A80);
+    mIblButton.AsInteractive().ClickedSignal().Connect(this, [this](View, InputEvent)
+    {
+      CycleIbl();
+    });
+    mControlRow.Add(mIblButton);
 
     root.Add(mControlRow);
 
@@ -271,7 +294,7 @@ private:
     stream << std::fixed << std::setprecision(1)
            << "Model ready: " << statusText
            << " | Anims: " << playingCount << "/" << mAnimations.size()
-           << " | IBL: " << (mIblEnabled ? "forest" : "default")
+           << " | IBL: " << IBL_PRESETS[mIblPresetIndex].name
            << " | Camera XY: (" << mCameraPanOffset.x << ", " << mCameraPanOffset.y << ")"
            << " | I: IBL, R/Right-click: reset, Esc: quit";
     mStatusLabel.SetText(stream.str().c_str());
@@ -318,17 +341,11 @@ private:
     UpdateStatusText();
   }
 
-  void ToggleIbl()
+  void CycleIbl()
   {
-    mIblEnabled = !mIblEnabled;
-    if(mIblEnabled)
-    {
-      mSceneView.SetImageBasedLightSource(DIFFUSE_IBL_FILE, SPECULAR_IBL_FILE);
-    }
-    else
-    {
-      mSceneView.SetImageBasedLightSource("", "");
-    }
+    mIblPresetIndex = (mIblPresetIndex + 1u) % IBL_PRESET_COUNT;
+    const IblPreset& preset = IBL_PRESETS[mIblPresetIndex];
+    mSceneView.SetImageBasedLightSource(preset.diffuseUrl, preset.specularUrl);
     UpdateStatusText();
   }
 
@@ -353,7 +370,7 @@ private:
     }
     else if(logicalKey == "i" || logicalKey == "I" || keyName == "i" || keyName == "I")
     {
-      ToggleIbl();
+      CycleIbl();
     }
   }
 
@@ -365,6 +382,7 @@ private:
   StackLayout             mControlRow;
   TextButton              mPlayAllButton;
   TextButton              mStopAllButton;
+  TextButton              mIblButton;
   std::vector<TextButton> mAnimationButtons;
   std::vector<Animation>  mAnimations;
   std::vector<bool>       mAnimationPlaying;
@@ -372,7 +390,7 @@ private:
   PanGestureDetector      mPanDetector;
   Vector2                 mCameraPanOffset{Vector2::ZERO};
   Model3D::ResourceStatus mModelStatus{Model3D::ResourceStatus::PREPARING};
-  bool                    mIblEnabled{true};
+  uint32_t                mIblPresetIndex{0u};
 };
 
 int DALI_EXPORT_API main(int argc, char** argv)

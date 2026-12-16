@@ -60,12 +60,15 @@ void utc_dali_scene_view_cleanup(void)
 
 namespace
 {
-constexpr const char* TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
-constexpr const char* CUBEMAP_4X3_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
-constexpr const char* CUBEMAP_6X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
-constexpr const char* CUBEMAP_3X4_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
-constexpr const char* CUBEMAP_1X6_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
-constexpr const char* EQUIRECT_2X1_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
+
+constexpr const char* TRIANGLE_GLB_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* CUBEMAP_4X3_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
+constexpr const char* CUBEMAP_6X1_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
+constexpr const char* CUBEMAP_3X4_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
+constexpr const char* CUBEMAP_1X6_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
+constexpr const char* EQUIRECT_2X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
+constexpr const char* KTX_IRRADIANCE_RGB16F_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-irradiance-rgb16f.ktx";
+constexpr const char* KTX_RADIANCE_RGB16F_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-radiance-rgb16f-mips.ktx";
 
 CameraActor GetUnderlyingCamera(Camera3D camera)
 {
@@ -732,6 +735,25 @@ int UtcDaliSceneViewSetImageBasedLightSourceRapidReinvocationP(void)
   DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceKtxP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+
+  // Load 4x4 1-mip RGB16F KTX irradiance + 8x8 3-mip RGB16F KTX radiance -> uMaxLOD == 3.0f.
+  sceneView.SetImageBasedLightSource(KTX_IRRADIANCE_RGB16F_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
   END_TEST;
 }
 

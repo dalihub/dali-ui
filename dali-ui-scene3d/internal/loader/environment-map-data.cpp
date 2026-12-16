@@ -18,6 +18,9 @@
 // CLASS HEADER
 #include <dali-ui-scene3d/internal/loader/environment-map-data.h>
 
+// EXTERNAL INCLUDES
+#include <dali/public-api/images/pixel.h>
+
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
 namespace
@@ -32,20 +35,25 @@ Dali::Texture EnvironmentMapData::GetTexture()
     return mEnvironmentMapTexture;
   }
 
-  if(mPixelData.Count() != CUBEMAP_FACE_COUNT)
+  if(mPixelData.Count() != CUBEMAP_FACE_COUNT || mPixelData[0u].Empty())
   {
     return Dali::Texture();
   }
 
+  const uint32_t mipCount = static_cast<uint32_t>(mPixelData[0u].Count());
   for(uint32_t faceIndex = 0u; faceIndex < CUBEMAP_FACE_COUNT; ++faceIndex)
   {
-    if(mPixelData[faceIndex].Empty() || !mPixelData[faceIndex][0u])
+    if(mPixelData[faceIndex].Count() != mipCount)
     {
       return Dali::Texture();
     }
-    if(mPixelData[faceIndex][0u].GetWidth() == 0u || mPixelData[faceIndex][0u].GetHeight() == 0u)
+    for(uint32_t mipLevel = 0u; mipLevel < mipCount; ++mipLevel)
     {
-      return Dali::Texture();
+      const Dali::PixelData& faceData = mPixelData[faceIndex][mipLevel];
+      if(!faceData || faceData.GetWidth() == 0u || faceData.GetHeight() == 0u)
+      {
+        return Dali::Texture();
+      }
     }
   }
 
@@ -57,17 +65,24 @@ Dali::Texture EnvironmentMapData::GetTexture()
   Dali::Texture cubeTexture = Dali::Texture::New(Dali::TextureType::TEXTURE_CUBE, format, width, height);
   for(uint32_t faceIndex = 0u; faceIndex < CUBEMAP_FACE_COUNT; ++faceIndex)
   {
-    const Dali::PixelData& faceData = mPixelData[faceIndex][0u];
-    cubeTexture.Upload(faceData,
-                       Dali::CubeMapLayer::POSITIVE_X + faceIndex,
-                       0u,
-                       0u,
-                       0u,
-                       faceData.GetWidth(),
-                       faceData.GetHeight());
+    for(uint32_t mipLevel = 0u; mipLevel < mipCount; ++mipLevel)
+    {
+      const Dali::PixelData& faceData = mPixelData[faceIndex][mipLevel];
+      cubeTexture.Upload(faceData,
+                         Dali::CubeMapLayer::POSITIVE_X + faceIndex,
+                         mipLevel,
+                         0u,
+                         0u,
+                         faceData.GetWidth(),
+                         faceData.GetHeight());
+    }
   }
 
-  cubeTexture.GenerateMipmaps();
+  if(mipCount == 1u && !Dali::Pixel::IsCompressed(format))
+  {
+    cubeTexture.GenerateMipmaps();
+  }
+
   mEnvironmentMapTexture = cubeTexture;
   return mEnvironmentMapTexture;
 }

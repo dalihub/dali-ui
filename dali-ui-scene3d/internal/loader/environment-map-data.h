@@ -47,8 +47,9 @@ public:
   /**
    * @brief Retrieves or creates the GPU cubemap texture on the main thread.
    *
-   * Validates that 6 cubemap faces with non-zero dimensions exist, uploads level 0 of each face,
-   * generates mipmaps, caches the resulting Texture handle, and returns it.
+   * Validates that 6 cubemap faces with non-zero dimensions exist, uploads all mipmap levels
+   * of each face, generates mipmaps when only a single uncompressed base level is provided,
+   * caches the resulting Texture handle, and returns it.
    *
    * @return Valid cubemap Texture handle, or an empty handle if the pixel data is invalid
    */

@@ -377,6 +377,9 @@ ADD_EXECUTABLE(tct-dali-ui-scene3d-core
 )
 CONFIGURE_UI_TEST_RUNNER(tct-dali-ui-scene3d-core
   gDaliUiScene3DTests dali-ui-scene3d-testcases.h scene3d)
+TARGET_COMPILE_DEFINITIONS(tct-dali-ui-scene3d-core PRIVATE
+  DALI_UI_SCENE3D_TEST_RESOURCE_DIR="${SCENE3D_TEST_DIR}/resources"
+)
 TARGET_LINK_LIBRARIES(tct-dali-ui-scene3d-core PRIVATE dali3-ui-scene3d::dali3-ui-scene3d)
 
 FUNCTION(ADD_UI_TEST_ADDON ADDON_TARGET TEST_TARGET TEST_SOURCE ADDON_DIRECTORY)

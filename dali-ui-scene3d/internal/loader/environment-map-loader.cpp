@@ -29,6 +29,10 @@
 #include <cmath>
 #include <cstring>
 
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/loader/ktx-loader.h>
+#include <dali-ui-scene3d/internal/loader/utils.h>
+
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
 namespace
@@ -306,9 +310,16 @@ bool ConvertEquirectangularToCubemap(const uint8_t*      sourceBuffer,
 
 bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData& outData)
 {
+  outData.mPixelData.Clear();
+
   if(environmentMapUrl.empty())
   {
     return false;
+  }
+
+  if(GetLowercaseExtension(environmentMapUrl) == ".ktx")
+  {
+    return LoadKtxData(environmentMapUrl, outData);
   }
 
   Dali::PixelBuffer pixelBuffer = Dali::LoadImageFromFile(Dali::Integration::ToDaliStringView(environmentMapUrl));

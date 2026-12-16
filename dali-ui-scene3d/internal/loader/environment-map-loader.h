@@ -30,7 +30,8 @@ namespace DALI_NAMESPACE::Ui::Scene3D::Loader
  * @brief Decodes an environment map image file on CPU into 6 cubemap faces.
  *
  * Worker-thread safe; performs no GPU/Texture operations.
- * Supports 4:3 horizontal cross, 6:1 horizontal array, 3:4 vertical cross,
+ * Supports KTX (.ktx) cubemaps with pre-filtered mipmap chains, as well as
+ * 4:3 horizontal cross, 6:1 horizontal array, 3:4 vertical cross,
  * 1:6 vertical array, and 2:1 equirectangular projections (auto-detected by aspect ratio).
  *
  * @param[in] environmentMapUrl File path to the environment map image
