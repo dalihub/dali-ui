@@ -22,7 +22,9 @@
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/math/math-utils.h>
 
+#include <locale>
 #include <mutex>
+#include <sstream>
 #include <utility>
 
 // INTERNAL INCLUDES
@@ -63,9 +65,15 @@ AsyncTextManager::AsyncTextManager()
   mWaitingTasks(),
   mRunningTasks()
 {
-  // Check environment variable for DALI_TEXT_NUMBER_OF_ASYNC_TEXT_LOADER
-  auto numberOfLoaderString = Dali::EnvironmentVariable::GetEnvironmentVariable(DALI_TEXT_NUMBER_OF_ASYNC_TEXT_LOADER);
-  int  numberOfLoader       = numberOfLoaderString ? std::atoi(numberOfLoaderString) : DEFAULT_NUMBER_OF_LOADER;
+  int numberOfLoader = DEFAULT_NUMBER_OF_LOADER;
+  if(const char* loaderCount = Dali::EnvironmentVariable::GetEnvironmentVariable(DALI_TEXT_NUMBER_OF_ASYNC_TEXT_LOADER))
+  {
+    std::istringstream input(loaderCount);
+    input.imbue(std::locale::classic());
+    numberOfLoader = 0;
+    // Integer extraction saturates out-of-range input before the loader limits are applied.
+    input >> numberOfLoader;
+  }
 
   numberOfLoader = Dali::Clamp(numberOfLoader, MINIMUM_NUMBER_OF_LOADER, MAXIMUM_NUMBER_OF_LOADER);
   DALI_LOG_RELEASE_INFO("Number of async text loaders:%d\n", numberOfLoader);
