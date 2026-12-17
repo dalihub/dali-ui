@@ -35,7 +35,7 @@ class WebProfileImpl;
 namespace Extension
 {
 /**
- * @brief An immutable snapshot of an interrupted request.
+ * @brief A read-only snapshot of an interrupted request.
  *
  * Copy the callback argument to retain its information after the callback returns.
  * @SINCE_3_0.3
