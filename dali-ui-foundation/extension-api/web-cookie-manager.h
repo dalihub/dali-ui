@@ -40,7 +40,7 @@ using CookieChangedSignalType = Dali::Signal<void()>;
 /**
  * @brief Sets the directory for persistent storage of non-session cookies in SQLite.
  *
- * Incognito profiles ignore the request.
+ * Call on the DALi event thread. Incognito profiles ignore the request.
  * Logs an error and does nothing when the profile has been destroyed or
  * the cookie store is unavailable.
  * @SINCE_3_0.3
@@ -53,7 +53,8 @@ DALI_UI_API void SetPersistentStorage(Ui::WebCookieManager manager, const Dali::
 /**
  * @brief Returns the signal emitted when this profile's cookies change.
  *
- * The signal is emitted asynchronously. Multiple pending
+ * Access the signal and manage its connections on the DALi event thread.
+ * The signal is emitted asynchronously on that thread. Multiple pending
  * changes may be delivered as one notification. The signal carries no
  * cookie identity or change type.
  *

@@ -44,7 +44,6 @@ namespace Extension
  * when the interception callback returns. Releasing the last retained copy
  * without responding sends an empty HTTP 503 response, or finishes an active
  * chunked response.
- * A value can be used, copied, and released on any thread, except Ignore().
  * @SINCE_3_0.3
  * @supported TIZEN_CHROMIUM
  */
@@ -187,7 +186,8 @@ public:
   /**
    * @brief Submits a complete response.
    *
-   * The header and body buffers may be released or reused after this call returns.
+   * May be called from a worker thread. The header and body buffers may be
+   * released or reused after this call returns.
    *
    * A null body with nonzero length is rejected without ending response
    * handling. Corrected arguments may be retried while the request still
@@ -209,7 +209,8 @@ public:
   /**
    * @brief Responds with the complete body using the previously configured status and headers.
    *
-   * The body buffer may be released or reused after this call returns.
+   * May be called from a worker thread. The body buffer may be released or
+   * reused after this call returns.
    *
    * A null body with nonzero length is rejected without ending response
    * handling. Corrected arguments may be retried while the request still
@@ -229,7 +230,8 @@ public:
   /**
    * @brief Writes a response body chunk after the interception callback has returned.
    *
-   * The buffer may be released or reused after this call returns. Status and headers cannot be changed after the
+   * May be called from a worker thread. The buffer may be released or reused
+   * after this call returns. Status and headers cannot be changed after the
    * first nonempty chunk.
    * Invalid body/length combinations are rejected without ending response
    * handling. A failure while writing stops further

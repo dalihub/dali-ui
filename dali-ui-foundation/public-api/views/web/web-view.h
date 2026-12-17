@@ -1249,7 +1249,7 @@ public: // Additional APIs
   /**
    * @brief Replaces process-wide startup arguments before engine initialization begins.
    *
-   * Call after UiConfig::Apply(). Profile creation can
+   * Call on the DALi event thread after UiConfig::Apply(). Profile creation can
    * initialize the engine before any view exists. This call fixes the engine
    * type but does not start it.
    * argv[0] is the program name. argc == 0 clears settings and permits null argv.
@@ -1309,8 +1309,8 @@ public:
   /**
    * @brief Sets or replaces this view's synchronous response policy callback.
    *
-   * The callback is invoked synchronously when a response handling decision is
-   * requested. Which responses
+   * Call on the DALi event thread. The callback is invoked synchronously on that
+   * thread when a response handling decision is requested. Which responses
    * produce this callback depends on the web engine.
    * The decision is valid only during the callback. If the callback
    * leaves the response undecided, the engine applies its default policy.
@@ -1322,7 +1322,7 @@ public:
   void SetResponsePolicyCallback(ResponsePolicyCallback callback);
 
   /**
-   * @brief Returns the signal emitted for a web console message.
+   * @brief Returns the signal emitted on the DALi event thread for a web console message.
    *
    * Copy the message to retain it beyond the signal handler.
    * @SINCE_3_0.3

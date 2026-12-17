@@ -36,7 +36,7 @@ namespace WebProfile
 /**
  * @brief Creates a named profile with a native injected bundle.
  *
- * Call after application initialization and UiConfig::Apply().
+ * Call on the DALi event thread after application initialization and UiConfig::Apply().
  * Set the Tizen application ID with SetAppId() before loading content to start
  * the injected-bundle session. This extension depends on backend support.
  *
@@ -54,7 +54,8 @@ DALI_UI_API Ui::WebProfile New(const Dali::String& name, bool incognito, const D
  * @brief Sets the Tizen application ID before loading content.
  *
  * Required for injected-bundle session startup. Native application setup can
- * also affect process-wide state. This operation has no effect on unsupported backends or after context termination.
+ * also affect process-wide state. Call on the DALi event thread. This operation
+ * has no effect on unsupported backends or after context termination.
  *
  * @SINCE_3_0.3
  * @param[in] profile The profile to configure
@@ -67,7 +68,7 @@ DALI_UI_API void SetAppId(Ui::WebProfile profile, const Dali::String& appId);
 /**
  * @brief Sets the Tizen application version associated with a profile.
  *
- * Call after setting the application ID with SetAppId().
+ * Call on the DALi event thread after setting the application ID with SetAppId().
  *
  * @SINCE_3_0.3
  * @param[in] profile The profile to configure
@@ -82,7 +83,7 @@ DALI_UI_API bool SetAppVersion(Ui::WebProfile profile, const Dali::String& versi
  * @brief Adjusts the engine clock for the selected profile.
  * Chromium applies the offset to the browser process and forwards it to all
  * existing renderers. New renderers read their own profile's value.
- * Unsupported or terminated backends ignore the request.
+ * Call on the DALi event thread. Unsupported or terminated backends ignore the request.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
  * @param[in] offset Offset added to the current system time, in milliseconds
@@ -93,7 +94,7 @@ DALI_UI_API void SetTimeOffset(Ui::WebProfile profile, double offset);
 /**
  * @brief Sets the time-zone and daylight-saving offsets through the selected profile.
  * The change can affect the entire process. The backend may skip repeated values for this
- * profile and may ignore a request with both offsets zero.
+ * profile and may ignore a request with both offsets zero. Call on the DALi event thread.
  * Unsupported or terminated backends ignore the request.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
@@ -107,7 +108,8 @@ DALI_UI_API void SetTimeZoneOffset(Ui::WebProfile profile, double zoneOffset, do
  * @brief Enables or disables resource caching without clearing existing data.
  *
  * Returns false if the backend rejects the request or lacks result support.
- * After context termination, this operation returns false.
+ * Call on the DALi event thread. After context termination, this operation
+ * returns false.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
  * @param[in] enabled True to enable caching, false to disable it
@@ -123,7 +125,8 @@ DALI_UI_API bool SetCacheEnabled(Ui::WebProfile profile, bool enabled);
  * Chromium imports into a shared certificate database, so trust is not isolated
  * by profile. True reports request acceptance, not successful certificate import.
  * Returns false on rejection or unsupported operation.
- * After context termination, this operation returns false.
+ * Call on the DALi event thread. After context termination, this operation
+ * returns false.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
  * @param[in] path CA certificate file, directory, or colon-separated list of paths
@@ -136,7 +139,8 @@ DALI_UI_API bool SetCertificateFilePath(Ui::WebProfile profile, const Dali::Stri
  * @brief Requests deletion of all web storage belonging to this profile.
  *
  * True means request acceptance, not deletion completion. Returns false on rejection or unsupported operation.
- * After context termination, this operation returns false.
+ * Call on the DALi event thread. After context termination, this operation
+ * returns false.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
  * @return True if the deletion request is accepted, not necessarily completed; false on rejection, lack of support, or termination
@@ -148,7 +152,8 @@ DALI_UI_API bool DeleteAllWebStorage(Ui::WebProfile profile);
  * @brief Requests deletion of all IndexedDB data belonging to this profile.
  *
  * True means request acceptance, not deletion completion. Returns false on rejection or unsupported operation.
- * After context termination, this operation returns false.
+ * Call on the DALi event thread. After context termination, this operation
+ * returns false.
  * @SINCE_3_0.3
  * @param[in] profile An initialized profile
  * @return True if the deletion request is accepted, not necessarily completed; false on rejection, lack of support, or termination
@@ -159,7 +164,7 @@ DALI_UI_API bool DeleteAllWebIndexedDatabase(Ui::WebProfile profile);
 /**
  * @brief Requests the maximum refresh rate through this profile's context.
  *
- * Call before creating views that should use the cap.
+ * Call on the DALi event thread, before creating views that should use the cap.
  * The web engine implementation may apply this setting across contexts.
  * Rates outside 1 to 60 FPS are ignored, as are requests on unsupported
  * backends or after context termination.
@@ -173,7 +178,7 @@ DALI_UI_API void SetMaxRefreshRate(Ui::WebProfile profile, int32_t rate);
 /**
  * @brief Registers CORS-enabled URL schemes through this profile's context.
  *
- * Does nothing after context termination.
+ * Call on the DALi event thread. Does nothing after context termination.
  * The Chromium implementation stores the list process-wide; profile isolation
  * and immediate propagation to existing renderers are not guaranteed.
  * CORS registration does not register a request-interception callback.
@@ -187,7 +192,7 @@ DALI_UI_API void RegisterUrlSchemesAsCorsEnabled(Ui::WebProfile profile, const D
 /**
  * @brief Callback type for intercepted requests from this profile.
  *
- * Receives the intercepted request by value.
+ * Invoked on the engine IO thread with the intercepted request by value.
  * Copy the request to retain it for a later response.
  * @SINCE_3_0.3
  * @supported TIZEN_CHROMIUM
@@ -197,8 +202,8 @@ using RequestInterceptedCallback = Dali::Callback<void(Extension::WebRequest)>;
 /**
  * @brief Callback type for interrupted pending response handling.
  *
- * Receives the cancellation information by const reference.
- * Copy the information to retain it after the callback returns.
+ * Invoked on the engine IO thread with the cancellation information by const
+ * reference. Copy the information to retain it after the callback returns.
  * @SINCE_3_0.3
  * @supported TIZEN_CHROMIUM
  */
@@ -207,10 +212,10 @@ using RequestCancelledCallback = Dali::Callback<void(const Extension::WebRequest
 /**
  * @brief Sets the profile-wide asynchronous request handler.
  *
- * The callback is invoked on the engine IO thread. It must not synchronously
- * wait for UI work or access UI handles.
- * Call outside callbacks of this profile. Replacement or removal returns only
- * after the previous callback has finished and will not be invoked again.
+ * Call on the DALi event thread, outside callbacks of this profile.
+ * Replacement or removal returns only after the previous callback has finished
+ * and will not be invoked again. IO callbacks must not synchronously wait for
+ * UI work or access UI handles.
  * The callback receives a WebRequest value that can be copied and retained
  * for worker responses. Requests reported by the web engine are passed to the
  * callback without additional URL scheme restrictions.
@@ -228,9 +233,7 @@ DALI_UI_API bool SetRequestInterceptedCallback(Ui::WebProfile profile, RequestIn
 /**
  * @brief Sets the profile's pending-request cancellation observer.
  *
- * The callback is invoked on the engine IO thread. It must not synchronously
- * wait for UI work or access UI handles.
- * Same calling and removal restrictions as SetRequestInterceptedCallback().
+ * Same thread/removal restrictions as SetRequestInterceptedCallback().
  * Removing the observer does not affect outstanding requests; response writes
  * are still rejected when those requests end.
  * Notifications report interrupted pending response handling, without a reason
