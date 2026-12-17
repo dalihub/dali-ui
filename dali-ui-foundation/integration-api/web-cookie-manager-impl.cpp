@@ -17,8 +17,8 @@
 
 #include <dali-ui-foundation/integration-api/web-cookie-manager-impl.h>
 #include <dali-ui-foundation/integration-api/web-profile-impl.h>
-#include <dali/devel-api/adaptor-framework/event-thread-callback.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-cookie-manager.h>
+#include <dali/extension-api/adaptor-framework/event-thread-callback.h>
 #include <dali/integration-api/debug.h>
 #include <mutex>
 #include <utility>
@@ -57,8 +57,8 @@ WebCookieManagerImpl::WebCookieManagerImpl(const WebProfile& profile)
 
 struct WebCookieManagerImpl::WatchState
 {
-  std::mutex                           mutex;
-  std::unique_ptr<EventThreadCallback> trigger;
+  std::mutex                                            mutex;
+  std::unique_ptr<Dali::Extension::EventThreadCallback> trigger;
 };
 
 WebCookieManagerImpl::~WebCookieManagerImpl() = default;
@@ -68,7 +68,7 @@ void WebCookieManagerImpl::DetachFromProfile(Dali::WebEngineCookieManager* manag
   if(mWatch)
   {
     // A native notification can still hold the shared state after teardown.
-    std::unique_ptr<EventThreadCallback> trigger;
+    std::unique_ptr<Dali::Extension::EventThreadCallback> trigger;
     {
       std::lock_guard<std::mutex> lock(mWatch->mutex);
       trigger = std::move(mWatch->trigger);
@@ -95,7 +95,7 @@ Extension::WebCookieManager::CookieChangedSignalType& WebCookieManagerImpl::Cook
   {
     mCookieChangedSignal = std::make_unique<Extension::WebCookieManager::CookieChangedSignalType>();
     mWatch               = std::make_shared<WatchState>();
-    mWatch->trigger      = std::make_unique<EventThreadCallback>(MakeCallback(this, &WebCookieManagerImpl::EmitCookieChanged));
+    mWatch->trigger      = std::make_unique<Dali::Extension::EventThreadCallback>(Dali::Callback<void()>::New(this, &WebCookieManagerImpl::EmitCookieChanged));
     manager->ChangesWatch([watch = mWatch]()
     {
       std::lock_guard<std::mutex> lock(watch->mutex);
