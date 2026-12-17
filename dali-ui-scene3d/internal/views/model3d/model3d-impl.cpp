@@ -439,10 +439,6 @@ void Model3D::OnInitialize()
 {
   View3D::OnInitialize();
 
-  Actor self = Self();
-  self.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
-  self.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
-
   if(!mModelUrl.empty())
   {
     ModelCacheManager cacheManager = ModelCacheManager::Get();
@@ -577,7 +573,8 @@ void Model3D::InstantiateModelTree(const CachedModel& cachedModel)
   mModelRoot.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
   mModelRoot.SetProperty(Actor::Property::PIVOT, Vector3::ONE - mModelPivot);
 
-  Actor   self        = Self();
+  Actor self = Self();
+  self.SetProperty(Actor::Property::PIVOT, Vector3(mModelPivot.x, 1.0f - mModelPivot.y, mModelPivot.z));
   Vector3 currentSize = self.GetProperty<Vector3>(Actor::Property::SIZE);
   if(Dali::EqualsZero(currentSize.x) || Dali::EqualsZero(currentSize.y))
   {

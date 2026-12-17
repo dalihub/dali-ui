@@ -61,14 +61,14 @@ namespace
 constexpr const char* TRIANGLE_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
 constexpr const char* ANIMATED_TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/animated-triangle.glb";
 constexpr const char* PBR_FULL_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/pbr-full-material.glb";
-constexpr const char* QUAD_GLTF_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-textured-quad.gltf";
-constexpr const char* TEST_RESOURCE_DIR    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR;
-constexpr const char* CORRUPT_GLB_URL      = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/corrupt.glb";
-constexpr const char* MALFORMED_GLTF_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/malformed.gltf";
-constexpr const char* MISSING_BUFFER_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/missing-buffer.gltf";
-constexpr const char* UNSUPPORTED_OBJ_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/unsupported.obj";
-constexpr const char* NON_EXISTENT_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/non-existent.glb";
-constexpr const char* NON_EXISTENT_GLTF    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/non-existent.gltf";
+constexpr const char* QUAD_GLTF_URL             = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-textured-quad.gltf";
+constexpr const char* TEST_RESOURCE_DIR         = DALI_UI_SCENE3D_TEST_RESOURCE_DIR;
+constexpr const char* CORRUPT_GLB_URL           = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/corrupt.glb";
+constexpr const char* MALFORMED_GLTF_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/malformed.gltf";
+constexpr const char* MISSING_BUFFER_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/missing-buffer.gltf";
+constexpr const char* UNSUPPORTED_OBJ_URL       = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/unsupported.obj";
+constexpr const char* NON_EXISTENT_GLB_URL      = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/non-existent.glb";
+constexpr const char* NON_EXISTENT_GLTF         = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/non-existent.gltf";
 
 struct ReadySignalTracker
 {
@@ -167,6 +167,8 @@ int UtcDaliModel3DHandleOperationsAndEmptyModelP(void)
 
   ReadySignalTracker emptyTracker;
   Model3D            model = Model3D::New();
+  DALI_TEST_EQUALS(model.GetProperty<Vector3>(Actor::Property::PIVOT), Vector3(0.5f, 0.5f, 0.5f), TEST_LOCATION);
+  DALI_TEST_EQUALS(model.GetProperty<Vector3>(Actor::Property::PARENT_ORIGIN), Vector3(0.5f, 0.5f, 0.5f), TEST_LOCATION);
   model.ResourceReadySignal().Connect(&application, [&emptyTracker](Model3D readyModel, Model3D::ResourceStatus status)
   {
     ++emptyTracker.count;
@@ -282,6 +284,43 @@ int UtcDaliModel3DLoadGltfDefaultResourceDirP(void)
   ModelNode3D modelRoot = ModelNode3D::DownCast(model.GetChildAt(0u));
   DALI_TEST_CHECK(modelRoot);
   DALI_TEST_CHECK(modelRoot.GetChildCount() > 0u);
+  END_TEST;
+}
+
+int UtcDaliModel3DPivotReadyP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(QUAD_GLTF_URL);
+  DALI_TEST_EQUALS(model.GetProperty<Vector3>(Actor::Property::PIVOT), Vector3(0.5f, 0.5f, 0.5f), TEST_LOCATION);
+
+  Vector3 pivotInCallback     = Vector3::ZERO;
+  Vector3 rootPivotInCallback = Vector3::ZERO;
+  Vector3 rootSizeInCallback  = Vector3::ZERO;
+  bool    callbackCalled      = false;
+  model.ResourceReadySignal().Connect(&application, [&pivotInCallback, &rootPivotInCallback, &rootSizeInCallback, &callbackCalled](Model3D readyModel, Model3D::ResourceStatus status)
+  {
+    if(status == Model3D::ResourceStatus::READY)
+    {
+      callbackCalled      = true;
+      pivotInCallback     = readyModel.GetProperty<Vector3>(Actor::Property::PIVOT);
+      rootPivotInCallback = readyModel.GetChildAt(0u).GetProperty<Vector3>(Actor::Property::PIVOT);
+      rootSizeInCallback  = readyModel.GetChildAt(0u).GetProperty<Vector3>(Actor::Property::SIZE);
+    }
+  });
+  sceneView.AddView3D(model);
+
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_CHECK(callbackCalled);
+  DALI_TEST_CHECK(rootSizeInCallback.x > 0.0f);
+  DALI_TEST_CHECK(rootSizeInCallback.y > 0.0f);
+  DALI_TEST_CHECK(pivotInCallback.x != 0.5f);
+  DALI_TEST_EQUALS(pivotInCallback.x + rootPivotInCallback.x, 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(pivotInCallback.y, rootPivotInCallback.y, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(pivotInCallback.z + rootPivotInCallback.z, 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(model.GetProperty<Vector3>(Actor::Property::SIZE), rootSizeInCallback, 0.001f, TEST_LOCATION);
   END_TEST;
 }
 

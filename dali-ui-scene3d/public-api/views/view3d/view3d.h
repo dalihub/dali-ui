@@ -37,6 +37,7 @@ class View3D;
  * Detached 3D trees are allowed, but displaying a View3D tree requires a
  * SceneView ancestor. Coordinates and sizes are 3D values and do not
  * participate in Ui::View 2D layout.
+ * The default PIVOT and PARENT_ORIGIN are CENTER.
  *
  * @note Actor upcasts cannot be prohibited; the SceneView ancestor requirement
  *       is validated when the View3D is connected to the scene.

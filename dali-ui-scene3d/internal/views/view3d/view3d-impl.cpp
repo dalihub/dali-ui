@@ -40,7 +40,10 @@ DALI_TYPE_REGISTRATION_END()
 
 void View3D::Initialize()
 {
-  DevelActor::SetRelayoutEnabled(Self(), false);
+  Actor self = Self();
+  DevelActor::SetRelayoutEnabled(self, false);
+  self.SetParentOrigin(ParentOrigin::CENTER);
+  self.SetPivot(Pivot::CENTER);
   OnInitialize();
 }
 

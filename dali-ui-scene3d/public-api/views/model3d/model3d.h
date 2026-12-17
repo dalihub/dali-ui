@@ -39,6 +39,8 @@ class Model3D;
  * Model3D inherits from View3D and must be added to a SceneView hierarchy to be
  * displayed. When an explicit Size is set on Model3D, the loaded model is
  * uniformly scaled and centered to fit within that bounding size.
+ * After loading, Model3D automatically changes its PIVOT so the model's (0, 0, 0)
+ * point is the pivot. This happens before ResourceReadySignal callbacks are invoked.
  * @SINCE_3_0.4
  */
 class DALI_UI_SCENE3D_API Model3D : public View3D
@@ -162,6 +164,7 @@ public: // Resources
    *
    * The connected callback receives this Model3D handle and the terminal ResourceStatus
    * (ResourceStatus::READY on success, or ResourceStatus::FAILED on failure).
+   * On success, the model's PIVOT is updated before the callback.
    * An empty Model3D created via Model3D::New() or with an empty URL starts in
    * ResourceStatus::READY synchronously and does not emit this signal.
    *
