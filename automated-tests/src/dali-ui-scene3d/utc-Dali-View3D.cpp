@@ -16,6 +16,7 @@
  */
 
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
+#include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 #include <dali-ui-test-suite-utils.h>
@@ -76,7 +77,36 @@ int UtcDaliView3DTypeRegistryP(void)
   DALI_TEST_CHECK(typeInfo);
 
   BaseHandle handle = typeInfo.CreateInstance();
-  DALI_TEST_CHECK(!handle);
+  DALI_TEST_CHECK(View3D::DownCast(handle));
+  DALI_TEST_CHECK(!Camera3D::DownCast(handle));
+  END_TEST;
+}
+
+int UtcDaliView3DContainerP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  View3D            root      = View3D::New();
+  View3D            group     = View3D::New();
+  Camera3D          camera    = Camera3D::New();
+  Model3D           model     = Model3D::New();
+
+  DALI_TEST_CHECK(root);
+  DALI_TEST_CHECK(group);
+  DALI_TEST_EQUALS(root.GetProperty<Vector3>(Actor::Property::PIVOT), Vector3(0.5f, 0.5f, 0.5f), TEST_LOCATION);
+  DALI_TEST_EQUALS(root.GetProperty<Vector3>(Actor::Property::PARENT_ORIGIN), Vector3(0.5f, 0.5f, 0.5f), TEST_LOCATION);
+
+  application.GetWindow().Add(sceneView);
+  sceneView.AddView3D(root);
+  root.Add(group);
+  group.Add(camera);
+  group.Add(model);
+
+  DALI_TEST_EQUALS(root.GetChildCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(group.GetChildCount(), 2u, TEST_LOCATION);
+  DALI_TEST_CHECK(group.GetParent() == root);
+  DALI_TEST_CHECK(camera.GetParent() == group);
+  DALI_TEST_CHECK(model.GetParent() == group);
   END_TEST;
 }
 

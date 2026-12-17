@@ -32,6 +32,11 @@ class View3D : public CustomActorImpl, public ConnectionTracker
 {
 public:
   /**
+   * @copydoc Scene3D::View3D::New()
+   */
+  static Scene3D::View3D New();
+
+  /**
    * @brief Performs second-phase initialization after the CustomActor handle is created.
    */
   void Initialize();
