@@ -373,15 +373,16 @@ public:
   /**
    * @brief Populates @p textureSet with this material's active 2D textures and samplers in canonical PBR order.
    *
-   * When @p hasTexCoord is false, zero material 2D textures are bound and 0 is returned so IBL textures
-   * start at slot 0. Otherwise active textures are bound in order: BaseColor, MetallicRoughness, Normal,
-   * Occlusion, Emissive.
+   * When @p hasTexCoord is false, zero material 2D textures are bound and @p startSlot is returned so subsequent
+   * IBL textures start at @p startSlot. Otherwise active textures are bound starting at @p startSlot in order:
+   * BaseColor, MetallicRoughness, Normal, Occlusion, Emissive.
    *
    * @param[in,out] textureSet Destination Dali::TextureSet
    * @param[in] hasTexCoord Whether the target geometry provides texture coordinates
-   * @return Number of texture slots bound (base slot index for subsequent IBL textures)
+   * @param[in] startSlot Starting texture slot index (0 when no vertex textures precede material textures)
+   * @return Next free texture slot index (base slot index for subsequent IBL textures)
    */
-  uint32_t PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord = true) const;
+  uint32_t PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord = true, uint32_t startSlot = 0u) const;
 
   /**
    * @brief Creates a Dali::TextureSet configured with this material's textures and samplers.

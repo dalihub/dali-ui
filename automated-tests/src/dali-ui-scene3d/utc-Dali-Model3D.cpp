@@ -41,7 +41,13 @@
 #include <dali/public-api/rendering/vertex-buffer.h>
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <string>
 #include <utility>
+#include <vector>
 
 using namespace Dali;
 using namespace Dali::Ui::Scene3D;
@@ -62,6 +68,7 @@ constexpr const char* TRIANGLE_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_
 constexpr const char* ANIMATED_TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/animated-triangle.glb";
 constexpr const char* PBR_FULL_GLB_URL          = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/pbr-full-material.glb";
 constexpr const char* QUAD_GLTF_URL             = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-textured-quad.gltf";
+constexpr const char* SKINNED_MORPH_GLTF_URL    = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/skinned-morph-quantized.gltf";
 constexpr const char* TEST_RESOURCE_DIR         = DALI_UI_SCENE3D_TEST_RESOURCE_DIR;
 constexpr const char* CORRUPT_GLB_URL           = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/corrupt.glb";
 constexpr const char* MALFORMED_GLTF_URL        = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/malformed.gltf";
@@ -156,6 +163,95 @@ Texture CreateSolid2x2Texture(uint8_t r, uint8_t g, uint8_t b, uint8_t a)
   Texture   texture   = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, 2u, 2u);
   texture.Upload(pixelData);
   return texture;
+}
+
+class BinaryChunkBuilder
+{
+public:
+  uint32_t AppendBytes(const void* src, size_t byteLen, size_t align = 4u)
+  {
+    while(mBytes.size() % align != 0u)
+    {
+      mBytes.push_back(0u);
+    }
+    const uint32_t offset = static_cast<uint32_t>(mBytes.size());
+    const auto*    ptr    = static_cast<const uint8_t*>(src);
+    mBytes.insert(mBytes.end(), ptr, ptr + byteLen);
+    return offset;
+  }
+
+  const std::vector<uint8_t>& Finalize()
+  {
+    while(mBytes.size() % 4u != 0u)
+    {
+      mBytes.push_back(0u);
+    }
+    return mBytes;
+  }
+
+private:
+  std::vector<uint8_t> mBytes;
+};
+
+void WriteSyntheticGlb(const std::string& path, std::string jsonChunk, const std::vector<uint8_t>& binChunk)
+{
+  while(jsonChunk.size() % 4u != 0u)
+  {
+    jsonChunk.push_back(' ');
+  }
+
+  std::vector<uint8_t> glb;
+  auto                 appendU32 = [&glb](uint32_t v)
+  {
+    const uint8_t b[4] = {
+      static_cast<uint8_t>(v & 0xFFu),
+      static_cast<uint8_t>((v >> 8u) & 0xFFu),
+      static_cast<uint8_t>((v >> 16u) & 0xFFu),
+      static_cast<uint8_t>((v >> 24u) & 0xFFu)};
+    glb.insert(glb.end(), b, b + 4);
+  };
+
+  const uint32_t binHeaderAndData = binChunk.empty() ? 0u : (8u + static_cast<uint32_t>(binChunk.size()));
+  const uint32_t totalLen         = 12u + 8u + static_cast<uint32_t>(jsonChunk.size()) + binHeaderAndData;
+
+  appendU32(0x46546C67u);
+  appendU32(2u);
+  appendU32(totalLen);
+  appendU32(static_cast<uint32_t>(jsonChunk.size()));
+  appendU32(0x4E4F534Au);
+  glb.insert(glb.end(), jsonChunk.begin(), jsonChunk.end());
+
+  if(!binChunk.empty())
+  {
+    appendU32(static_cast<uint32_t>(binChunk.size()));
+    appendU32(0x004E4942u);
+    glb.insert(glb.end(), binChunk.begin(), binChunk.end());
+  }
+
+  std::ofstream out(path, std::ios::binary | std::ios::trunc);
+  out.write(reinterpret_cast<const char*>(glb.data()), static_cast<std::streamsize>(glb.size()));
+}
+
+ModelNode3D FindNodeByName(Actor root, const Dali::String& targetName)
+{
+  if(!root)
+  {
+    return ModelNode3D();
+  }
+  if(root.GetProperty<Dali::String>(Actor::Property::NAME) == targetName)
+  {
+    return ModelNode3D::DownCast(root);
+  }
+  const uint32_t count = root.GetChildCount();
+  for(uint32_t i = 0u; i < count; ++i)
+  {
+    ModelNode3D found = FindNodeByName(root.GetChildAt(i), targetName);
+    if(found)
+    {
+      return found;
+    }
+  }
+  return ModelNode3D();
 }
 } // namespace
 
@@ -801,5 +897,328 @@ int UtcDaliModel3DAnimationLoadingAndLookupP(void)
   DALI_TEST_ASSERTION((void)uninitialized.GetAnimation(0u), "Model3D handle is empty");
   DALI_TEST_ASSERTION((void)uninitialized.GetAnimation("MoveAndRotate"), "Model3D handle is empty");
   DALI_TEST_ASSERTION((void)uninitialized.GetAnimationName(0u), "Model3D handle is empty");
+  END_TEST;
+}
+
+int UtcDaliModel3DSkeletalSkinningAndJointAnimationP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  sceneView.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
+  application.GetWindow().Add(sceneView);
+
+  const Vector3  positions[3] = {Vector3(-1.0f, 0.0f, 0.0f), Vector3(1.0f, 0.0f, 0.0f), Vector3(0.0f, 2.0f, 0.0f)};
+  const Vector3  normals[3]   = {Vector3(0.0f, 0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f)};
+  const Vector4  tangents[3]  = {Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f)};
+  const Vector2  uvs[3]       = {Vector2(0.0f, 0.0f), Vector2(1.0f, 0.0f), Vector2(0.5f, 1.0f)};
+  const uint8_t  joints0[12]  = {0u, 1u, 0u, 0u, 1u, 0u, 0u, 0u, 0u, 1u, 0u, 0u};
+  const uint8_t  weights0[12] = {255u, 0u, 0u, 0u, 128u, 127u, 0u, 0u, 0u, 255u, 0u, 0u};
+  const uint16_t joints1[12]  = {0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u};
+  const float    weights1[12] = {0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+  const float    ibms[32]     = {
+    1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f,
+    1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, -1.0f, 0.0f, 0.0f, 1.0f};
+  const float   animTimes[2] = {0.0f, 1.0f};
+  const Vector3 animTrans[2] = {Vector3(1.0f, 0.0f, 0.0f), Vector3(5.0f, 3.0f, 0.0f)};
+
+  BinaryChunkBuilder bin;
+  const uint32_t     posOff   = bin.AppendBytes(positions, sizeof(positions));
+  const uint32_t     normOff  = bin.AppendBytes(normals, sizeof(normals));
+  const uint32_t     tanOff   = bin.AppendBytes(tangents, sizeof(tangents));
+  const uint32_t     uvOff    = bin.AppendBytes(uvs, sizeof(uvs));
+  const uint32_t     j0Off    = bin.AppendBytes(joints0, sizeof(joints0));
+  const uint32_t     w0Off    = bin.AppendBytes(weights0, sizeof(weights0));
+  const uint32_t     j1Off    = bin.AppendBytes(joints1, sizeof(joints1));
+  const uint32_t     w1Off    = bin.AppendBytes(weights1, sizeof(weights1));
+  const uint32_t     ibmOff   = bin.AppendBytes(ibms, sizeof(ibms));
+  const uint32_t     timeOff  = bin.AppendBytes(animTimes, sizeof(animTimes));
+  const uint32_t     transOff = bin.AppendBytes(animTrans, sizeof(animTrans));
+  const auto&        binBytes = bin.Finalize();
+
+  const std::string json =
+    R"({"asset":{"version":"2.0"},"buffers":[{"byteLength":)" + std::to_string(binBytes.size()) + R"(}],)"
+                                                                                                  R"("bufferViews":[)"
+                                                                                                  R"({"buffer":0,"byteOffset":)" +
+    std::to_string(posOff) + R"(,"byteLength":36},)"
+                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(normOff) + R"(,"byteLength":36},)"
+                              R"({"buffer":0,"byteOffset":)" +
+    std::to_string(tanOff) + R"(,"byteLength":48},)"
+                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(uvOff) + R"(,"byteLength":24},)"
+                            R"({"buffer":0,"byteOffset":)" +
+    std::to_string(j0Off) + R"(,"byteLength":12},)"
+                            R"({"buffer":0,"byteOffset":)" +
+    std::to_string(w0Off) + R"(,"byteLength":12},)"
+                            R"({"buffer":0,"byteOffset":)" +
+    std::to_string(j1Off) + R"(,"byteLength":24},)"
+                            R"({"buffer":0,"byteOffset":)" +
+    std::to_string(w1Off) + R"(,"byteLength":48},)"
+                            R"({"buffer":0,"byteOffset":)" +
+    std::to_string(ibmOff) + R"(,"byteLength":128},)"
+                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(timeOff) + R"(,"byteLength":8},)"
+                              R"({"buffer":0,"byteOffset":)" +
+    std::to_string(transOff) + R"(,"byteLength":24}],)"
+                               R"("accessors":[)"
+                               R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"bufferView":2,"componentType":5126,"count":3,"type":"VEC4"},)"
+                               R"({"bufferView":3,"componentType":5126,"count":3,"type":"VEC2"},)"
+                               R"({"bufferView":4,"componentType":5121,"count":3,"type":"VEC4"},)"
+                               R"({"bufferView":5,"componentType":5121,"count":3,"type":"VEC4","normalized":true},)"
+                               R"({"bufferView":6,"componentType":5123,"count":3,"type":"VEC4"},)"
+                               R"({"bufferView":7,"componentType":5126,"count":3,"type":"VEC4"},)"
+                               R"({"bufferView":8,"componentType":5126,"count":2,"type":"MAT4"},)"
+                               R"({"bufferView":9,"componentType":5126,"count":2,"type":"SCALAR"},)"
+                               R"({"bufferView":10,"componentType":5126,"count":2,"type":"VEC3"}],)"
+                               R"("meshes":[)"
+                               R"({"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2,"TEXCOORD_0":3,"JOINTS_0":4,"WEIGHTS_0":5,"JOINTS_1":6,"WEIGHTS_1":7}}]},)"
+                               R"({"primitives":[{"attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2,"TEXCOORD_0":3,"JOINTS_0":4,"WEIGHTS_0":5}}]}],)"
+                               R"("nodes":[)"
+                               R"({"name":"MultiJointMesh","mesh":0,"skin":0},)"
+                               R"({"name":"SingleJointMesh","mesh":1,"skin":0},)"
+                               R"({"name":"RootJoint","children":[3]},)"
+                               R"({"name":"ChildJoint","translation":[1.0,0.0,0.0]}],)"
+                               R"("skins":[{"inverseBindMatrices":8,"skeleton":2,"joints":[2,3]}],)"
+                               R"("animations":[{"name":"JointMove","samplers":[{"input":9,"interpolation":"LINEAR","output":10}],"channels":[{"sampler":0,"target":{"node":3,"path":"translation"}}]}],)"
+                               R"("scene":0,"scenes":[{"nodes":[0,1,2]}]})";
+
+  const std::string tmpSkinGlb = (std::filesystem::temp_directory_path() / "dali_scene3d_utc_skinning.glb").string();
+  WriteSyntheticGlb(tmpSkinGlb, json, binBytes);
+
+  Model3D model = Model3D::New(tmpSkinGlb.c_str());
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+
+  ModelNode3D multiNode  = FindNodeByName(model, "MultiJointMesh");
+  ModelNode3D singleNode = FindNodeByName(model, "SingleJointMesh");
+  DALI_TEST_CHECK(multiNode);
+  DALI_TEST_CHECK(singleNode);
+  DALI_TEST_EQUALS(multiNode.GetRendererCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(singleNode.GetRendererCount(), 1u, TEST_LOCATION);
+
+  Renderer multiRenderer  = multiNode.GetRendererAt(0u);
+  Renderer singleRenderer = singleNode.GetRendererAt(0u);
+  DALI_TEST_CHECK(multiRenderer);
+  DALI_TEST_CHECK(singleRenderer);
+  // Multi-set skinning (JOINTS_0..1 / WEIGHTS_0..1) produces a distinct shader from single-set skinning.
+  DALI_TEST_CHECK(multiRenderer.GetShader() != singleRenderer.GetShader());
+
+  Property::Index bone0Idx = multiRenderer.GetPropertyIndex("uBone[0]");
+  Property::Index bone1Idx = multiRenderer.GetPropertyIndex("uBone[1]");
+  DALI_TEST_CHECK(bone0Idx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(bone1Idx != Property::INVALID_INDEX);
+
+  application.SendNotification();
+  application.Render(0);
+  const Matrix bone1Start = multiRenderer.GetCurrentProperty<Matrix>(bone1Idx);
+
+  Animation jointAnim = model.GetAnimation("JointMove");
+  DALI_TEST_CHECK(jointAnim);
+  jointAnim.Play();
+  application.SendNotification();
+  application.Render(0);
+  application.Render(1000);
+  application.SendNotification();
+
+  const Matrix bone1End = multiRenderer.GetCurrentProperty<Matrix>(bone1Idx);
+  DALI_TEST_CHECK(bone1End != bone1Start);
+  DALI_TEST_CHECK(std::abs(bone1End.GetTranslation3().x - bone1Start.GetTranslation3().x) > 0.5f);
+
+  std::remove(tmpSkinGlb.c_str());
+  END_TEST;
+}
+
+int UtcDaliModel3DMorphTargetsDenseSparseAndWeightAnimationP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  sceneView.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
+  application.GetWindow().Add(sceneView);
+
+  const Vector3  positions[3]     = {Vector3(-1.0f, -1.0f, 0.0f), Vector3(1.0f, -1.0f, 0.0f), Vector3(0.0f, 1.0f, 0.0f)};
+  const Vector3  normals[3]       = {Vector3(0.0f, 0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f), Vector3(0.0f, 0.0f, 1.0f)};
+  const Vector4  tangents[3]      = {Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f), Vector4(1.0f, 0.0f, 0.0f, 1.0f)};
+  const Vector3  deltaPos0[3]     = {Vector3::ZERO, Vector3::ZERO, Vector3(0.0f, 1.5f, 0.0f)};
+  const int8_t   deltaNorm0[9]    = {0, 0, 0, 0, 0, 0, 0, 127, 0};
+  const Vector3  deltaTan0[3]     = {Vector3::ZERO, Vector3::ZERO, Vector3(0.0f, 0.5f, 0.0f)};
+  const uint16_t sparseIndices[1] = {2u};
+  const Vector3  sparseValues[1]  = {Vector3(2.0f, 0.0f, 0.0f)};
+  const float    animTimes[2]     = {0.0f, 1.0f};
+  const float    weightsLinear[4] = {0.0f, 1.0f, 1.0f, 0.2f};
+  const float    weightsStep[4]   = {0.3f, 0.7f, 0.9f, 0.1f};
+
+  BinaryChunkBuilder bin;
+  const uint32_t     posOff    = bin.AppendBytes(positions, sizeof(positions));
+  const uint32_t     normOff   = bin.AppendBytes(normals, sizeof(normals));
+  const uint32_t     tanOff    = bin.AppendBytes(tangents, sizeof(tangents));
+  const uint32_t     dPos0Off  = bin.AppendBytes(deltaPos0, sizeof(deltaPos0));
+  const uint32_t     dNorm0Off = bin.AppendBytes(deltaNorm0, sizeof(deltaNorm0));
+  const uint32_t     dTan0Off  = bin.AppendBytes(deltaTan0, sizeof(deltaTan0));
+  const uint32_t     spIdxOff  = bin.AppendBytes(sparseIndices, sizeof(sparseIndices));
+  const uint32_t     spValOff  = bin.AppendBytes(sparseValues, sizeof(sparseValues));
+  const uint32_t     timeOff   = bin.AppendBytes(animTimes, sizeof(animTimes));
+  const uint32_t     wLinOff   = bin.AppendBytes(weightsLinear, sizeof(weightsLinear));
+  const uint32_t     wStepOff  = bin.AppendBytes(weightsStep, sizeof(weightsStep));
+  const auto&        binBytes  = bin.Finalize();
+
+  const std::string json =
+    R"({"asset":{"version":"2.0"},"extensionsUsed":["KHR_mesh_quantization"],"buffers":[{"byteLength":)" + std::to_string(binBytes.size()) + R"(}],)"
+                                                                                                                                             R"("bufferViews":[)"
+                                                                                                                                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(posOff) + R"(,"byteLength":36},)"
+                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(normOff) + R"(,"byteLength":36},)"
+                              R"({"buffer":0,"byteOffset":)" +
+    std::to_string(tanOff) + R"(,"byteLength":48},)"
+                             R"({"buffer":0,"byteOffset":)" +
+    std::to_string(dPos0Off) + R"(,"byteLength":36},)"
+                               R"({"buffer":0,"byteOffset":)" +
+    std::to_string(dNorm0Off) + R"(,"byteLength":9},)"
+                                R"({"buffer":0,"byteOffset":)" +
+    std::to_string(dTan0Off) + R"(,"byteLength":36},)"
+                               R"({"buffer":0,"byteOffset":)" +
+    std::to_string(spIdxOff) + R"(,"byteLength":2},)"
+                               R"({"buffer":0,"byteOffset":)" +
+    std::to_string(spValOff) + R"(,"byteLength":12},)"
+                               R"({"buffer":0,"byteOffset":)" +
+    std::to_string(timeOff) + R"(,"byteLength":8},)"
+                              R"({"buffer":0,"byteOffset":)" +
+    std::to_string(wLinOff) + R"(,"byteLength":16},)"
+                              R"({"buffer":0,"byteOffset":)" +
+    std::to_string(wStepOff) + R"(,"byteLength":16}],)"
+                               R"("accessors":[)"
+                               R"({"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"bufferView":1,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"bufferView":2,"componentType":5126,"count":3,"type":"VEC4"},)"
+                               R"({"bufferView":3,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"bufferView":4,"componentType":5120,"count":3,"type":"VEC3","normalized":true},)"
+                               R"({"bufferView":5,"componentType":5126,"count":3,"type":"VEC3"},)"
+                               R"({"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":1,"indices":{"bufferView":6,"componentType":5123},"values":{"bufferView":7}}},)"
+                               R"({"bufferView":8,"componentType":5126,"count":2,"type":"SCALAR"},)"
+                               R"({"bufferView":9,"componentType":5126,"count":4,"type":"SCALAR"},)"
+                               R"({"bufferView":10,"componentType":5126,"count":4,"type":"SCALAR"}],)"
+                               R"("meshes":[{"weights":[0.25,0.5],"extras":{"targetNames":["Smile","SparseShift"]},"primitives":[{)"
+                               R"("attributes":{"POSITION":0,"NORMAL":1,"TANGENT":2},)"
+                               R"("targets":[{"POSITION":3,"NORMAL":4,"TANGENT":5},{"POSITION":6}]}]}],)"
+                               R"("nodes":[{"name":"MorphMeshNode","mesh":0,"weights":[0.1,0.8]}],)"
+                               R"("animations":[)"
+                               R"({"name":"MorphLinear","samplers":[{"input":7,"interpolation":"LINEAR","output":8}],"channels":[{"sampler":0,"target":{"node":0,"path":"weights"}}]},)"
+                               R"({"name":"MorphStep","samplers":[{"input":7,"interpolation":"STEP","output":9}],"channels":[{"sampler":0,"target":{"node":0,"path":"weights"}}]}],)"
+                               R"("scene":0,"scenes":[{"nodes":[0]}]})";
+
+  const std::string tmpMorphGlb = (std::filesystem::temp_directory_path() / "dali_scene3d_utc_morph.glb").string();
+  WriteSyntheticGlb(tmpMorphGlb, json, binBytes);
+
+  Model3D model = Model3D::New(tmpMorphGlb.c_str());
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+
+  ModelNode3D morphNode = FindNodeByName(model, "MorphMeshNode");
+  DALI_TEST_CHECK(morphNode);
+
+  // Node weights [0.1, 0.8] override mesh weights [0.25, 0.5]
+  Property::Index w0Idx = morphNode.GetPropertyIndex("uBlendShapeWeight[0]");
+  Property::Index w1Idx = morphNode.GetPropertyIndex("uBlendShapeWeight[1]");
+  DALI_TEST_CHECK(w0Idx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(w1Idx != Property::INVALID_INDEX);
+  DALI_TEST_EQUALS(morphNode.GetProperty<float>(w0Idx), 0.1f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphNode.GetProperty<float>(w1Idx), 0.8f, 0.001f, TEST_LOCATION);
+
+  DALI_TEST_EQUALS(morphNode.GetRendererCount(), 1u, TEST_LOCATION);
+  Renderer renderer = morphNode.GetRendererAt(0u);
+  DALI_TEST_CHECK(renderer);
+
+  Property::Index numShapesIdx = renderer.GetPropertyIndex("uNumberOfBlendShapes");
+  Property::Index compSizeIdx  = renderer.GetPropertyIndex("uBlendShapeComponentSize");
+  Property::Index unnormIdx    = renderer.GetPropertyIndex("uBlendShapeUnnormalizeFactor");
+  Property::Index compMaskIdx  = renderer.GetPropertyIndex("blendShapeComponents");
+  DALI_TEST_CHECK(numShapesIdx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(compSizeIdx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(unnormIdx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(compMaskIdx != Property::INVALID_INDEX);
+  DALI_TEST_EQUALS(renderer.GetProperty<int32_t>(numShapesIdx), 2, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetProperty<int32_t>(compSizeIdx), 3, TEST_LOCATION);
+  // Sparse target 1 has max delta 2.0 (> dense target 0 max delta 1.5), so unnormalizeFactor = 2.0 * 2.0 = 4.0f
+  DALI_TEST_EQUALS(renderer.GetProperty<float>(unnormIdx), 4.0f, 0.01f, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetProperty<int32_t>(compMaskIdx), 7, TEST_LOCATION);
+
+  // sBlendShapeGeometry is bound at TextureSet slot 0 ahead of the 3 IBL textures
+  TextureSet texSet = renderer.GetTextures();
+  DALI_TEST_CHECK(texSet);
+  DALI_TEST_EQUALS(texSet.GetTextureCount(), 4u, TEST_LOCATION);
+  DALI_TEST_CHECK(texSet.GetTexture(0u));
+
+  // Verify LINEAR weights animation
+  Animation linearAnim = model.GetAnimation("MorphLinear");
+  DALI_TEST_CHECK(linearAnim);
+  linearAnim.Play();
+  application.SendNotification();
+  application.Render(0);
+  application.Render(500);
+  application.SendNotification();
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w0Idx), 0.5f, 0.05f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w1Idx), 0.6f, 0.05f, TEST_LOCATION);
+
+  application.Render(500);
+  application.SendNotification();
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w0Idx), 1.0f, 0.05f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w1Idx), 0.2f, 0.05f, TEST_LOCATION);
+
+  // Verify STEP weights animation
+  Animation stepAnim = model.GetAnimation("MorphStep");
+  DALI_TEST_CHECK(stepAnim);
+  stepAnim.Play();
+  application.SendNotification();
+  application.Render(0);
+  application.Render(500);
+  application.SendNotification();
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w0Idx), 0.3f, 0.05f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w1Idx), 0.7f, 0.05f, TEST_LOCATION);
+
+  application.Render(500);
+  application.SendNotification();
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w0Idx), 0.9f, 0.05f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphNode.GetCurrentProperty<float>(w1Idx), 0.1f, 0.05f, TEST_LOCATION);
+
+  std::remove(tmpMorphGlb.c_str());
+  END_TEST;
+}
+
+int UtcDaliModel3DQuantizedSkinnedMorphGltfP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  sceneView.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(SKINNED_MORPH_GLTF_URL, TEST_RESOURCE_DIR);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpAsyncLoad(application, 1));
+  DALI_TEST_EQUALS(model.GetResourceStatus(), Model3D::ResourceStatus::READY, TEST_LOCATION);
+
+  ModelNode3D morphSkinnedNode = FindNodeByName(model, "QuantMorphSkinnedNode");
+  DALI_TEST_CHECK(morphSkinnedNode);
+  DALI_TEST_EQUALS(morphSkinnedNode.GetRendererCount(), 2u, TEST_LOCATION);
+
+  Property::Index w0Idx = morphSkinnedNode.GetPropertyIndex("uBlendShapeWeight[0]");
+  Property::Index w1Idx = morphSkinnedNode.GetPropertyIndex("uBlendShapeWeight[1]");
+  DALI_TEST_CHECK(w0Idx != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(w1Idx != Property::INVALID_INDEX);
+  DALI_TEST_EQUALS(morphSkinnedNode.GetProperty<float>(w0Idx), 0.25f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(morphSkinnedNode.GetProperty<float>(w1Idx), 0.5f, 0.001f, TEST_LOCATION);
+
+  Animation anim = model.GetAnimation("QuantizedSparseClip");
+  DALI_TEST_CHECK(anim);
+  anim.Play();
+  application.SendNotification();
+  application.Render(0);
+  application.Render(1000);
+  application.SendNotification();
+
+  DALI_TEST_EQUALS(morphSkinnedNode.GetCurrentProperty<float>(w0Idx), 1.0f, 0.05f, TEST_LOCATION);
   END_TEST;
 }

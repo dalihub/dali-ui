@@ -22,12 +22,17 @@
 #include <dali/integration-api/debug.h>
 #include <dali/integration-api/string-utils.h>
 #include <dali/public-api/common/dali-utility.h>
+#include <dali/public-api/images/pixel.h>
+#include <dali/public-api/math/math-utils.h>
 #include <dali/public-api/object/property-map.h>
+#include <dali/public-api/rendering/texture.h>
 #include <dali/public-api/rendering/vertex-buffer.h>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <limits>
 #include <locale>
+#include <memory>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
@@ -201,8 +206,90 @@ void ClampToAccessorBounds(const MeshDefinition::Accessor& accessor, float normS
   }
 }
 
+bool DecodeRawToFloatBytes(MeshDefinition::ComponentStorage storage,
+                           const std::vector<uint8_t>&      rawBytes,
+                           size_t                           totalScalars,
+                           bool                             normalized,
+                           std::vector<uint8_t>&            outFloatBytes,
+                           float&                           outNormScale)
+{
+  outNormScale = 1.0f;
+  switch(storage)
+  {
+    case MeshDefinition::ComponentStorage::FLOAT:
+      outFloatBytes = rawBytes;
+      return true;
+    case MeshDefinition::ComponentStorage::S8:
+      outNormScale = ConvertIntegersToFloatBytes<int8_t>(rawBytes, totalScalars, normalized, outFloatBytes);
+      return true;
+    case MeshDefinition::ComponentStorage::U8:
+      outNormScale = ConvertIntegersToFloatBytes<uint8_t>(rawBytes, totalScalars, normalized, outFloatBytes);
+      return true;
+    case MeshDefinition::ComponentStorage::S16:
+      outNormScale = ConvertIntegersToFloatBytes<int16_t>(rawBytes, totalScalars, normalized, outFloatBytes);
+      return true;
+    case MeshDefinition::ComponentStorage::U16:
+      outNormScale = ConvertIntegersToFloatBytes<uint16_t>(rawBytes, totalScalars, normalized, outFloatBytes);
+      return true;
+    case MeshDefinition::ComponentStorage::U32:
+      return false;
+  }
+  return false;
+}
+
+bool DecodeSparseIndices(const MeshDefinition::SparseAccessor& sparse,
+                         std::vector<BufferDefinition>&        buffers,
+                         std::vector<uint32_t>&                outIndices)
+{
+  if(sparse.mIndicesBufferIdx >= buffers.size() || !buffers[sparse.mIndicesBufferIdx].IsAvailable())
+  {
+    return false;
+  }
+  const uint32_t       idxBytes = GetComponentByteSize(sparse.mIndicesStorage);
+  std::vector<uint8_t> rawIdxBytes;
+  if(!ReadStridedElements(buffers[sparse.mIndicesBufferIdx].GetBufferStream(),
+                          sparse.mIndicesByteOffset,
+                          sparse.mCount,
+                          idxBytes,
+                          sparse.mIndicesByteStride,
+                          rawIdxBytes))
+  {
+    return false;
+  }
+
+  outIndices.resize(sparse.mCount);
+  switch(sparse.mIndicesStorage)
+  {
+    case MeshDefinition::ComponentStorage::U8:
+    {
+      for(uint32_t i = 0u; i < sparse.mCount; ++i)
+      {
+        outIndices[i] = static_cast<uint32_t>(rawIdxBytes[i]);
+      }
+      return true;
+    }
+    case MeshDefinition::ComponentStorage::U16:
+    {
+      for(uint32_t i = 0u; i < sparse.mCount; ++i)
+      {
+        uint16_t v = 0u;
+        std::memcpy(&v, rawIdxBytes.data() + static_cast<size_t>(i) * sizeof(uint16_t), sizeof(uint16_t));
+        outIndices[i] = static_cast<uint32_t>(v);
+      }
+      return true;
+    }
+    case MeshDefinition::ComponentStorage::U32:
+    {
+      std::memcpy(outIndices.data(), rawIdxBytes.data(), rawIdxBytes.size());
+      return true;
+    }
+    default:
+      return false;
+  }
+}
+
 /**
- * @brief Decodes a float/quantized attribute accessor into tightly packed float bytes.
+ * @brief Decodes a float/quantized/sparse attribute accessor into tightly packed float bytes.
  *
  * @param[in] accessor Attribute accessor description
  * @param[in,out] buffers Available scene buffers
@@ -214,47 +301,107 @@ bool DecodeFloatAttribute(const MeshDefinition::Accessor& accessor,
                           std::vector<uint8_t>&           outFloatBytes)
 {
   if(!accessor.IsDefined() ||
-     accessor.mCount > (std::numeric_limits<size_t>::max() / sizeof(float)) / accessor.mComponentCount ||
-     accessor.mBufferIdx >= buffers.size() ||
-     !buffers[accessor.mBufferIdx].IsAvailable())
+     accessor.mCount > (std::numeric_limits<size_t>::max() / sizeof(float)) / accessor.mComponentCount)
   {
     return false;
   }
 
-  const uint32_t       compBytes   = GetComponentByteSize(accessor.mComponentStorage);
-  const uint32_t       elementSize = compBytes * accessor.mComponentCount;
-  std::vector<uint8_t> rawBytes;
-  if(!ReadStridedElements(buffers[accessor.mBufferIdx].GetBufferStream(),
-                          accessor.mByteOffset,
-                          accessor.mCount,
-                          elementSize,
-                          accessor.mByteStride,
-                          rawBytes))
-  {
-    return false;
-  }
+  const uint32_t compBytes    = GetComponentByteSize(accessor.mComponentStorage);
+  const uint32_t elementSize  = compBytes * accessor.mComponentCount;
+  const size_t   totalScalars = static_cast<size_t>(accessor.mCount) * accessor.mComponentCount;
+  float          normScale    = 1.0f;
 
-  const size_t totalScalars = static_cast<size_t>(accessor.mCount) * accessor.mComponentCount;
-  float        normScale    = 1.0f;
-  switch(accessor.mComponentStorage)
+  if(accessor.mBufferIdx != INVALID_INDEX)
   {
-    case MeshDefinition::ComponentStorage::FLOAT:
-      outFloatBytes = std::move(rawBytes);
-      break;
-    case MeshDefinition::ComponentStorage::S8:
-      normScale = ConvertIntegersToFloatBytes<int8_t>(rawBytes, totalScalars, accessor.mNormalized, outFloatBytes);
-      break;
-    case MeshDefinition::ComponentStorage::U8:
-      normScale = ConvertIntegersToFloatBytes<uint8_t>(rawBytes, totalScalars, accessor.mNormalized, outFloatBytes);
-      break;
-    case MeshDefinition::ComponentStorage::S16:
-      normScale = ConvertIntegersToFloatBytes<int16_t>(rawBytes, totalScalars, accessor.mNormalized, outFloatBytes);
-      break;
-    case MeshDefinition::ComponentStorage::U16:
-      normScale = ConvertIntegersToFloatBytes<uint16_t>(rawBytes, totalScalars, accessor.mNormalized, outFloatBytes);
-      break;
-    case MeshDefinition::ComponentStorage::U32:
+    if(accessor.mBufferIdx >= buffers.size() || !buffers[accessor.mBufferIdx].IsAvailable())
+    {
       return false;
+    }
+    std::vector<uint8_t> rawBytes;
+    if(!ReadStridedElements(buffers[accessor.mBufferIdx].GetBufferStream(),
+                            accessor.mByteOffset,
+                            accessor.mCount,
+                            elementSize,
+                            accessor.mByteStride,
+                            rawBytes))
+    {
+      return false;
+    }
+    if(!DecodeRawToFloatBytes(accessor.mComponentStorage, rawBytes, totalScalars, accessor.mNormalized, outFloatBytes, normScale))
+    {
+      return false;
+    }
+  }
+  else
+  {
+    if(accessor.mComponentStorage == MeshDefinition::ComponentStorage::U32)
+    {
+      return false;
+    }
+    outFloatBytes.assign(totalScalars * sizeof(float), 0u);
+    switch(accessor.mComponentStorage)
+    {
+      case MeshDefinition::ComponentStorage::S8:
+        normScale = accessor.mNormalized ? (1.0f / static_cast<float>(std::numeric_limits<int8_t>::max())) : 1.0f;
+        break;
+      case MeshDefinition::ComponentStorage::U8:
+        normScale = accessor.mNormalized ? (1.0f / static_cast<float>(std::numeric_limits<uint8_t>::max())) : 1.0f;
+        break;
+      case MeshDefinition::ComponentStorage::S16:
+        normScale = accessor.mNormalized ? (1.0f / static_cast<float>(std::numeric_limits<int16_t>::max())) : 1.0f;
+        break;
+      case MeshDefinition::ComponentStorage::U16:
+        normScale = accessor.mNormalized ? (1.0f / static_cast<float>(std::numeric_limits<uint16_t>::max())) : 1.0f;
+        break;
+      default:
+        normScale = 1.0f;
+        break;
+    }
+  }
+
+  if(accessor.mHasSparse && accessor.mSparse.mCount > 0u)
+  {
+    if(accessor.mSparse.mValuesBufferIdx >= buffers.size() || !buffers[accessor.mSparse.mValuesBufferIdx].IsAvailable())
+    {
+      return false;
+    }
+    std::vector<uint32_t> sparseIndices;
+    if(!DecodeSparseIndices(accessor.mSparse, buffers, sparseIndices))
+    {
+      return false;
+    }
+
+    std::vector<uint8_t> sparseRawValues;
+    if(!ReadStridedElements(buffers[accessor.mSparse.mValuesBufferIdx].GetBufferStream(),
+                            accessor.mSparse.mValuesByteOffset,
+                            accessor.mSparse.mCount,
+                            elementSize,
+                            accessor.mSparse.mValuesByteStride,
+                            sparseRawValues))
+    {
+      return false;
+    }
+
+    std::vector<uint8_t> sparseFloatValues;
+    float                sparseNormScale = 1.0f;
+    const size_t         sparseScalars   = static_cast<size_t>(accessor.mSparse.mCount) * accessor.mComponentCount;
+    if(!DecodeRawToFloatBytes(accessor.mComponentStorage, sparseRawValues, sparseScalars, accessor.mNormalized, sparseFloatValues, sparseNormScale))
+    {
+      return false;
+    }
+
+    const size_t floatElemBytes = static_cast<size_t>(accessor.mComponentCount) * sizeof(float);
+    for(uint32_t i = 0u; i < accessor.mSparse.mCount; ++i)
+    {
+      const uint32_t targetIndex = sparseIndices[i];
+      if(targetIndex >= accessor.mCount)
+      {
+        return false;
+      }
+      std::memcpy(outFloatBytes.data() + static_cast<size_t>(targetIndex) * floatElemBytes,
+                  sparseFloatValues.data() + static_cast<size_t>(i) * floatElemBytes,
+                  floatElemBytes);
+    }
   }
 
   ClampToAccessorBounds(accessor, normScale, outFloatBytes);
@@ -316,6 +463,202 @@ bool DecodeIndexBuffer(const MeshDefinition::Accessor& accessor,
     default:
       return false;
   }
+}
+
+void CalculateBlendShapeTextureSize(uint32_t totalTexels, uint32_t& outWidth, uint32_t& outHeight) noexcept
+{
+  if(totalTexels == 0u)
+  {
+    outWidth  = 0u;
+    outHeight = 0u;
+    return;
+  }
+
+  const uint32_t pow2      = (totalTexels <= 1u) ? 0u : static_cast<uint32_t>(std::ceil(std::log2(static_cast<double>(totalTexels))));
+  const uint32_t powWidth  = pow2 >> 1u;
+  const uint32_t powHeight = pow2 - powWidth;
+
+  outWidth  = 1u << powWidth;
+  outHeight = 1u << powHeight;
+}
+
+bool DecodeBlendShapes(const std::vector<MeshDefinition::BlendShapeTarget>& blendShapes,
+                       BlendShapeVersion                                    version,
+                       uint32_t                                             vertexCount,
+                       std::vector<BufferDefinition>&                       buffers,
+                       MeshDefinition::RawData&                             outRaw)
+{
+  if(blendShapes.empty() || vertexCount == 0u)
+  {
+    return true;
+  }
+
+  const uint32_t numTargets = std::min<uint32_t>(static_cast<uint32_t>(blendShapes.size()), BlendShapes::MAX_BLEND_SHAPE_NUMBER);
+
+  bool morphPositions = false;
+  bool morphNormals   = false;
+  bool morphTangents  = false;
+  for(uint32_t t = 0u; t < numTargets; ++t)
+  {
+    if(blendShapes[t].mDeltas.IsDefined())
+    {
+      morphPositions = true;
+    }
+    if(outRaw.hasNormals && blendShapes[t].mNormals.IsDefined())
+    {
+      morphNormals = true;
+    }
+    if(outRaw.hasTangents && blendShapes[t].mTangents.IsDefined())
+    {
+      morphTangents = true;
+    }
+  }
+
+  const uint32_t activeComponentCount = (morphPositions ? 1u : 0u) + (morphNormals ? 1u : 0u) + (morphTangents ? 1u : 0u);
+  if(activeComponentCount == 0u)
+  {
+    return true;
+  }
+
+  const uint64_t totalTexels64 = static_cast<uint64_t>(activeComponentCount) * static_cast<uint64_t>(numTargets) * static_cast<uint64_t>(vertexCount);
+  if(totalTexels64 > (1ull << 26u))
+  {
+    DALI_LOG_ERROR("BlendShape texel count exceeds maximum 2D texture limits\n");
+    return false;
+  }
+
+  uint32_t texWidth  = 0u;
+  uint32_t texHeight = 0u;
+  CalculateBlendShapeTextureSize(static_cast<uint32_t>(totalTexels64), texWidth, texHeight);
+  if(texWidth == 0u || texHeight == 0u || texWidth > 8192u || texHeight > 8192u)
+  {
+    DALI_LOG_ERROR("Invalid BlendShape texture size %ux%u\n", texWidth, texHeight);
+    return false;
+  }
+
+  const size_t             texelCapacity = static_cast<size_t>(texWidth) * static_cast<size_t>(texHeight);
+  const size_t             totalFloats   = texelCapacity * 3u;
+  std::unique_ptr<float[]> texFloats(new float[totalFloats]);
+  std::fill_n(texFloats.get(), totalFloats, 0.5f);
+
+  float               maxDistanceSquared = 0.0f;
+  std::vector<size_t> positionSlotStarts;
+  positionSlotStarts.reserve(numTargets);
+
+  size_t texelCursor = 0u;
+  for(uint32_t t = 0u; t < numTargets; ++t)
+  {
+    const auto& target = blendShapes[t];
+
+    if(morphPositions)
+    {
+      if(target.mDeltas.IsDefined())
+      {
+        std::vector<uint8_t> deltaBytes;
+        if(target.mDeltas.mComponentCount != 3u || target.mDeltas.mCount != vertexCount || !DecodeFloatAttribute(target.mDeltas, buffers, deltaBytes))
+        {
+          DALI_LOG_ERROR("MeshDefinition failed to decode morph target POSITION deltas\n");
+          return false;
+        }
+
+        positionSlotStarts.push_back(texelCursor);
+        float* dst = texFloats.get() + texelCursor * 3u;
+        std::memcpy(dst, deltaBytes.data(), static_cast<size_t>(vertexCount) * 3u * sizeof(float));
+
+        for(uint32_t v = 0u; v < vertexCount; ++v)
+        {
+          const float dx     = dst[static_cast<size_t>(v) * 3u + 0u];
+          const float dy     = dst[static_cast<size_t>(v) * 3u + 1u];
+          const float dz     = dst[static_cast<size_t>(v) * 3u + 2u];
+          maxDistanceSquared = Dali::Max(maxDistanceSquared, dx * dx + dy * dy + dz * dz);
+        }
+      }
+      texelCursor += vertexCount;
+    }
+
+    if(morphNormals)
+    {
+      if(target.mNormals.IsDefined())
+      {
+        std::vector<uint8_t> normalDeltaBytes;
+        if(target.mNormals.mComponentCount != 3u || target.mNormals.mCount != vertexCount || !DecodeFloatAttribute(target.mNormals, buffers, normalDeltaBytes))
+        {
+          DALI_LOG_ERROR("MeshDefinition failed to decode morph target NORMAL deltas\n");
+          return false;
+        }
+
+        float* dst = texFloats.get() + texelCursor * 3u;
+        for(size_t s = 0u; s < static_cast<size_t>(vertexCount) * 3u; ++s)
+        {
+          float val = 0.0f;
+          std::memcpy(&val, normalDeltaBytes.data() + s * sizeof(float), sizeof(float));
+          dst[s] = Dali::Max(0.0f, val * 0.5f + 0.5f);
+        }
+      }
+      texelCursor += vertexCount;
+    }
+
+    if(morphTangents)
+    {
+      if(target.mTangents.IsDefined())
+      {
+        std::vector<uint8_t> tangentDeltaBytes;
+        if(target.mTangents.mComponentCount != 3u || target.mTangents.mCount != vertexCount || !DecodeFloatAttribute(target.mTangents, buffers, tangentDeltaBytes))
+        {
+          DALI_LOG_ERROR("MeshDefinition failed to decode morph target TANGENT deltas\n");
+          return false;
+        }
+
+        float* dst = texFloats.get() + texelCursor * 3u;
+        for(size_t s = 0u; s < static_cast<size_t>(vertexCount) * 3u; ++s)
+        {
+          float val = 0.0f;
+          std::memcpy(&val, tangentDeltaBytes.data() + s * sizeof(float), sizeof(float));
+          dst[s] = Dali::Max(0.0f, val * 0.5f + 0.5f);
+        }
+      }
+      texelCursor += vertexCount;
+    }
+  }
+
+  const float maxDistance     = std::sqrt(maxDistanceSquared);
+  const float normalizeFactor = (maxDistanceSquared < Dali::Math::MACHINE_EPSILON_100) ? 1.0f : (0.5f / maxDistance);
+
+  for(size_t slotStart : positionSlotStarts)
+  {
+    float* dst = texFloats.get() + slotStart * 3u;
+    for(size_t s = 0u; s < static_cast<size_t>(vertexCount) * 3u; ++s)
+    {
+      dst[s] = Dali::Clamp((dst[s] * normalizeFactor) + 0.5f, 0.0f, 1.0f);
+    }
+  }
+
+  outRaw.hasMorphPositions      = morphPositions;
+  outRaw.hasMorphNormals        = morphNormals;
+  outRaw.hasMorphTangents       = morphTangents;
+  outRaw.blendShapeVersion      = (version != BlendShapeVersion::INVALID) ? version : BlendShapeVersion::VERSION_2_0;
+  outRaw.blendShapeBufferOffset = vertexCount;
+  outRaw.blendShapeComponents   = (morphPositions ? BlendShapes::Component::POSITIONS : 0) |
+                                (morphNormals ? BlendShapes::Component::NORMALS : 0) |
+                                (morphTangents ? BlendShapes::Component::TANGENTS : 0);
+  outRaw.blendShapeUnnormalizeFactors.assign(1u, maxDistance * 2.0f);
+
+  outRaw.blendShapeWeights.resize(numTargets);
+  outRaw.blendShapeNames.resize(numTargets);
+  for(uint32_t t = 0u; t < numTargets; ++t)
+  {
+    outRaw.blendShapeWeights[t] = blendShapes[t].mWeight;
+    outRaw.blendShapeNames[t]   = blendShapes[t].mName;
+  }
+
+  const uint32_t pixelByteSize = static_cast<uint32_t>(totalFloats * sizeof(float));
+  outRaw.mBlendShapePixelData  = Dali::PixelData::New(reinterpret_cast<uint8_t*>(texFloats.release()),
+                                                      pixelByteSize,
+                                                      texWidth,
+                                                      texHeight,
+                                                      Dali::Pixel::RGB32F,
+                                                      Dali::PixelData::DELETE_ARRAY);
+  return true;
 }
 } // namespace
 
@@ -414,17 +757,68 @@ bool MeshDefinition::LoadRaw(std::vector<BufferDefinition>& buffers, RawData& ou
     outRaw.mAttribs.push_back(RawData::AttributeBuffer{"aTangent", Dali::Property::VECTOR4, vertexCount, std::move(tangentBytes)});
   }
 
+  const uint32_t jointSetCount = std::min({static_cast<uint32_t>(mJoints.size()),
+                                           static_cast<uint32_t>(mWeights.size()),
+                                           Skinning::MAX_JOINT_SETS});
+  for(uint32_t setIdx = 0u; setIdx < jointSetCount; ++setIdx)
+  {
+    const Accessor& jointAcc  = mJoints[setIdx];
+    const Accessor& weightAcc = mWeights[setIdx];
+
+    std::vector<uint8_t> jointBytes;
+    std::vector<uint8_t> weightBytes;
+    if(jointAcc.mComponentCount != 4u || jointAcc.mCount != vertexCount || !DecodeFloatAttribute(jointAcc, buffers, jointBytes))
+    {
+      DALI_LOG_ERROR("MeshDefinition failed to decode JOINTS_%u attribute\n", setIdx);
+      return false;
+    }
+    if(weightAcc.mComponentCount != 4u || weightAcc.mCount != vertexCount || !DecodeFloatAttribute(weightAcc, buffers, weightBytes))
+    {
+      DALI_LOG_ERROR("MeshDefinition failed to decode WEIGHTS_%u attribute\n", setIdx);
+      return false;
+    }
+
+    const size_t totalJointScalars = static_cast<size_t>(vertexCount) * 4u;
+    const float  maxJointIndex     = static_cast<float>(Skinning::MAX_JOINTS - 1u);
+    for(size_t i = 0u; i < totalJointScalars; ++i)
+    {
+      float jVal = 0.0f;
+      std::memcpy(&jVal, jointBytes.data() + i * sizeof(float), sizeof(float));
+      jVal = Dali::Clamp(jVal, 0.0f, maxJointIndex);
+      std::memcpy(jointBytes.data() + i * sizeof(float), &jVal, sizeof(float));
+    }
+
+    outRaw.mAttribs.push_back(RawData::AttributeBuffer{"aJoints" + std::to_string(setIdx), Dali::Property::VECTOR4, vertexCount, std::move(jointBytes)});
+    outRaw.mAttribs.push_back(RawData::AttributeBuffer{"aWeights" + std::to_string(setIdx), Dali::Property::VECTOR4, vertexCount, std::move(weightBytes)});
+  }
+  outRaw.jointSetCount = jointSetCount;
+
+  if(!DecodeBlendShapes(mBlendShapes, mBlendShapeVersion, vertexCount, buffers, outRaw))
+  {
+    return false;
+  }
+
   return true;
 }
 
 MeshGeometry MeshDefinition::LoadGpu(const RawData& raw) const
 {
   MeshGeometry meshGeometry;
-  meshGeometry.aabbMin      = raw.aabbMin;
-  meshGeometry.aabbMax      = raw.aabbMax;
-  meshGeometry.hasNormals   = raw.hasNormals;
-  meshGeometry.hasTexCoords = raw.hasTexCoords;
-  meshGeometry.hasTangents  = raw.hasTangents;
+  meshGeometry.aabbMin                      = raw.aabbMin;
+  meshGeometry.aabbMax                      = raw.aabbMax;
+  meshGeometry.hasNormals                   = raw.hasNormals;
+  meshGeometry.hasTexCoords                 = raw.hasTexCoords;
+  meshGeometry.hasTangents                  = raw.hasTangents;
+  meshGeometry.jointSetCount                = raw.jointSetCount;
+  meshGeometry.hasMorphPositions            = raw.hasMorphPositions;
+  meshGeometry.hasMorphNormals              = raw.hasMorphNormals;
+  meshGeometry.hasMorphTangents             = raw.hasMorphTangents;
+  meshGeometry.blendShapeVersion            = raw.blendShapeVersion;
+  meshGeometry.blendShapeBufferOffset       = raw.blendShapeBufferOffset;
+  meshGeometry.blendShapeComponents         = raw.blendShapeComponents;
+  meshGeometry.blendShapeUnnormalizeFactors = raw.blendShapeUnnormalizeFactors;
+  meshGeometry.blendShapeWeights            = raw.blendShapeWeights;
+  meshGeometry.blendShapeNames              = raw.blendShapeNames;
 
   if(raw.mAttribs.empty())
   {
@@ -450,6 +844,15 @@ MeshGeometry MeshDefinition::LoadGpu(const RawData& raw) const
     Dali::VertexBuffer vertexBuffer                       = Dali::VertexBuffer::New(format);
     vertexBuffer.SetData(attrib.mData.data(), attrib.mNumElements);
     meshGeometry.geometry.AddVertexBuffer(vertexBuffer);
+  }
+
+  if(raw.mBlendShapePixelData)
+  {
+    meshGeometry.blendShapeGeometry = Dali::Texture::New(Dali::TextureType::TEXTURE_2D,
+                                                         raw.mBlendShapePixelData.GetPixelFormat(),
+                                                         raw.mBlendShapePixelData.GetWidth(),
+                                                         raw.mBlendShapePixelData.GetHeight());
+    meshGeometry.blendShapeGeometry.Upload(raw.mBlendShapePixelData);
   }
 
   return meshGeometry;

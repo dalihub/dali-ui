@@ -49,6 +49,8 @@ struct NodeDefinition
   Dali::Vector3           mScale{Dali::Vector3::ONE};
   bool                    mIsVisible{true};
   Index                   mParentIdx{INVALID_INDEX};
+  Index                   mSkinIdx{INVALID_INDEX};
+  std::vector<float>      mMorphWeights;
   std::vector<Renderable> mRenderables;
   std::vector<Index>      mChildren;
 

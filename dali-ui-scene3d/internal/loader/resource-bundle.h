@@ -26,6 +26,7 @@
 #include <dali-ui-scene3d/internal/loader/material-definition.h>
 #include <dali-ui-scene3d/internal/loader/mesh-definition.h>
 #include <dali-ui-scene3d/internal/loader/mesh-geometry.h>
+#include <dali-ui-scene3d/internal/loader/skinning-details.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
@@ -92,9 +93,10 @@ public:
    */
   bool IsGpuResourcesGenerated() const;
 
-  std::vector<BufferDefinition> mBuffers;
-  std::vector<MeshEntry>        mMeshes;
-  std::vector<MaterialEntry>    mMaterials;
+  std::vector<BufferDefinition>   mBuffers;
+  std::vector<MeshEntry>          mMeshes;
+  std::vector<MaterialEntry>      mMaterials;
+  std::vector<SkeletonDefinition> mSkeletons;
 
 private:
   bool mGpuResourcesGenerated{false};

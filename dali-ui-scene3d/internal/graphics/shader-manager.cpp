@@ -20,6 +20,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/integration-api/string-utils.h>
+#include <algorithm>
 #include <locale>
 #include <sstream>
 #include <string>
@@ -27,6 +28,7 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/graphics/builtin-shader-extern-gen.h>
+#include <dali-ui-scene3d/internal/loader/skinning-details.h>
 
 using Dali::Integration::ToDaliStringView;
 
@@ -74,7 +76,28 @@ ShaderKey NormalizeShaderKey(ShaderKey key)
   }
   if(!key.hasNormal)
   {
-    key.hasTangent = false;
+    key.hasTangent      = false;
+    key.hasMorphNormal  = false;
+    key.hasMorphTangent = false;
+  }
+  if(!key.hasTangent)
+  {
+    key.hasMorphTangent = false;
+  }
+
+  if(!key.hasSkinning || key.jointSetCount == 0u)
+  {
+    key.hasSkinning   = false;
+    key.jointSetCount = 0u;
+  }
+  else
+  {
+    key.jointSetCount = std::min(key.jointSetCount, Loader::Skinning::MAX_JOINT_SETS);
+  }
+
+  if(!key.hasMorphPosition && !key.hasMorphNormal && !key.hasMorphTangent)
+  {
+    key.hasMorphVersion2 = false;
   }
 
   return key;
@@ -151,8 +174,87 @@ std::string BuildDefinesBlock(const ShaderKey& key)
   {
     oss << "#define HAS_EMISSIVE_TRANSFORM\n";
   }
+  if(key.hasSkinning)
+  {
+    oss << "#define SKINNING\n";
+  }
+  if(key.hasMorphPosition)
+  {
+    oss << "#define MORPH_POSITION\n";
+  }
+  if(key.hasMorphNormal)
+  {
+    oss << "#define MORPH_NORMAL\n";
+  }
+  if(key.hasMorphTangent)
+  {
+    oss << "#define MORPH_TANGENT\n";
+  }
+  if(key.hasMorphVersion2)
+  {
+    oss << "#define MORPH_VERSION_2_0\n";
+  }
 
   return oss.str();
+}
+
+void EraseSubstring(std::string& str, std::string_view needle)
+{
+  const std::size_t pos = str.find(needle);
+  if(pos != std::string::npos)
+  {
+    str.erase(pos, needle.size());
+  }
+}
+
+void ReplaceTokenLine(std::string& str, std::string_view token, const std::string& replacement)
+{
+  const std::size_t pos = str.find(token);
+  if(pos == std::string::npos)
+  {
+    return;
+  }
+
+  std::size_t lineStart = str.rfind('\n', pos);
+  lineStart             = (lineStart == std::string::npos) ? 0u : (lineStart + 1u);
+  std::size_t lineEnd   = str.find('\n', pos);
+  lineEnd               = (lineEnd == std::string::npos) ? str.size() : (lineEnd + 1u);
+
+  str.replace(lineStart, lineEnd - lineStart, replacement);
+}
+
+void ApplySkinningMacros(std::string& vertexSource, const ShaderKey& key)
+{
+  EraseSubstring(vertexSource, "#define ADD_EXTRA_SKINNING_ATTRIBUTES\n");
+  EraseSubstring(vertexSource, "#define ADD_EXTRA_WEIGHTS\n");
+
+  if(key.hasSkinning && key.jointSetCount > 1u)
+  {
+    std::ostringstream attributes;
+    std::ostringstream weights;
+    attributes.imbue(std::locale::classic());
+    weights.imbue(std::locale::classic());
+
+    for(uint32_t i = 1u; i < key.jointSetCount; ++i)
+    {
+      attributes << "INPUT highp vec4 aJoints" << i << ";\n";
+      attributes << "INPUT highp vec4 aWeights" << i << ";\n";
+
+      weights << "  bone +=\n"
+              << "    uBone[int(aJoints" << i << ".x)] * aWeights" << i << ".x +\n"
+              << "    uBone[int(aJoints" << i << ".y)] * aWeights" << i << ".y +\n"
+              << "    uBone[int(aJoints" << i << ".z)] * aWeights" << i << ".z +\n"
+              << "    uBone[int(aJoints" << i << ".w)] * aWeights" << i << ".w;\n";
+    }
+
+    ReplaceTokenLine(vertexSource, "ADD_EXTRA_SKINNING_ATTRIBUTES", attributes.str());
+    ReplaceTokenLine(vertexSource, "ADD_EXTRA_WEIGHTS", weights.str());
+  }
+  else
+  {
+    ReplaceTokenLine(vertexSource, "ADD_EXTRA_SKINNING_ATTRIBUTES", std::string{});
+    ReplaceTokenLine(vertexSource, "ADD_EXTRA_WEIGHTS", std::string{});
+  }
 }
 
 std::string InjectDefines(std::string_view source, const std::string& defines)
@@ -193,7 +295,12 @@ std::string BuildShaderName(const ShaderKey& key)
       << (key.hasMetallicRoughnessTransform ? 1u : 0u)
       << (key.hasNormalTransform ? 1u : 0u)
       << (key.hasOcclusionTransform ? 1u : 0u)
-      << (key.hasEmissiveTransform ? 1u : 0u);
+      << (key.hasEmissiveTransform ? 1u : 0u)
+      << "_S" << (key.hasSkinning ? key.jointSetCount : 0u)
+      << "_M" << (key.hasMorphPosition ? 1u : 0u)
+      << (key.hasMorphNormal ? 1u : 0u)
+      << (key.hasMorphTangent ? 1u : 0u)
+      << (key.hasMorphVersion2 ? 1u : 0u);
   return oss.str();
 }
 } // namespace
@@ -213,13 +320,22 @@ Dali::Shader ShaderManager::ProduceShader(const ShaderKey& key)
     return iter->second;
   }
 
-  const std::string defines        = BuildDefinesBlock(normalizedKey);
-  const std::string vertexSource   = InjectDefines(SHADER_PBR_SHADER_VERT, defines);
+  const std::string defines      = BuildDefinesBlock(normalizedKey);
+  std::string       vertexSource = InjectDefines(SHADER_PBR_SHADER_VERT, defines);
+  ApplySkinningMacros(vertexSource, normalizedKey);
   const std::string fragmentSource = InjectDefines(SHADER_PBR_SHADER_FRAG, defines);
   const std::string shaderName     = BuildShaderName(normalizedKey);
-  const auto        hints          = (normalizedKey.alphaMode == Scene3D::Material3D::AlphaMode::BLEND)
-                                       ? Dali::Shader::Hint::OUTPUT_IS_TRANSPARENT
-                                       : Dali::Shader::Hint::NONE;
+
+  uint32_t hintFlags = Dali::Shader::Hint::NONE;
+  if(normalizedKey.alphaMode == Scene3D::Material3D::AlphaMode::BLEND)
+  {
+    hintFlags |= Dali::Shader::Hint::OUTPUT_IS_TRANSPARENT;
+  }
+  if(normalizedKey.hasSkinning || normalizedKey.hasMorphPosition)
+  {
+    hintFlags |= Dali::Shader::Hint::MODIFIES_GEOMETRY;
+  }
+  const auto hints = static_cast<Dali::Shader::Hint::Value>(hintFlags);
 
   Dali::Shader shader = Dali::Shader::New(ToDaliStringView(vertexSource),
                                           ToDaliStringView(fragmentSource),

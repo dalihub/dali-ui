@@ -20,19 +20,37 @@
 // EXTERNAL INCLUDES
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/rendering/geometry.h>
+#include <dali/public-api/rendering/texture.h>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+// INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/loader/blend-shape-details.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
 /**
- * @brief Holds the generated GPU Geometry handle and mesh metadata (local AABB and attribute availability).
+ * @brief Holds the generated GPU Geometry handle and mesh metadata (local AABB, skinning, and morph target data).
  */
 struct MeshGeometry
 {
-  Dali::Geometry geometry;
-  Dali::Vector3  aabbMin{Dali::Vector3::ZERO};
-  Dali::Vector3  aabbMax{Dali::Vector3::ZERO};
-  bool           hasTexCoords{false};
-  bool           hasNormals{false};
-  bool           hasTangents{false};
+  Dali::Geometry           geometry;
+  Dali::Texture            blendShapeGeometry;
+  Dali::Vector3            aabbMin{Dali::Vector3::ZERO};
+  Dali::Vector3            aabbMax{Dali::Vector3::ZERO};
+  bool                     hasTexCoords{false};
+  bool                     hasNormals{false};
+  bool                     hasTangents{false};
+  uint32_t                 jointSetCount{0u};
+  bool                     hasMorphPositions{false};
+  bool                     hasMorphNormals{false};
+  bool                     hasMorphTangents{false};
+  BlendShapeVersion        blendShapeVersion{BlendShapeVersion::INVALID};
+  uint32_t                 blendShapeBufferOffset{0u};
+  int32_t                  blendShapeComponents{0};
+  std::vector<float>       blendShapeUnnormalizeFactors;
+  std::vector<float>       blendShapeWeights;
+  std::vector<std::string> blendShapeNames;
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

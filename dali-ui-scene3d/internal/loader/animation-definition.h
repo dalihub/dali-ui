@@ -41,7 +41,8 @@ struct AnimationChannel
   {
     TRANSLATION = 0u,
     ROTATION,
-    SCALE
+    SCALE,
+    WEIGHTS
   };
 
   /**
@@ -57,9 +58,11 @@ struct AnimationChannel
   Index                         mTargetNodeIdx{INVALID_INDEX};
   TargetPath                    mTargetPath{TargetPath::TRANSLATION};
   Interpolation                 mInterpolation{Interpolation::LINEAR};
+  uint32_t                      mWeightIndex{0u};
   std::vector<float>            mTimeStamps;
   std::vector<Dali::Vector3>    mVec3Values;
   std::vector<Dali::Quaternion> mQuatValues;
+  std::vector<float>            mFloatValues;
 };
 
 /**

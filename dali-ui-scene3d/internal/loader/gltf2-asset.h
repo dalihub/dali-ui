@@ -115,16 +115,27 @@ enum class AttributeSemantic : uint32_t
   NORMAL,
   TANGENT,
   TEXCOORD_0,
+  JOINTS,
+  WEIGHTS,
   IGNORED
 };
 
 /**
  * @brief Maps a glTF primitive attribute key to AttributeSemantic.
  *
- * @param[in] key Attribute key string (e.g. "POSITION", "NORMAL", "TEXCOORD_0", "TANGENT")
+ * @param[in] key Attribute key string (e.g. "POSITION", "NORMAL", "TEXCOORD_0", "TANGENT", "JOINTS_0", "WEIGHTS_0")
  * @return Corresponding AttributeSemantic (or IGNORED for unsupported extra attributes)
  */
 AttributeSemantic AttributeFromString(std::string_view key) noexcept;
+
+/**
+ * @brief Maps a glTF primitive attribute key to AttributeSemantic and set index (for JOINTS_n / WEIGHTS_n).
+ *
+ * @param[in] key Attribute key string
+ * @param[out] outSemantic Parsed AttributeSemantic
+ * @param[out] outSetIndex Set index for indexed semantics (0 for non-indexed)
+ */
+void ParseAttributeKey(std::string_view key, AttributeSemantic& outSemantic, uint32_t& outSetIndex) noexcept;
 
 /**
  * @brief glTF 2.0 buffer descriptor.
@@ -152,6 +163,29 @@ struct BufferView
  */
 struct Accessor
 {
+  /**
+   * @brief glTF 2.0 sparse accessor replacement block.
+   */
+  struct Sparse
+  {
+    struct Indices
+    {
+      Index         mBufferView{INVALID_INDEX};
+      uint32_t      mByteOffset{0u};
+      ComponentType mComponentType{ComponentType::INVALID};
+    };
+
+    struct Values
+    {
+      Index    mBufferView{INVALID_INDEX};
+      uint32_t mByteOffset{0u};
+    };
+
+    uint32_t mCount{0u};
+    Indices  mIndices;
+    Values   mValues;
+  };
+
   std::string_view   mName;
   Index              mBufferView{INVALID_INDEX};
   uint32_t           mByteOffset{0u};
@@ -161,6 +195,14 @@ struct Accessor
   AccessorType       mType{AccessorType::INVALID};
   std::vector<float> mMin;
   std::vector<float> mMax;
+  bool               mHasSparse{false};
+  Sparse             mSparse;
+
+  void SetSparse(const Sparse& sparse)
+  {
+    mSparse    = sparse;
+    mHasSparse = true;
+  }
 };
 
 /**
@@ -334,14 +376,47 @@ struct Mesh
       INVALID        = 7u
     };
 
-    std::vector<std::pair<AttributeSemantic, Index>> mAttributes;
-    Index                                            mIndices{INVALID_INDEX};
-    Index                                            mMaterial{INVALID_INDEX};
-    Mode                                             mMode{TRIANGLES};
+    struct AttributeEntry
+    {
+      AttributeSemantic mSemantic{AttributeSemantic::IGNORED};
+      uint32_t          mSetIndex{0u};
+      Index             mAccessor{INVALID_INDEX};
+    };
+
+    struct MorphTarget
+    {
+      Index mPositions{INVALID_INDEX};
+      Index mNormals{INVALID_INDEX};
+      Index mTangents{INVALID_INDEX};
+    };
+
+    std::vector<AttributeEntry> mAttributes;
+    std::vector<MorphTarget>    mTargets;
+    Index                       mIndices{INVALID_INDEX};
+    Index                       mMaterial{INVALID_INDEX};
+    Mode                        mMode{TRIANGLES};
+  };
+
+  struct Extras
+  {
+    std::vector<std::string_view> mTargetNames;
   };
 
   std::string_view       mName;
   std::vector<Primitive> mPrimitives;
+  std::vector<float>     mWeights;
+  Extras                 mExtras;
+};
+
+/**
+ * @brief glTF 2.0 skeletal skin descriptor.
+ */
+struct Skin
+{
+  std::string_view   mName;
+  Index              mInverseBindMatrices{INVALID_INDEX};
+  Index              mSkeleton{INVALID_INDEX};
+  std::vector<Index> mJoints;
 };
 
 /**
@@ -355,6 +430,8 @@ struct Node
   Dali::Vector3      mScale{Dali::Vector3::ONE};
   std::vector<Index> mChildren;
   Index              mMesh{INVALID_INDEX};
+  Index              mSkin{INVALID_INDEX};
+  std::vector<float> mWeights;
 
   /**
    * @brief Decomposes a column-major 4x4 node matrix into mTranslation, mRotation, and mScale.
@@ -425,6 +502,7 @@ struct Document
   std::vector<Texture>          mTextures;
   std::vector<Material>         mMaterials;
   std::vector<Mesh>             mMeshes;
+  std::vector<Skin>             mSkins;
   std::vector<Node>             mNodes;
   std::vector<Animation>        mAnimations;
   std::vector<Scene>            mScenes;

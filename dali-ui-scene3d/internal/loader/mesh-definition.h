@@ -18,6 +18,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/public-api/images/pixel-data.h>
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/object/property.h>
 #include <dali/public-api/rendering/geometry.h>
@@ -26,9 +27,11 @@
 #include <vector>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/internal/loader/blend-shape-details.h>
 #include <dali-ui-scene3d/internal/loader/buffer-definition.h>
 #include <dali-ui-scene3d/internal/loader/index.h>
 #include <dali-ui-scene3d/internal/loader/mesh-geometry.h>
+#include <dali-ui-scene3d/internal/loader/skinning-details.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
@@ -51,7 +54,22 @@ struct MeshDefinition
   };
 
   /**
-   * @brief Describes a typed slice of a binary buffer (interleaved or tightly packed).
+   * @brief Describes sparse index/value replacement slices for an Accessor.
+   */
+  struct SparseAccessor
+  {
+    Index            mIndicesBufferIdx{INVALID_INDEX};
+    uint32_t         mIndicesByteOffset{0u};
+    uint32_t         mIndicesByteStride{0u};
+    ComponentStorage mIndicesStorage{ComponentStorage::U16};
+    Index            mValuesBufferIdx{INVALID_INDEX};
+    uint32_t         mValuesByteOffset{0u};
+    uint32_t         mValuesByteStride{0u};
+    uint32_t         mCount{0u};
+  };
+
+  /**
+   * @brief Describes a typed slice of a binary buffer (interleaved, tightly packed, or sparse).
    */
   struct Accessor
   {
@@ -64,16 +82,32 @@ struct MeshDefinition
     bool               mNormalized{false};
     std::vector<float> mMin;
     std::vector<float> mMax;
+    bool               mHasSparse{false};
+    SparseAccessor     mSparse;
 
     /**
-     * @brief Queries whether this accessor references a valid non-empty buffer slice.
+     * @brief Queries whether this accessor references a valid non-empty buffer or sparse slice.
      *
      * @return True if defined
      */
     bool IsDefined() const noexcept
     {
-      return mBufferIdx != INVALID_INDEX && mCount > 0u && mComponentCount > 0u;
+      const bool hasBase   = (mBufferIdx != INVALID_INDEX);
+      const bool hasSparse = (mHasSparse && mSparse.mIndicesBufferIdx != INVALID_INDEX && mSparse.mValuesBufferIdx != INVALID_INDEX);
+      return (hasBase || hasSparse) && mCount > 0u && mComponentCount > 0u;
     }
+  };
+
+  /**
+   * @brief Describes one morph target (blend shape) on a mesh primitive.
+   */
+  struct BlendShapeTarget
+  {
+    std::string mName;
+    Accessor    mDeltas;
+    Accessor    mNormals;
+    Accessor    mTangents;
+    float       mWeight{0.0f};
   };
 
   /**
@@ -101,6 +135,17 @@ struct MeshDefinition
     bool                         hasNormals{false};
     bool                         hasTangents{false};
     bool                         hasPositions{false};
+    uint32_t                     jointSetCount{0u};
+    bool                         hasMorphPositions{false};
+    bool                         hasMorphNormals{false};
+    bool                         hasMorphTangents{false};
+    BlendShapeVersion            blendShapeVersion{BlendShapeVersion::INVALID};
+    uint32_t                     blendShapeBufferOffset{0u};
+    int32_t                      blendShapeComponents{0};
+    std::vector<float>           blendShapeUnnormalizeFactors;
+    std::vector<float>           blendShapeWeights;
+    std::vector<std::string>     blendShapeNames;
+    Dali::PixelData              mBlendShapePixelData;
   };
 
   /// @brief Default constructor.
@@ -138,11 +183,15 @@ struct MeshDefinition
    */
   MeshGeometry LoadGpu(const RawData& raw) const;
 
-  Dali::Geometry::Type mPrimitiveType{Dali::Geometry::TRIANGLES};
-  Accessor             mIndices;
-  Accessor             mPositions;
-  Accessor             mNormals;
-  Accessor             mTexCoords;
-  Accessor             mTangents;
+  Dali::Geometry::Type          mPrimitiveType{Dali::Geometry::TRIANGLES};
+  Accessor                      mIndices;
+  Accessor                      mPositions;
+  Accessor                      mNormals;
+  Accessor                      mTexCoords;
+  Accessor                      mTangents;
+  std::vector<Accessor>         mJoints;
+  std::vector<Accessor>         mWeights;
+  std::vector<BlendShapeTarget> mBlendShapes;
+  BlendShapeVersion             mBlendShapeVersion{BlendShapeVersion::INVALID};
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

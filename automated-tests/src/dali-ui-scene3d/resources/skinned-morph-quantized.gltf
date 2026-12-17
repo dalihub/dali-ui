@@ -1,0 +1,507 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "dali-ui-scene3d-utc"
+  },
+  "extensionsUsed": [
+    "KHR_mesh_quantization"
+  ],
+  "buffers": [
+    {
+      "uri": "skinned-morph-quantized.bin",
+      "byteLength": 428
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 36,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 36,
+      "byteLength": 36,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 72,
+      "byteLength": 48,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 120,
+      "byteLength": 24,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 144,
+      "byteLength": 12,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 156,
+      "byteLength": 24,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 180,
+      "byteLength": 1
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 184,
+      "byteLength": 3
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 188,
+      "byteLength": 4
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 192,
+      "byteLength": 6
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 200,
+      "byteLength": 2
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 204,
+      "byteLength": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 212,
+      "byteLength": 128
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 340,
+      "byteLength": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 348,
+      "byteLength": 2
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 352,
+      "byteLength": 2
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 356,
+      "byteLength": 16
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 372,
+      "byteLength": 2
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 376,
+      "byteLength": 8
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 384,
+      "byteLength": 4
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 388,
+      "byteLength": 3
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 392,
+      "byteLength": 12
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 404,
+      "byteLength": 24
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 3,
+      "type": "VEC2"
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5121,
+      "count": 3,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5123,
+      "count": 3,
+      "type": "VEC4",
+      "normalized": true
+    },
+    {
+      "componentType": 5120,
+      "count": 3,
+      "type": "VEC3",
+      "normalized": true,
+      "min": [
+        -127,
+        -127,
+        -127
+      ],
+      "max": [
+        127,
+        127,
+        127
+      ],
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 6,
+          "componentType": 5121
+        },
+        "values": {
+          "bufferView": 7
+        }
+      }
+    },
+    {
+      "componentType": 5122,
+      "count": 3,
+      "type": "VEC3",
+      "normalized": true,
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 8,
+          "componentType": 5125
+        },
+        "values": {
+          "bufferView": 9
+        }
+      }
+    },
+    {
+      "componentType": 5121,
+      "count": 3,
+      "type": "VEC2",
+      "normalized": true,
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 6,
+          "componentType": 5121
+        },
+        "values": {
+          "bufferView": 10
+        }
+      }
+    },
+    {
+      "componentType": 5123,
+      "count": 3,
+      "type": "VEC4",
+      "normalized": true,
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 6,
+          "componentType": 5121
+        },
+        "values": {
+          "bufferView": 11
+        }
+      }
+    },
+    {
+      "bufferView": 12,
+      "componentType": 5126,
+      "count": 2,
+      "type": "MAT4"
+    },
+    {
+      "bufferView": 13,
+      "componentType": 5126,
+      "count": 2,
+      "type": "SCALAR"
+    },
+    {
+      "componentType": 5120,
+      "count": 4,
+      "type": "SCALAR",
+      "normalized": true,
+      "sparse": {
+        "count": 2,
+        "indices": {
+          "bufferView": 14,
+          "componentType": 5121
+        },
+        "values": {
+          "bufferView": 15
+        }
+      }
+    },
+    {
+      "bufferView": 16,
+      "componentType": 5122,
+      "count": 2,
+      "type": "VEC4",
+      "normalized": true,
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 17,
+          "componentType": 5123
+        },
+        "values": {
+          "bufferView": 18
+        }
+      }
+    },
+    {
+      "componentType": 5121,
+      "count": 2,
+      "type": "VEC3",
+      "normalized": true,
+      "sparse": {
+        "count": 1,
+        "indices": {
+          "bufferView": 19,
+          "componentType": 5125
+        },
+        "values": {
+          "bufferView": 20
+        }
+      }
+    },
+    {
+      "bufferView": 21,
+      "componentType": 5123,
+      "count": 2,
+      "type": "VEC3",
+      "normalized": true
+    },
+    {
+      "bufferView": 22,
+      "componentType": 5125,
+      "count": 2,
+      "type": "VEC3"
+    }
+  ],
+  "meshes": [
+    {
+      "name": "QuantizedSkinnedMorphMesh",
+      "weights": [
+        0.25,
+        0.5
+      ],
+      "extras": {
+        "targetNames": [
+          "QuantTarget",
+          42
+        ]
+      },
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TANGENT": 2,
+            "TEXCOORD_0": 3,
+            "JOINTS_0": 4,
+            "WEIGHTS_0": 5
+          },
+          "targets": [
+            {
+              "POSITION": 6,
+              "NORMAL": 7
+            },
+            {}
+          ]
+        },
+        {
+          "attributes": {
+            "POSITION": 0,
+            "TEXCOORD_0": 8,
+            "JOINTS_0": 4,
+            "WEIGHTS_0": 9
+          },
+          "targets": [
+            {},
+            {}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "PlainStaticMesh",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0
+          }
+        }
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "QuantMorphSkinnedNode",
+      "mesh": 0,
+      "skin": 0
+    },
+    {
+      "name": "PlainStaticNode",
+      "mesh": 1
+    },
+    {
+      "name": "UnlistedRootJoint",
+      "children": [
+        3
+      ]
+    },
+    {
+      "name": "UnlistedChildJoint",
+      "translation": [
+        0.5,
+        0.0,
+        0.0
+      ]
+    }
+  ],
+  "skins": [
+    {
+      "joints": [
+        3,
+        2
+      ],
+      "inverseBindMatrices": 10
+    }
+  ],
+  "animations": [
+    {
+      "name": "QuantizedSparseClip",
+      "samplers": [
+        {
+          "input": 11,
+          "interpolation": "LINEAR",
+          "output": 12
+        },
+        {
+          "input": 11,
+          "interpolation": "LINEAR",
+          "output": 13
+        },
+        {
+          "input": 11,
+          "interpolation": "LINEAR",
+          "output": 14
+        },
+        {
+          "input": 11,
+          "interpolation": "LINEAR",
+          "output": 15
+        },
+        {
+          "input": 11,
+          "interpolation": "LINEAR",
+          "output": 16
+        }
+      ],
+      "channels": [
+        {
+          "sampler": 0,
+          "target": {
+            "node": 0,
+            "path": "weights"
+          }
+        },
+        {
+          "sampler": 1,
+          "target": {
+            "node": 3,
+            "path": "rotation"
+          }
+        },
+        {
+          "sampler": 2,
+          "target": {
+            "node": 2,
+            "path": "translation"
+          }
+        },
+        {
+          "sampler": 3,
+          "target": {
+            "node": 3,
+            "path": "scale"
+          }
+        },
+        {
+          "sampler": 4,
+          "target": {
+            "node": 2,
+            "path": "scale"
+          }
+        },
+        {
+          "sampler": 0,
+          "target": {
+            "node": 2,
+            "path": "weights"
+          }
+        },
+        {
+          "sampler": 0,
+          "target": {
+            "node": 1,
+            "path": "weights"
+          }
+        }
+      ]
+    }
+  ],
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0,
+        1
+      ]
+    }
+  ]
+}

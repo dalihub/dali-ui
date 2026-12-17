@@ -51,6 +51,12 @@ struct ShaderKey
   bool                           hasOcclusionTransform{false};
   bool                           hasEmissiveTexture{false};
   bool                           hasEmissiveTransform{false};
+  bool                           hasSkinning{false};
+  uint32_t                       jointSetCount{0u};
+  bool                           hasMorphPosition{false};
+  bool                           hasMorphNormal{false};
+  bool                           hasMorphTangent{false};
+  bool                           hasMorphVersion2{false};
 
   /**
    * @brief Strict weak ordering operator for map lookup.
@@ -73,7 +79,13 @@ struct ShaderKey
                     hasOcclusionTexture,
                     hasOcclusionTransform,
                     hasEmissiveTexture,
-                    hasEmissiveTransform) <
+                    hasEmissiveTransform,
+                    hasSkinning,
+                    jointSetCount,
+                    hasMorphPosition,
+                    hasMorphNormal,
+                    hasMorphTangent,
+                    hasMorphVersion2) <
            std::tie(rhs.alphaMode,
                     rhs.hasNormal,
                     rhs.hasTangent,
@@ -87,7 +99,13 @@ struct ShaderKey
                     rhs.hasOcclusionTexture,
                     rhs.hasOcclusionTransform,
                     rhs.hasEmissiveTexture,
-                    rhs.hasEmissiveTransform);
+                    rhs.hasEmissiveTransform,
+                    rhs.hasSkinning,
+                    rhs.jointSetCount,
+                    rhs.hasMorphPosition,
+                    rhs.hasMorphNormal,
+                    rhs.hasMorphTangent,
+                    rhs.hasMorphVersion2);
   }
 
   /**
@@ -111,7 +129,13 @@ struct ShaderKey
                     hasOcclusionTexture,
                     hasOcclusionTransform,
                     hasEmissiveTexture,
-                    hasEmissiveTransform) ==
+                    hasEmissiveTransform,
+                    hasSkinning,
+                    jointSetCount,
+                    hasMorphPosition,
+                    hasMorphNormal,
+                    hasMorphTangent,
+                    hasMorphVersion2) ==
            std::tie(rhs.alphaMode,
                     rhs.hasNormal,
                     rhs.hasTangent,
@@ -125,7 +149,13 @@ struct ShaderKey
                     rhs.hasOcclusionTexture,
                     rhs.hasOcclusionTransform,
                     rhs.hasEmissiveTexture,
-                    rhs.hasEmissiveTransform);
+                    rhs.hasEmissiveTransform,
+                    rhs.hasSkinning,
+                    rhs.jointSetCount,
+                    rhs.hasMorphPosition,
+                    rhs.hasMorphNormal,
+                    rhs.hasMorphTangent,
+                    rhs.hasMorphVersion2);
   }
 
   /**

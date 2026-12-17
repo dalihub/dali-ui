@@ -75,6 +75,7 @@ void ResourceBundle::GenerateGpuResources()
     meshEntry.rawData.mIndices16.shrink_to_fit();
     meshEntry.rawData.mIndices32.clear();
     meshEntry.rawData.mIndices32.shrink_to_fit();
+    meshEntry.rawData.mBlendShapePixelData.Reset();
   }
 
   for(auto& materialEntry : mMaterials)

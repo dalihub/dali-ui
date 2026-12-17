@@ -15,12 +15,15 @@
  *
  */
 
+#include <dali-ui-scene3d/internal/graphics/shader-manager.h>
+#include <dali-ui-scene3d/internal/loader/blend-shape-details.h>
 #include <dali-ui-scene3d/internal/loader/glb-loader-impl.h>
 #include <dali-ui-scene3d/internal/loader/gltf2-asset.h>
 #include <dali-ui-scene3d/internal/loader/gltf2-util.h>
 #include <dali-ui-scene3d/internal/loader/json-reader.h>
 #include <dali-ui-scene3d/internal/loader/resource-bundle.h>
 #include <dali-ui-scene3d/internal/loader/scene-definition.h>
+#include <dali-ui-scene3d/internal/loader/skinning-details.h>
 #include <dali-ui-scene3d/internal/loader/utils.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali/public-api/common/dali-string.h>
@@ -30,6 +33,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
@@ -236,8 +240,8 @@ int UtcDaliModelLoaderGlbEdgeCasesP(void)
     buf.insert(buf.end(), b, b + 4);
   };
 
-  const std::string tmpValidExtGlb = "/tmp/dali_scene3d_utc_ext.glb";
-  const std::string tmpBadGlb      = "/tmp/dali_scene3d_utc_bad.glb";
+  const std::string tmpValidExtGlb = (std::filesystem::temp_directory_path() / "dali_scene3d_utc_ext.glb").string();
+  const std::string tmpBadGlb      = (std::filesystem::temp_directory_path() / "dali_scene3d_utc_bad.glb").string();
 
   {
     std::string jsonPayload = R"({"asset":{"version":"2.0"},"nodes":[{"name":"N"}],"scenes":[{"nodes":[0]}],"scene":0})";
@@ -347,5 +351,361 @@ int UtcDaliModelLoaderGlbEdgeCasesP(void)
 
   std::remove(tmpValidExtGlb.c_str());
   std::remove(tmpBadGlb.c_str());
+  END_TEST;
+}
+
+int UtcDaliModelLoaderSkinningMorphAndSparseValidationP(void)
+{
+  UiTestApplication application;
+
+  // 1. ParseAttributeKey coverage for JOINTS_n and WEIGHTS_n
+  {
+    Gltf2::AttributeSemantic sem = Gltf2::AttributeSemantic::IGNORED;
+    uint32_t                 idx = 99u;
+
+    Gltf2::ParseAttributeKey("JOINTS_0", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::JOINTS);
+    DALI_TEST_EQUALS(idx, 0u, TEST_LOCATION);
+
+    Gltf2::ParseAttributeKey("JOINTS_3", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::JOINTS);
+    DALI_TEST_EQUALS(idx, 3u, TEST_LOCATION);
+
+    Gltf2::ParseAttributeKey("WEIGHTS_0", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::WEIGHTS);
+    DALI_TEST_EQUALS(idx, 0u, TEST_LOCATION);
+
+    Gltf2::ParseAttributeKey("WEIGHTS_2", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::WEIGHTS);
+    DALI_TEST_EQUALS(idx, 2u, TEST_LOCATION);
+
+    // Valid glTF set index >= MAX_JOINT_SETS is still parsed as JOINTS (clamped at mesh conversion),
+    // while empty or leading-zero suffixes fall back to IGNORED per glTF 2.0 regex ^(0|[1-9][0-9]*)$.
+    Gltf2::ParseAttributeKey("JOINTS_4", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::JOINTS);
+    DALI_TEST_EQUALS(idx, 4u, TEST_LOCATION);
+
+    Gltf2::ParseAttributeKey("JOINTS_", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::IGNORED);
+
+    Gltf2::ParseAttributeKey("WEIGHTS_01", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::IGNORED);
+
+    Gltf2::ParseAttributeKey("JOINTS_abc", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::IGNORED);
+
+    Gltf2::ParseAttributeKey("JOINTS_99999999999", sem, idx);
+    DALI_TEST_CHECK(sem == Gltf2::AttributeSemantic::IGNORED);
+  }
+
+  // 2. ShaderManager macro generation for multi-set skinning, UNIFORM_BLOCK Bones, and morph targets
+  {
+    auto shaderManager = Dali::Ui::Scene3D::Internal::ShaderManager::New();
+
+    Dali::Ui::Scene3D::Internal::ShaderKey skinKey1;
+    skinKey1.hasNormal     = true;
+    skinKey1.hasTexCoord   = true;
+    skinKey1.hasTangent    = true;
+    skinKey1.hasSkinning   = true;
+    skinKey1.jointSetCount = 1u;
+
+    Dali::Ui::Scene3D::Internal::ShaderKey skinKey3 = skinKey1;
+    skinKey3.jointSetCount                          = 3u;
+
+    Dali::Ui::Scene3D::Internal::ShaderKey morphSkinKey = skinKey3;
+    morphSkinKey.hasMorphPosition                       = true;
+    morphSkinKey.hasMorphNormal                         = true;
+    morphSkinKey.hasMorphTangent                        = true;
+    morphSkinKey.hasMorphVersion2                       = true;
+
+    Shader shader1     = shaderManager->ProduceShader(skinKey1);
+    Shader shader3     = shaderManager->ProduceShader(skinKey3);
+    Shader shaderMorph = shaderManager->ProduceShader(morphSkinKey);
+    DALI_TEST_CHECK(shader1);
+    DALI_TEST_CHECK(shader3);
+    DALI_TEST_CHECK(shaderMorph);
+    DALI_TEST_CHECK(shader1 != shader3);
+    DALI_TEST_CHECK(shader3 != shaderMorph);
+  }
+
+  // 3. Invalid sparse, skin, morph target, and weights validation checks
+  auto expectInvalidDoc = [](const char* jsonText)
+  {
+    Json::JsonDocument jdoc;
+    Gltf2::Document    gdoc;
+    if(!jdoc.Parse(jsonText))
+    {
+      return true;
+    }
+    return !Gltf2Util::ParseDocument(jdoc, gdoc);
+  };
+
+  // Sparse count > accessor count
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 128}],
+    "bufferViews": [{"buffer": 0, "byteLength": 64}, {"buffer": 0, "byteOffset": 64, "byteLength": 64}],
+    "accessors": [{
+      "componentType": 5126, "count": 3, "type": "VEC3",
+      "sparse": {
+        "count": 4,
+        "indices": {"bufferView": 0, "componentType": 5123},
+        "values": {"bufferView": 1}
+      }
+    }]
+  })"));
+
+  // Sparse invalid index componentType (FLOAT = 5126)
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 128}],
+    "bufferViews": [{"buffer": 0, "byteLength": 64}, {"buffer": 0, "byteOffset": 64, "byteLength": 64}],
+    "accessors": [{
+      "componentType": 5126, "count": 3, "type": "VEC3",
+      "sparse": {
+        "count": 1,
+        "indices": {"bufferView": 0, "componentType": 5126},
+        "values": {"bufferView": 1}
+      }
+    }]
+  })"));
+
+  // JOINTS_0 with signed BYTE componentType (5120, invalid)
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 128}],
+    "bufferViews": [{"buffer": 0, "byteLength": 128}],
+    "accessors": [
+      {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 0, "componentType": 5120, "count": 3, "type": "VEC4"}
+    ],
+    "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1}}]}]
+  })"));
+
+  // WEIGHTS_0 with unnormalized UNSIGNED_BYTE
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 128}],
+    "bufferViews": [{"buffer": 0, "byteLength": 128}],
+    "accessors": [
+      {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 0, "componentType": 5121, "count": 3, "type": "VEC4", "normalized": false}
+    ],
+    "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "WEIGHTS_0": 1}}]}]
+  })"));
+
+  // Skin with empty joints or out-of-range joint node
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "nodes": [{"name": "J0"}],
+    "skins": [{"joints": []}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "nodes": [{"name": "J0"}],
+    "skins": [{"joints": [5]}]
+  })"));
+
+  // Node referencing out-of-range skin
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "nodes": [{"skin": 2}]
+  })"));
+
+  // Morph target with mismatched vertex count
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset": {"version": "2.0"},
+    "buffers": [{"byteLength": 128}],
+    "bufferViews": [{"buffer": 0, "byteLength": 128}],
+    "accessors": [
+      {"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},
+      {"bufferView": 0, "componentType": 5126, "count": 2, "type": "VEC3"}
+    ],
+    "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "targets": [{"POSITION": 1}]}]}]
+  })"));
+
+  // 4. > 256 joints clamping + unvisited joint subtree conversion
+  {
+    std::string jointsList;
+    std::string nodesList = R"({"name": "SkinnedMeshNode", "mesh": 0, "skin": 0})";
+    for(uint32_t j = 0u; j < 260u; ++j)
+    {
+      if(j > 0u)
+      {
+        jointsList += ",";
+      }
+      jointsList += std::to_string(j + 1u);
+      nodesList += R"(, {"name": "Joint)" + std::to_string(j) + R"("})";
+    }
+
+    const std::string manyJointsJson =
+      R"({"asset": {"version": "2.0"}, "buffers": [{"byteLength": 128}], "bufferViews": [{"buffer": 0, "byteLength": 128}], "accessors": [)"
+      R"({"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC3"},)"
+      R"({"bufferView": 0, "componentType": 5123, "count": 3, "type": "VEC4"},)"
+      R"({"bufferView": 0, "componentType": 5126, "count": 3, "type": "VEC4"}],)"
+      R"("meshes": [{"primitives": [{"attributes": {"POSITION": 0, "JOINTS_0": 1, "WEIGHTS_0": 2}}]}],)"
+      R"("nodes": [)" +
+      nodesList + R"(], "skins": [{"joints": [)" + jointsList + R"(]}], "scene": 0, "scenes": [{"nodes": [0]}]})";
+
+    Json::JsonDocument jdoc;
+    Gltf2::Document    gdoc;
+    DALI_TEST_CHECK(jdoc.Parse(manyJointsJson.c_str()));
+    DALI_TEST_CHECK(Gltf2Util::ParseDocument(jdoc, gdoc));
+
+    Dali::Vector<uint8_t> bin;
+    bin.Resize(128u, 0u);
+    ResourceBundle  rb;
+    SceneDefinition sd;
+    LoadResult      res{rb, sd};
+    DALI_TEST_CHECK(Gltf2Util::ConvertDocumentToLoadResult(gdoc, TEST_RESOURCE_DIR, &bin, res));
+    DALI_TEST_EQUALS(res.mResources.mSkeletons.size(), size_t{1u}, TEST_LOCATION);
+    DALI_TEST_EQUALS(res.mResources.mSkeletons[0].mJoints.size(), static_cast<size_t>(Skinning::MAX_JOINTS), TEST_LOCATION);
+    // Unvisited joint nodes outside scenes[0].nodes must also be instantiated into SceneDefinition!
+    DALI_TEST_CHECK(res.mScene.GetNodeCount() > 260u);
+  }
+
+  // 5. Additional validation & MeshDefinition negative/edge cases
+  DALI_TEST_CHECK(expectInvalidDoc(R"({"asset":{"version":"2.0"},"accessors":[{"bufferView":9,"componentType":5126,"count":1,"type":"VEC3"}]})"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":16}],
+    "bufferViews":[{"buffer":0,"byteLength":2},{"buffer":0,"byteOffset":4,"byteLength":12}],
+    "accessors":[{"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":2,"indices":{"bufferView":0,"byteOffset":2,"componentType":5123},"values":{"bufferView":1}}}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":16}],
+    "bufferViews":[{"buffer":0,"byteLength":8}],
+    "accessors":[{"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":1,"indices":{"bufferView":0,"componentType":5123},"values":{"bufferView":5}}}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":16}],
+    "bufferViews":[{"buffer":0,"byteLength":8},{"buffer":0,"byteOffset":8,"byteLength":8}],
+    "accessors":[{"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":1,"indices":{"bufferView":0,"componentType":5123},"values":{"bufferView":1,"byteOffset":4}}}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":64}],"bufferViews":[{"buffer":0,"byteLength":64}],
+    "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+    "meshes":[{"weights":[0.5],"primitives":[{"attributes":{"POSITION":0},"targets":[{"POSITION":0},{"POSITION":0}]}]}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({"asset":{"version":"2.0"},"nodes":[{}],"skins":[{"joints":[0],"inverseBindMatrices":9}]})"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":64}],"bufferViews":[{"buffer":0,"byteLength":64}],
+    "accessors":[{"bufferView":0,"componentType":5126,"count":1,"type":"VEC4"}],
+    "nodes":[{}],"skins":[{"joints":[0],"inverseBindMatrices":0}]
+  })"));
+  DALI_TEST_CHECK(expectInvalidDoc(R"({
+    "asset":{"version":"2.0"},"buffers":[{"byteLength":64}],"bufferViews":[{"buffer":0,"byteLength":64}],
+    "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+    "meshes":[{"primitives":[{"attributes":{"POSITION":0},"targets":[{"POSITION":0},{"POSITION":0}]}]}],
+    "nodes":[{"mesh":0,"weights":[0.5]}]
+  })"));
+
+  // Non-object mesh extras + scene-less skin joint root insertion
+  {
+    const char* sceneLessSkinJson = R"({
+      "asset":{"version":"2.0"},"buffers":[{"byteLength":64}],"bufferViews":[{"buffer":0,"byteLength":64}],
+      "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3"}],
+      "meshes":[{"extras":123,"primitives":[{"attributes":{"POSITION":0}}]}],
+      "nodes":[{"name":"IsolatedJoint"}],
+      "skins":[{"joints":[0]}]
+    })";
+    Json::JsonDocument jdoc;
+    Gltf2::Document    gdoc;
+    DALI_TEST_CHECK(jdoc.Parse(sceneLessSkinJson));
+    DALI_TEST_CHECK(Gltf2Util::ParseDocument(jdoc, gdoc));
+    Dali::Vector<uint8_t> bin;
+    bin.Resize(64u, 0u);
+    ResourceBundle  rb;
+    SceneDefinition sd;
+    LoadResult      res{rb, sd};
+    DALI_TEST_CHECK(Gltf2Util::ConvertDocumentToLoadResult(gdoc, TEST_RESOURCE_DIR, &bin, res));
+  }
+
+  // Direct MeshDefinition::LoadRaw edge cases (U32 attribute, out-of-range sparse index, oversized morph, mismatched joint/morph counts)
+  {
+    Dali::Vector<uint8_t> rawBuf;
+    rawBuf.Resize(128u, 0u);
+    // Put sparse index = 9 at offset 64 (>= vertexCount 3)
+    rawBuf[64u] = 9u;
+    std::vector<BufferDefinition> buffers;
+    buffers.emplace_back(std::move(rawBuf));
+
+    MeshDefinition::Accessor validPos;
+    validPos.mBufferIdx        = 0u;
+    validPos.mCount            = 3u;
+    validPos.mComponentCount   = 3u;
+    validPos.mComponentStorage = MeshDefinition::ComponentStorage::FLOAT;
+
+    // U32 dense POSITION fails DecodeRawToFloatBytes
+    {
+      MeshDefinition          md;
+      MeshDefinition::RawData raw;
+      md.mPositions                   = validPos;
+      md.mPositions.mComponentStorage = MeshDefinition::ComponentStorage::U32;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+
+      md.mPositions.mBufferIdx = INVALID_INDEX;
+      md.mPositions.mHasSparse = true;
+      md.mPositions.mSparse.mCount = 1u;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+    }
+
+    // Out-of-range sparse targetIndex >= mCount fails DecodeFloatAttribute
+    {
+      MeshDefinition          md;
+      MeshDefinition::RawData raw;
+      md.mPositions                              = validPos;
+      md.mPositions.mHasSparse                   = true;
+      md.mPositions.mSparse.mCount               = 1u;
+      md.mPositions.mSparse.mIndicesBufferIdx    = 0u;
+      md.mPositions.mSparse.mIndicesByteOffset   = 64u;
+      md.mPositions.mSparse.mIndicesStorage      = MeshDefinition::ComponentStorage::U8;
+      md.mPositions.mSparse.mValuesBufferIdx     = 0u;
+      md.mPositions.mSparse.mValuesByteOffset    = 0u;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+    }
+
+    // Mismatched JOINTS_0 / WEIGHTS_0 component counts fail LoadRaw
+    {
+      MeshDefinition          md;
+      MeshDefinition::RawData raw;
+      md.mPositions = validPos;
+      MeshDefinition::Accessor badJoint = validPos; // componentCount == 3 != 4
+      MeshDefinition::Accessor okWeight = validPos;
+      okWeight.mComponentCount          = 4u;
+      md.mJoints.push_back(badJoint);
+      md.mWeights.push_back(okWeight);
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+
+      md.mJoints[0].mComponentCount  = 4u;
+      md.mWeights[0].mComponentCount = 3u;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+    }
+
+    // Mismatched morph POSITION / NORMAL / TANGENT deltas fail DecodeBlendShapes
+    {
+      MeshDefinition          md;
+      MeshDefinition::RawData raw;
+      md.mPositions = validPos;
+      md.mNormals   = validPos;
+      md.mTangents  = validPos;
+
+      MeshDefinition::BlendShapeTarget t;
+      t.mDeltas                = validPos;
+      t.mDeltas.mComponentCount = 2u;
+      md.mBlendShapes.push_back(t);
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+
+      md.mBlendShapes[0].mDeltas                 = validPos;
+      md.mBlendShapes[0].mNormals                = validPos;
+      md.mBlendShapes[0].mNormals.mComponentCount = 2u;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+
+      md.mBlendShapes[0].mNormals                 = validPos;
+      md.mBlendShapes[0].mTangents                = validPos;
+      md.mBlendShapes[0].mTangents.mComponentCount = 2u;
+      DALI_TEST_CHECK(!md.LoadRaw(buffers, raw));
+    }
+  }
+
   END_TEST;
 }

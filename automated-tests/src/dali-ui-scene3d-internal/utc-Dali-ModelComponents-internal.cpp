@@ -19,7 +19,13 @@
 #include <dali-ui-scene3d/internal/model-components/material3d-impl.h>
 #include <dali-ui-scene3d/internal/model-components/model-primitive3d-impl.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali/public-api/images/pixel-data.h>
+#include <dali/public-api/images/pixel.h>
 #include <dali/public-api/math/matrix3.h>
+#include <dali/public-api/object/property-map.h>
+#include <dali/public-api/rendering/geometry.h>
+#include <dali/public-api/rendering/texture.h>
+#include <dali/public-api/rendering/vertex-buffer.h>
 
 using namespace Dali;
 
@@ -68,5 +74,49 @@ int UtcDaliMaterial3DAndPrimitiveInternalP(void)
   DALI_TEST_CHECK(plainShader == plainShaderCopy);
   DALI_TEST_CHECK(texMaskShader);
   DALI_TEST_CHECK(texMaskShader != plainShader);
+
+  // Exercise live ModelPrimitive3D attribute, skinning, bone-joint, and VERSION_1_0 blend-shape updates
+  Property::Map fmt;
+  fmt.Insert("aPosition", Property::VECTOR3);
+  VertexBuffer vb       = VertexBuffer::New(fmt);
+  const float  verts[9] = {0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f};
+  vb.SetData(verts, 3u);
+  Geometry geom = Geometry::New();
+  geom.AddVertexBuffer(vb);
+
+  internalPrimitive->SetShaderManager(shaderManager);
+  internalPrimitive->SetGeometry(geom);
+  internalPrimitive->SetMaterial(Dali::Ui::Scene3D::Material3D::New());
+  DALI_TEST_CHECK(internalPrimitive->GetRenderer());
+
+  // Redundant SetSkinned(false, 0u) no-op, then live skinning toggle with live + expired joint actors
+  internalPrimitive->SetSkinned(false, 0u);
+  Actor liveJoint = Actor::New();
+  std::vector<Dali::Ui::Scene3D::Internal::ModelPrimitive3D::SkinJointBinding> bindings(2u);
+  bindings[0u].jointActor = WeakHandle<Actor>(liveJoint);
+  bindings[1u].jointActor = WeakHandle<Actor>();
+  internalPrimitive->SetBoneJoints(std::move(bindings));
+  internalPrimitive->SetSkinned(true, 1u);
+  internalPrimitive->SetSkinned(false, 0u);
+
+  // Live SetBlendShapeConfig with VERSION_1_0 per-target unnormalizeFactors and SetMeshAttributes toggle
+  uint8_t*  texBytes = new uint8_t[12u]{};
+  PixelData pd       = PixelData::New(texBytes, 12u, 1u, 1u, Pixel::RGB32F, PixelData::DELETE_ARRAY);
+  Texture   morphTex = Texture::New(TextureType::TEXTURE_2D, Pixel::RGB32F, 1u, 1u);
+  morphTex.Upload(pd);
+
+  Dali::Ui::Scene3D::Internal::ModelPrimitive3D::BlendShapeConfig bsCfg;
+  bsCfg.texture             = morphTex;
+  bsCfg.numberOfBlendShapes = 2u;
+  bsCfg.componentSize       = 3u;
+  bsCfg.components          = 1;
+  bsCfg.version             = Dali::Ui::Scene3D::Loader::BlendShapeVersion::VERSION_1_0;
+  bsCfg.unnormalizeFactors  = {1.5f, 2.5f};
+  bsCfg.hasPositions        = true;
+  internalPrimitive->SetBlendShapeConfig(std::move(bsCfg));
+  internalPrimitive->SetMeshAttributes(true, false, false);
+
+  DALI_TEST_CHECK(internalPrimitive->GetRenderer().GetPropertyIndex("uBlendShapeUnnormalizeFactor[0]") != Property::INVALID_INDEX);
+  DALI_TEST_CHECK(internalPrimitive->GetRenderer().GetPropertyIndex("uBlendShapeUnnormalizeFactor[1]") != Property::INVALID_INDEX);
   END_TEST;
 }

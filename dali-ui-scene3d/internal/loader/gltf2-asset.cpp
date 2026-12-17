@@ -119,25 +119,74 @@ bool AlphaModeFromString(std::string_view value, MaterialAlphaMode& outMode) noe
   return false;
 }
 
-AttributeSemantic AttributeFromString(std::string_view key) noexcept
+namespace
 {
+bool ParseTrailingUint(std::string_view suffix, uint32_t& outValue) noexcept
+{
+  if(suffix.empty() || (suffix.size() > 1u && suffix[0] == '0'))
+  {
+    return false;
+  }
+  uint64_t accum = 0u;
+  for(char ch : suffix)
+  {
+    if(ch < '0' || ch > '9')
+    {
+      return false;
+    }
+    accum = accum * 10u + static_cast<uint64_t>(ch - '0');
+    if(accum > 0xFFFFFFFFull)
+    {
+      return false;
+    }
+  }
+  outValue = static_cast<uint32_t>(accum);
+  return true;
+}
+} // namespace
+
+void ParseAttributeKey(std::string_view key, AttributeSemantic& outSemantic, uint32_t& outSetIndex) noexcept
+{
+  outSetIndex = 0u;
   if(key == "POSITION")
   {
-    return AttributeSemantic::POSITION;
+    outSemantic = AttributeSemantic::POSITION;
+    return;
   }
   if(key == "NORMAL")
   {
-    return AttributeSemantic::NORMAL;
+    outSemantic = AttributeSemantic::NORMAL;
+    return;
   }
   if(key == "TANGENT")
   {
-    return AttributeSemantic::TANGENT;
+    outSemantic = AttributeSemantic::TANGENT;
+    return;
   }
   if(key == "TEXCOORD_0")
   {
-    return AttributeSemantic::TEXCOORD_0;
+    outSemantic = AttributeSemantic::TEXCOORD_0;
+    return;
   }
-  return AttributeSemantic::IGNORED;
+  if(key.size() > 7u && key.substr(0u, 7u) == "JOINTS_" && ParseTrailingUint(key.substr(7u), outSetIndex))
+  {
+    outSemantic = AttributeSemantic::JOINTS;
+    return;
+  }
+  if(key.size() > 8u && key.substr(0u, 8u) == "WEIGHTS_" && ParseTrailingUint(key.substr(8u), outSetIndex))
+  {
+    outSemantic = AttributeSemantic::WEIGHTS;
+    return;
+  }
+  outSemantic = AttributeSemantic::IGNORED;
+}
+
+AttributeSemantic AttributeFromString(std::string_view key) noexcept
+{
+  AttributeSemantic semantic = AttributeSemantic::IGNORED;
+  uint32_t          setIndex = 0u;
+  ParseAttributeKey(key, semantic, setIndex);
+  return semantic;
 }
 
 Dali::Matrix3 TextureTransform::GetTransform() const

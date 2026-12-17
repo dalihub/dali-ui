@@ -528,14 +528,14 @@ ShaderKey Material3D::GetShaderKey() const
   return key;
 }
 
-uint32_t Material3D::PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord) const
+uint32_t Material3D::PopulateTextureSet(Dali::TextureSet& textureSet, bool hasTexCoord, uint32_t startSlot) const
 {
   if(!hasTexCoord)
   {
-    return 0u;
+    return startSlot;
   }
 
-  uint32_t slot = 0u;
+  uint32_t slot = startSlot;
   auto     bind = [&](const Dali::Texture& texture, const Dali::Sampler& sampler)
   {
     if(texture)

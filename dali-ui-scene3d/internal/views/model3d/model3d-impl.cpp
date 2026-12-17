@@ -32,6 +32,8 @@
 #include <dali-ui-scene3d/devel-api/model-components/material3d.h>
 #include <dali-ui-scene3d/devel-api/model-components/model-primitive3d.h>
 #include <dali-ui-scene3d/internal/common/model-cache-manager.h>
+#include <dali-ui-scene3d/internal/loader/blend-shape-details.h>
+#include <dali-ui-scene3d/internal/loader/skinning-details.h>
 #include <dali-ui-scene3d/internal/model-components/material3d-impl.h>
 #include <dali-ui-scene3d/internal/model-components/model-node3d-impl.h>
 #include <dali-ui-scene3d/internal/model-components/model-primitive3d-impl.h>
@@ -151,6 +153,29 @@ Scene3D::Material3D CreateMaterialFromEntry(const Loader::ResourceBundle::Materi
   return material;
 }
 
+struct PendingSkinPrimitive
+{
+  Loader::Index             skinIdx{Loader::INVALID_INDEX};
+  Scene3D::ModelPrimitive3D primitive{};
+};
+
+void RegisterNodeMorphWeights(Scene3D::ModelNode3D&         node,
+                              const Loader::NodeDefinition& nodeDef,
+                              const std::vector<float>&     meshWeights)
+{
+  const size_t weightCount = std::min<size_t>(meshWeights.size(), Loader::BlendShapes::MAX_BLEND_SHAPE_NUMBER);
+  for(size_t w = 0u; w < weightCount; ++w)
+  {
+    const std::string propName = std::string(Loader::BlendShapes::WEIGHTS_UNIFORM) + "[" + std::to_string(w) + "]";
+    const float       initial  = (w < nodeDef.mMorphWeights.size()) ? nodeDef.mMorphWeights[w] : meshWeights[w];
+    Dali::String      daliName = ToDaliString(propName);
+    if(node.GetPropertyIndex(daliName) == Dali::Property::INVALID_INDEX)
+    {
+      node.RegisterProperty(daliName, initial);
+    }
+  }
+}
+
 Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&          scene,
                                           const Loader::ResourceBundle&           resources,
                                           const std::vector<Scene3D::Material3D>& instanceMaterials,
@@ -158,7 +183,8 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
                                           const ShaderManagerPtr&                 shaderManager,
                                           Loader::Index                           nodeIdx,
                                           std::vector<bool>&                      visited,
-                                          std::vector<Scene3D::ModelNode3D>&      runtimeNodes)
+                                          std::vector<Scene3D::ModelNode3D>&      runtimeNodes,
+                                          std::vector<PendingSkinPrimitive>&      pendingSkins)
 {
   if(nodeIdx >= scene.GetNodeCount() || visited[nodeIdx])
   {
@@ -184,6 +210,10 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
   node.SetProperty(Actor::Property::ORIENTATION, nodeDef->mOrientation);
   node.SetProperty(Actor::Property::SCALE, nodeDef->mScale);
   node.SetProperty(Actor::Property::VISIBLE, nodeDef->mIsVisible);
+
+  const bool nodeHasValidSkin = (nodeDef->mSkinIdx != Loader::INVALID_INDEX &&
+                                 nodeDef->mSkinIdx < resources.mSkeletons.size() &&
+                                 !resources.mSkeletons[nodeDef->mSkinIdx].mJoints.empty());
 
   for(const Loader::Renderable& renderable : nodeDef->mRenderables)
   {
@@ -213,8 +243,33 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
       material = defaultMaterial;
     }
 
-    Scene3D::ModelPrimitive3D primitive = Scene3D::ModelPrimitive3D::New();
-    GetImpl(primitive).SetMeshAttributes(meshGeometry.hasNormals, meshGeometry.hasTexCoords, meshGeometry.hasTangents);
+    Scene3D::ModelPrimitive3D primitive     = Scene3D::ModelPrimitive3D::New();
+    ModelPrimitive3D&         primitiveImpl = GetImpl(primitive);
+    primitiveImpl.SetMeshAttributes(meshGeometry.hasNormals, meshGeometry.hasTexCoords, meshGeometry.hasTangents);
+
+    if(nodeHasValidSkin && meshGeometry.jointSetCount > 0u)
+    {
+      primitiveImpl.SetSkinned(true, meshGeometry.jointSetCount);
+      pendingSkins.push_back(PendingSkinPrimitive{nodeDef->mSkinIdx, primitive});
+    }
+
+    if(meshGeometry.blendShapeGeometry && !meshGeometry.blendShapeWeights.empty())
+    {
+      RegisterNodeMorphWeights(node, *nodeDef, meshGeometry.blendShapeWeights);
+
+      ModelPrimitive3D::BlendShapeConfig blendConfig;
+      blendConfig.texture             = meshGeometry.blendShapeGeometry;
+      blendConfig.numberOfBlendShapes = static_cast<uint32_t>(meshGeometry.blendShapeWeights.size());
+      blendConfig.componentSize       = meshGeometry.blendShapeBufferOffset;
+      blendConfig.components          = meshGeometry.blendShapeComponents;
+      blendConfig.version             = meshGeometry.blendShapeVersion;
+      blendConfig.unnormalizeFactors  = meshGeometry.blendShapeUnnormalizeFactors;
+      blendConfig.hasPositions        = meshGeometry.hasMorphPositions;
+      blendConfig.hasNormals          = meshGeometry.hasMorphNormals;
+      blendConfig.hasTangents         = meshGeometry.hasMorphTangents;
+      primitiveImpl.SetBlendShapeConfig(std::move(blendConfig));
+    }
+
     node.AddModelPrimitive(primitive);
     primitive.SetGeometry(geometry);
     primitive.SetMaterial(material);
@@ -222,7 +277,7 @@ Scene3D::ModelNode3D InstantiateSceneNode(const Loader::SceneDefinition&        
 
   for(Loader::Index childIdx : nodeDef->mChildren)
   {
-    Scene3D::ModelNode3D childNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, shaderManager, childIdx, visited, runtimeNodes);
+    Scene3D::ModelNode3D childNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, shaderManager, childIdx, visited, runtimeNodes, pendingSkins);
     if(childNode)
     {
       node.Add(childNode);
@@ -266,6 +321,15 @@ Dali::Animation BuildAnimationFromDefinition(const Loader::AnimationDefinition& 
     {
       targetProperty = Actor::Property::SCALE;
     }
+    else if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::WEIGHTS)
+    {
+      const std::string propName = std::string(Loader::BlendShapes::WEIGHTS_UNIFORM) + "[" + std::to_string(channel.mWeightIndex) + "]";
+      targetProperty             = targetNode.GetPropertyIndex(ToDaliString(propName));
+      if(targetProperty == Dali::Property::INVALID_INDEX)
+      {
+        continue;
+      }
+    }
     else
     {
       continue;
@@ -295,6 +359,28 @@ Dali::Animation BuildAnimationFromDefinition(const Loader::AnimationDefinition& 
           }
         }
         keyFrames.Add(progress, channel.mQuatValues[k]);
+      }
+    }
+    else if(channel.mTargetPath == Loader::AnimationChannel::TargetPath::WEIGHTS)
+    {
+      if(channel.mFloatValues.size() < keyCount)
+      {
+        continue;
+      }
+
+      for(size_t k = 0u; k < keyCount; ++k)
+      {
+        const float progress = Dali::Clamp(channel.mTimeStamps[k] / duration, 0.0f, 1.0f);
+        if(isStep && k > 0u)
+        {
+          const float prevProgress = Dali::Clamp(channel.mTimeStamps[k - 1u] / duration, 0.0f, 1.0f);
+          const float holdProgress = std::nextafter(progress, prevProgress);
+          if(holdProgress > prevProgress)
+          {
+            keyFrames.Add(holdProgress, channel.mFloatValues[k - 1u]);
+          }
+        }
+        keyFrames.Add(progress, channel.mFloatValues[k]);
       }
     }
     else
@@ -536,13 +622,34 @@ void Model3D::InstantiateModelTree(const CachedModel& cachedModel)
   Scene3D::Material3D               defaultMaterial;
   std::vector<bool>                 visited(scene.GetNodeCount(), false);
   std::vector<Scene3D::ModelNode3D> runtimeNodes(scene.GetNodeCount());
+  std::vector<PendingSkinPrimitive> pendingSkins;
   for(Loader::Index rootIdx : scene.GetRoots())
   {
-    Scene3D::ModelNode3D rootNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, mShaderManager, rootIdx, visited, runtimeNodes);
+    Scene3D::ModelNode3D rootNode = InstantiateSceneNode(scene, resources, instanceMaterials, defaultMaterial, mShaderManager, rootIdx, visited, runtimeNodes, pendingSkins);
     if(rootNode)
     {
       mModelRoot.Add(rootNode);
     }
+  }
+
+  for(PendingSkinPrimitive& skinEntry : pendingSkins)
+  {
+    if(skinEntry.skinIdx >= resources.mSkeletons.size())
+    {
+      continue;
+    }
+
+    const Loader::SkeletonDefinition&               skeleton = resources.mSkeletons[skinEntry.skinIdx];
+    std::vector<ModelPrimitive3D::SkinJointBinding> bindings;
+    bindings.reserve(skeleton.mJoints.size());
+    for(const Loader::SkeletonDefinition::Joint& joint : skeleton.mJoints)
+    {
+      Dali::Actor jointActor = (joint.mNodeIdx < runtimeNodes.size()) ? Dali::Actor(runtimeNodes[joint.mNodeIdx]) : Dali::Actor();
+      bindings.push_back(ModelPrimitive3D::SkinJointBinding{
+        jointActor ? Dali::WeakHandle<Dali::Actor>(jointActor) : Dali::WeakHandle<Dali::Actor>(),
+        joint.mInverseBindMatrix});
+    }
+    GetImpl(skinEntry.primitive).SetBoneJoints(std::move(bindings));
   }
 
   mAnimations.clear();

@@ -22,9 +22,12 @@
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/common/dali-utility.h>
 #include <dali/public-api/math/math-utils.h>
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <limits>
 #include <locale>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 
@@ -112,10 +115,10 @@ Gltf2::Mesh::Primitive::Mode ReadPrimitiveMode(const Json::Node& node)
            : Gltf2::Mesh::Primitive::INVALID;
 }
 
-std::vector<std::pair<Gltf2::AttributeSemantic, Index>> ReadPrimitiveAttributes(const Json::Node& node)
+std::vector<Gltf2::Mesh::Primitive::AttributeEntry> ReadPrimitiveAttributes(const Json::Node& node)
 {
-  const auto&                                             obj = Json::Object(node);
-  std::vector<std::pair<Gltf2::AttributeSemantic, Index>> attributes;
+  const auto&                                         obj = Json::Object(node);
+  std::vector<Gltf2::Mesh::Primitive::AttributeEntry> attributes;
   attributes.reserve(obj.Size());
   for(auto it = obj.CBegin(); it != obj.CEnd(); ++it)
   {
@@ -124,11 +127,70 @@ std::vector<std::pair<Gltf2::AttributeSemantic, Index>> ReadPrimitiveAttributes(
     {
       continue;
     }
-    const auto semantic    = Gltf2::AttributeFromString(std::string_view(entry.first));
+    Gltf2::AttributeSemantic semantic = Gltf2::AttributeSemantic::IGNORED;
+    uint32_t                 setIndex = 0u;
+    Gltf2::ParseAttributeKey(std::string_view(entry.first), semantic, setIndex);
     const auto accessorIdx = Json::Read::Number<Index>(entry.second);
-    attributes.emplace_back(semantic, accessorIdx);
+    attributes.push_back(Gltf2::Mesh::Primitive::AttributeEntry{semantic, setIndex, accessorIdx});
   }
   return attributes;
+}
+
+Gltf2::Mesh::Primitive::MorphTarget ReadMorphTarget(const Json::Node& node)
+{
+  const auto&                         obj = Json::Object(node);
+  Gltf2::Mesh::Primitive::MorphTarget target;
+  for(auto it = obj.CBegin(); it != obj.CEnd(); ++it)
+  {
+    auto entry = *it;
+    if(!entry.first)
+    {
+      continue;
+    }
+    const std::string_view key(entry.first);
+    if(key == "POSITION")
+    {
+      target.mPositions = Json::Read::Number<Index>(entry.second);
+    }
+    else if(key == "NORMAL")
+    {
+      target.mNormals = Json::Read::Number<Index>(entry.second);
+    }
+    else if(key == "TANGENT")
+    {
+      target.mTangents = Json::Read::Number<Index>(entry.second);
+    }
+  }
+  return target;
+}
+
+Gltf2::Mesh::Extras ReadMeshExtras(const Json::Node& node)
+{
+  Gltf2::Mesh::Extras extras;
+  if(node.GetType() != Json::Node::OBJECT)
+  {
+    return extras;
+  }
+  if(const Json::Node* namesNode = Json::FindObjectChild("targetNames", node))
+  {
+    if(namesNode->GetType() == Json::Node::ARRAY)
+    {
+      extras.mTargetNames.reserve(namesNode->Size());
+      for(auto it = namesNode->CBegin(); it != namesNode->CEnd(); ++it)
+      {
+        const Json::Node& elem = (*it).second;
+        if(elem.GetType() == Json::Node::STRING)
+        {
+          extras.mTargetNames.push_back(Json::Read::StringView(elem));
+        }
+        else
+        {
+          extras.mTargetNames.push_back(std::string_view{});
+        }
+      }
+    }
+  }
+  return extras;
 }
 
 Gltf2::Buffer ReadBuffer(const Json::Node& node)
@@ -162,6 +224,50 @@ Gltf2::BufferView ReadBufferView(const Json::Node& node)
   return result;
 }
 
+Gltf2::Accessor::Sparse::Indices ReadAccessorSparseIndices(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Accessor::Sparse::Indices> reader;
+    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::Sparse::Indices::mBufferView);
+    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::Indices::mByteOffset);
+    reader.RegisterMember("componentType", Json::Read::Enum<Gltf2::ComponentType>, &Gltf2::Accessor::Sparse::Indices::mComponentType);
+    return reader;
+  }();
+  Gltf2::Accessor::Sparse::Indices result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Accessor::Sparse::Values ReadAccessorSparseValues(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Accessor::Sparse::Values> reader;
+    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::Sparse::Values::mBufferView);
+    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::Values::mByteOffset);
+    return reader;
+  }();
+  Gltf2::Accessor::Sparse::Values result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Accessor::Sparse ReadAccessorSparse(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Accessor::Sparse> reader;
+    reader.RegisterMember("count", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::mCount);
+    reader.RegisterMember("indices", ReadAccessorSparseIndices, &Gltf2::Accessor::Sparse::mIndices);
+    reader.RegisterMember("values", ReadAccessorSparseValues, &Gltf2::Accessor::Sparse::mValues);
+    return reader;
+  }();
+  Gltf2::Accessor::Sparse result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
 Gltf2::Accessor ReadAccessor(const Json::Node& node)
 {
   static const auto sReader = []()
@@ -176,6 +282,7 @@ Gltf2::Accessor ReadAccessor(const Json::Node& node)
     reader.RegisterMember("type", ReadAccessorType, &Gltf2::Accessor::mType);
     reader.RegisterMember("min", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMin);
     reader.RegisterMember("max", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMax);
+    reader.RegisterSetter("sparse", ReadAccessorSparse, &Gltf2::Accessor::SetSparse);
     return reader;
   }();
   Gltf2::Accessor result;
@@ -349,6 +456,7 @@ Gltf2::Mesh::Primitive ReadMeshPrimitive(const Json::Node& node)
   {
     Json::Reader<Gltf2::Mesh::Primitive> reader;
     reader.RegisterMember("attributes", ReadPrimitiveAttributes, &Gltf2::Mesh::Primitive::mAttributes);
+    reader.RegisterMember("targets", Json::Read::Array<Gltf2::Mesh::Primitive::MorphTarget, ReadMorphTarget>, &Gltf2::Mesh::Primitive::mTargets);
     reader.RegisterMember("indices", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mIndices);
     reader.RegisterMember("material", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mMaterial);
     reader.RegisterMember("mode", ReadPrimitiveMode, &Gltf2::Mesh::Primitive::mMode);
@@ -366,9 +474,27 @@ Gltf2::Mesh ReadMesh(const Json::Node& node)
     Json::Reader<Gltf2::Mesh> reader;
     reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Mesh::mName);
     reader.RegisterMember("primitives", Json::Read::Array<Gltf2::Mesh::Primitive, ReadMeshPrimitive>, &Gltf2::Mesh::mPrimitives);
+    reader.RegisterMember("weights", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Mesh::mWeights);
+    reader.RegisterMember("extras", ReadMeshExtras, &Gltf2::Mesh::mExtras);
     return reader;
   }();
   Gltf2::Mesh result;
+  sReader.ReadObject(node, result);
+  return result;
+}
+
+Gltf2::Skin ReadSkin(const Json::Node& node)
+{
+  static const auto sReader = []()
+  {
+    Json::Reader<Gltf2::Skin> reader;
+    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Skin::mName);
+    reader.RegisterMember("inverseBindMatrices", Json::Read::Number<Index>, &Gltf2::Skin::mInverseBindMatrices);
+    reader.RegisterMember("skeleton", Json::Read::Number<Index>, &Gltf2::Skin::mSkeleton);
+    reader.RegisterMember("joints", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Skin::mJoints);
+    return reader;
+  }();
+  Gltf2::Skin result;
   sReader.ReadObject(node, result);
   return result;
 }
@@ -385,6 +511,8 @@ Gltf2::Node ReadNode(const Json::Node& node)
     reader.RegisterSetter("matrix", ReadMatrix4, &Gltf2::Node::SetMatrix);
     reader.RegisterMember("children", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Node::mChildren);
     reader.RegisterMember("mesh", Json::Read::Number<Index>, &Gltf2::Node::mMesh);
+    reader.RegisterMember("skin", Json::Read::Number<Index>, &Gltf2::Node::mSkin);
+    reader.RegisterMember("weights", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Node::mWeights);
     return reader;
   }();
   Gltf2::Node result;
@@ -477,6 +605,7 @@ const Json::Reader<Gltf2::Document>& GetDocumentReader()
     reader.RegisterMember("textures", Json::Read::Array<Gltf2::Texture, ReadTexture>, &Gltf2::Document::mTextures);
     reader.RegisterMember("materials", Json::Read::Array<Gltf2::Material, ReadMaterial>, &Gltf2::Document::mMaterials);
     reader.RegisterMember("meshes", Json::Read::Array<Gltf2::Mesh, ReadMesh>, &Gltf2::Document::mMeshes);
+    reader.RegisterMember("skins", Json::Read::Array<Gltf2::Skin, ReadSkin>, &Gltf2::Document::mSkins);
     reader.RegisterMember("nodes", Json::Read::Array<Gltf2::Node, ReadNode>, &Gltf2::Document::mNodes);
     reader.RegisterMember("animations", Json::Read::Array<Gltf2::Animation, ReadAnimation>, &Gltf2::Document::mAnimations);
     reader.RegisterMember("scenes", Json::Read::Array<Gltf2::Scene, ReadScene>, &Gltf2::Document::mScenes);
@@ -530,22 +659,71 @@ bool ValidateDocumentStructure(const Gltf2::Document& doc)
   {
     const uint32_t compSize  = Gltf2::GetComponentByteSize(acc.mComponentType);
     const uint32_t elemCount = Gltf2::GetAccessorElementCount(acc.mType);
-    if(acc.mCount == 0u || compSize == 0u || elemCount == 0u || acc.mBufferView >= doc.mBufferViews.size())
+    if(acc.mCount == 0u || compSize == 0u || elemCount == 0u)
     {
       return false;
     }
-    const auto&    view     = doc.mBufferViews[acc.mBufferView];
+
     const uint32_t elemSize = compSize * elemCount;
-    const uint32_t stride   = (view.mByteStride == 0u) ? elemSize : view.mByteStride;
-    if(stride < elemSize)
+    if(acc.mBufferView != INVALID_INDEX)
+    {
+      if(acc.mBufferView >= doc.mBufferViews.size())
+      {
+        return false;
+      }
+      const auto&    view   = doc.mBufferViews[acc.mBufferView];
+      const uint32_t stride = (view.mByteStride == 0u) ? elemSize : view.mByteStride;
+      if(stride < elemSize)
+      {
+        return false;
+      }
+      const uint64_t requiredBytes = static_cast<uint64_t>(acc.mByteOffset) +
+                                     static_cast<uint64_t>(acc.mCount - 1u) * stride + elemSize;
+      if(requiredBytes > view.mByteLength)
+      {
+        return false;
+      }
+    }
+    else if(!acc.mHasSparse)
     {
       return false;
     }
-    const uint64_t requiredBytes = static_cast<uint64_t>(acc.mByteOffset) +
-                                   static_cast<uint64_t>(acc.mCount - 1u) * stride + elemSize;
-    if(requiredBytes > view.mByteLength)
+
+    if(acc.mHasSparse)
     {
-      return false;
+      if(acc.mSparse.mCount == 0u || acc.mSparse.mCount > acc.mCount)
+      {
+        return false;
+      }
+      const auto&    idxDesc = acc.mSparse.mIndices;
+      const uint32_t idxSize = Gltf2::GetComponentByteSize(idxDesc.mComponentType);
+      if((idxDesc.mComponentType != Gltf2::ComponentType::UNSIGNED_BYTE &&
+          idxDesc.mComponentType != Gltf2::ComponentType::UNSIGNED_SHORT &&
+          idxDesc.mComponentType != Gltf2::ComponentType::UNSIGNED_INT) ||
+         idxDesc.mBufferView >= doc.mBufferViews.size())
+      {
+        return false;
+      }
+      const auto&    idxView   = doc.mBufferViews[idxDesc.mBufferView];
+      const uint32_t idxStride = (idxView.mByteStride == 0u) ? idxSize : idxView.mByteStride;
+      if(idxStride < idxSize ||
+         static_cast<uint64_t>(idxDesc.mByteOffset) + static_cast<uint64_t>(acc.mSparse.mCount - 1u) * idxStride + idxSize > idxView.mByteLength)
+      {
+        return false;
+      }
+
+      const auto& valDesc = acc.mSparse.mValues;
+      if(valDesc.mBufferView >= doc.mBufferViews.size())
+      {
+        return false;
+      }
+      const auto&    valView   = doc.mBufferViews[valDesc.mBufferView];
+      const uint32_t valStride = (valView.mByteStride == 0u) ? elemSize : valView.mByteStride;
+      if(valStride < elemSize ||
+         static_cast<uint64_t>(valDesc.mByteOffset) + static_cast<uint64_t>(acc.mSparse.mCount - 1u) * valStride + elemSize > valView.mByteLength)
+      {
+        return false;
+      }
     }
   }
 
@@ -609,23 +787,109 @@ bool ValidateDocumentStructure(const Gltf2::Document& doc)
         }
       }
 
-      bool hasPositions = false;
-      for(const auto& [semantic, accIdx] : prim.mAttributes)
+      bool     hasPositions = false;
+      uint32_t vertexCount  = 0u;
+      for(const auto& attr : prim.mAttributes)
       {
-        if(accIdx >= doc.mAccessors.size())
+        if(attr.mAccessor >= doc.mAccessors.size())
         {
           return false;
         }
-        if(semantic == Gltf2::AttributeSemantic::POSITION)
+        const auto& attrAcc = doc.mAccessors[attr.mAccessor];
+        if(attr.mSemantic == Gltf2::AttributeSemantic::POSITION)
         {
-          if(doc.mAccessors[accIdx].mType != Gltf2::AccessorType::VEC3)
+          if(attrAcc.mType != Gltf2::AccessorType::VEC3)
           {
             return false;
           }
           hasPositions = true;
+          vertexCount  = attrAcc.mCount;
+        }
+        else if(attr.mSemantic == Gltf2::AttributeSemantic::JOINTS && attr.mSetIndex < Skinning::MAX_JOINT_SETS)
+        {
+          if(attrAcc.mType != Gltf2::AccessorType::VEC4 ||
+             (attrAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_BYTE &&
+              attrAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_SHORT &&
+              attrAcc.mComponentType != Gltf2::ComponentType::FLOAT))
+          {
+            return false;
+          }
+        }
+        else if(attr.mSemantic == Gltf2::AttributeSemantic::WEIGHTS && attr.mSetIndex < Skinning::MAX_JOINT_SETS)
+        {
+          if(attrAcc.mType != Gltf2::AccessorType::VEC4 ||
+             (attrAcc.mComponentType != Gltf2::ComponentType::FLOAT &&
+              attrAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_BYTE &&
+              attrAcc.mComponentType != Gltf2::ComponentType::UNSIGNED_SHORT) ||
+             (attrAcc.mComponentType != Gltf2::ComponentType::FLOAT && !attrAcc.mNormalized))
+          {
+            return false;
+          }
         }
       }
       if(!hasPositions)
+      {
+        return false;
+      }
+
+      if(!prim.mTargets.empty())
+      {
+        if(!mesh.mWeights.empty() && mesh.mWeights.size() < prim.mTargets.size())
+        {
+          return false;
+        }
+        for(const auto& target : prim.mTargets)
+        {
+          const Index targetAccIds[3] = {target.mPositions, target.mNormals, target.mTangents};
+          for(Index tAccIdx : targetAccIds)
+          {
+            if(tAccIdx == INVALID_INDEX)
+            {
+              continue;
+            }
+            if(tAccIdx >= doc.mAccessors.size())
+            {
+              return false;
+            }
+            const auto& tAcc = doc.mAccessors[tAccIdx];
+            if(tAcc.mType != Gltf2::AccessorType::VEC3 ||
+               tAcc.mCount != vertexCount ||
+               (tAcc.mComponentType != Gltf2::ComponentType::FLOAT &&
+                tAcc.mComponentType != Gltf2::ComponentType::BYTE &&
+                tAcc.mComponentType != Gltf2::ComponentType::SHORT))
+            {
+              return false;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for(const auto& skin : doc.mSkins)
+  {
+    if(skin.mJoints.empty() ||
+       (skin.mSkeleton != INVALID_INDEX && skin.mSkeleton >= doc.mNodes.size()))
+    {
+      return false;
+    }
+    for(Index jointIdx : skin.mJoints)
+    {
+      if(jointIdx >= doc.mNodes.size())
+      {
+        return false;
+      }
+    }
+    if(skin.mInverseBindMatrices != INVALID_INDEX)
+    {
+      if(skin.mInverseBindMatrices >= doc.mAccessors.size())
+      {
+        return false;
+      }
+      const auto& ibmAcc = doc.mAccessors[skin.mInverseBindMatrices];
+      if(ibmAcc.mType != Gltf2::AccessorType::MAT4 ||
+         ibmAcc.mComponentType != Gltf2::ComponentType::FLOAT ||
+         ibmAcc.mCount < skin.mJoints.size())
       {
         return false;
       }
@@ -637,6 +901,20 @@ bool ValidateDocumentStructure(const Gltf2::Document& doc)
     if(node.mMesh != INVALID_INDEX && node.mMesh >= doc.mMeshes.size())
     {
       return false;
+    }
+    if(node.mSkin != INVALID_INDEX && node.mSkin >= doc.mSkins.size())
+    {
+      return false;
+    }
+    if(!node.mWeights.empty() && node.mMesh != INVALID_INDEX)
+    {
+      for(const auto& prim : doc.mMeshes[node.mMesh].mPrimitives)
+      {
+        if(!prim.mTargets.empty() && node.mWeights.size() < prim.mTargets.size())
+        {
+          return false;
+        }
+      }
     }
     for(Index childIdx : node.mChildren)
     {
@@ -743,8 +1021,7 @@ bool MapComponentStorage(Gltf2::ComponentType gltfType, MeshDefinition::Componen
 
 bool ConvertMeshAccessor(const Gltf2::Document& doc, Index accessorIdx, MeshDefinition::Accessor& outAccessor)
 {
-  const auto& src  = doc.mAccessors[accessorIdx];
-  const auto& view = doc.mBufferViews[src.mBufferView];
+  const auto& src = doc.mAccessors[accessorIdx];
 
   MeshDefinition::ComponentStorage storage = MeshDefinition::ComponentStorage::FLOAT;
   if(!MapComponentStorage(src.mComponentType, storage))
@@ -752,16 +1029,44 @@ bool ConvertMeshAccessor(const Gltf2::Document& doc, Index accessorIdx, MeshDefi
     return false;
   }
 
-  outAccessor.mBufferIdx        = view.mBuffer;
-  outAccessor.mByteOffset       = view.mByteOffset + src.mByteOffset;
+  outAccessor                   = MeshDefinition::Accessor{};
   outAccessor.mCount            = src.mCount;
-  outAccessor.mByteStride       = view.mByteStride;
   outAccessor.mComponentStorage = storage;
   outAccessor.mComponentCount   = Gltf2::GetAccessorElementCount(src.mType);
   outAccessor.mNormalized       = src.mNormalized;
   outAccessor.mMin              = src.mMin;
   outAccessor.mMax              = src.mMax;
-  return true;
+
+  if(src.mBufferView != INVALID_INDEX)
+  {
+    const auto& view        = doc.mBufferViews[src.mBufferView];
+    outAccessor.mBufferIdx  = view.mBuffer;
+    outAccessor.mByteOffset = view.mByteOffset + src.mByteOffset;
+    outAccessor.mByteStride = view.mByteStride;
+  }
+
+  if(src.mHasSparse)
+  {
+    MeshDefinition::ComponentStorage idxStorage = MeshDefinition::ComponentStorage::U16;
+    if(!MapComponentStorage(src.mSparse.mIndices.mComponentType, idxStorage))
+    {
+      return false;
+    }
+    const auto& idxView = doc.mBufferViews[src.mSparse.mIndices.mBufferView];
+    const auto& valView = doc.mBufferViews[src.mSparse.mValues.mBufferView];
+
+    outAccessor.mHasSparse                 = true;
+    outAccessor.mSparse.mCount             = src.mSparse.mCount;
+    outAccessor.mSparse.mIndicesBufferIdx  = idxView.mBuffer;
+    outAccessor.mSparse.mIndicesByteOffset = idxView.mByteOffset + src.mSparse.mIndices.mByteOffset;
+    outAccessor.mSparse.mIndicesByteStride = idxView.mByteStride;
+    outAccessor.mSparse.mIndicesStorage    = idxStorage;
+    outAccessor.mSparse.mValuesBufferIdx   = valView.mBuffer;
+    outAccessor.mSparse.mValuesByteOffset  = valView.mByteOffset + src.mSparse.mValues.mByteOffset;
+    outAccessor.mSparse.mValuesByteStride  = valView.mByteStride;
+  }
+
+  return outAccessor.IsDefined();
 }
 
 bool ExtractTextureDefinition(const Gltf2::Document&         document,
@@ -840,10 +1145,12 @@ void ConvertGltfNodeRecursive(const Gltf2::Document&                 doc,
 
   const auto&    gltfNode = doc.mNodes[gltfNodeIdx];
   NodeDefinition nodeDef;
-  nodeDef.mParentIdx   = parentRuntimeIdx;
-  nodeDef.mPosition    = gltfNode.mTranslation;
-  nodeDef.mOrientation = gltfNode.mRotation;
-  nodeDef.mScale       = gltfNode.mScale;
+  nodeDef.mParentIdx    = parentRuntimeIdx;
+  nodeDef.mPosition     = gltfNode.mTranslation;
+  nodeDef.mOrientation  = gltfNode.mRotation;
+  nodeDef.mScale        = gltfNode.mScale;
+  nodeDef.mSkinIdx      = gltfNode.mSkin;
+  nodeDef.mMorphWeights = gltfNode.mWeights;
 
   if(!gltfNode.mName.empty())
   {
@@ -901,85 +1208,183 @@ bool ReadAccessorAsFloats(const Gltf2::Document&         doc,
   const auto&    acc      = doc.mAccessors[accessorIdx];
   const uint32_t elemCnt  = Gltf2::GetAccessorElementCount(acc.mType);
   const uint32_t compSize = Gltf2::GetComponentByteSize(acc.mComponentType);
-  if(elemCnt != expectedComponents || compSize == 0u || acc.mCount == 0u || acc.mBufferView >= doc.mBufferViews.size())
+  if(elemCnt != expectedComponents || compSize == 0u || acc.mCount == 0u)
   {
     return false;
   }
 
-  const auto& view = doc.mBufferViews[acc.mBufferView];
-  if(view.mBuffer >= buffers.size() || !buffers[view.mBuffer].IsAvailable())
+  auto decodeScalar = [](Gltf2::ComponentType compType, bool normalized, const uint8_t* src, float& outVal) -> bool
   {
-    return false;
-  }
-
-  const uint32_t elemBytes   = compSize * elemCnt;
-  const uint32_t stride      = (view.mByteStride == 0u) ? elemBytes : view.mByteStride;
-  const uint64_t totalOffset = static_cast<uint64_t>(view.mByteOffset) + acc.mByteOffset;
-  const uint64_t requiredEnd = static_cast<uint64_t>(acc.mByteOffset) + static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
-  if(stride < elemBytes || requiredEnd > view.mByteLength)
-  {
-    return false;
-  }
-
-  const uint64_t       readSpan = static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
-  std::vector<uint8_t> rawBytes(static_cast<size_t>(readSpan));
-  std::iostream&       stream = buffers[view.mBuffer].GetBufferStream();
-  stream.clear();
-  stream.seekg(static_cast<std::streamoff>(totalOffset), std::ios::beg);
-  stream.read(reinterpret_cast<char*>(rawBytes.data()), static_cast<std::streamsize>(readSpan));
-  if(!stream || static_cast<uint64_t>(stream.gcount()) != readSpan)
-  {
-    return false;
-  }
-
-  outValues.resize(static_cast<size_t>(acc.mCount) * elemCnt);
-  const bool normalized = acc.mNormalized;
-
-  for(uint32_t i = 0u; i < acc.mCount; ++i)
-  {
-    const uint8_t* elemPtr = rawBytes.data() + static_cast<size_t>(i) * stride;
-    float*         dst     = outValues.data() + static_cast<size_t>(i) * elemCnt;
-    for(uint32_t c = 0u; c < elemCnt; ++c)
+    switch(compType)
     {
-      const uint8_t* src = elemPtr + static_cast<size_t>(c) * compSize;
-      switch(acc.mComponentType)
+      case Gltf2::ComponentType::FLOAT:
       {
-        case Gltf2::ComponentType::FLOAT:
+        std::memcpy(&outVal, src, sizeof(float));
+        return true;
+      }
+      case Gltf2::ComponentType::BYTE:
+      {
+        int8_t value = 0;
+        std::memcpy(&value, src, sizeof(int8_t));
+        outVal = normalized ? Dali::Max(static_cast<float>(value) / 127.0f, -1.0f) : static_cast<float>(value);
+        return true;
+      }
+      case Gltf2::ComponentType::UNSIGNED_BYTE:
+      {
+        uint8_t value = 0u;
+        std::memcpy(&value, src, sizeof(uint8_t));
+        outVal = normalized ? (static_cast<float>(value) / 255.0f) : static_cast<float>(value);
+        return true;
+      }
+      case Gltf2::ComponentType::SHORT:
+      {
+        int16_t value = 0;
+        std::memcpy(&value, src, sizeof(int16_t));
+        outVal = normalized ? Dali::Max(static_cast<float>(value) / 32767.0f, -1.0f) : static_cast<float>(value);
+        return true;
+      }
+      case Gltf2::ComponentType::UNSIGNED_SHORT:
+      {
+        uint16_t value = 0u;
+        std::memcpy(&value, src, sizeof(uint16_t));
+        outVal = normalized ? (static_cast<float>(value) / 65535.0f) : static_cast<float>(value);
+        return true;
+      }
+      default:
+        return false;
+    }
+  };
+
+  const uint32_t elemBytes = compSize * elemCnt;
+  outValues.assign(static_cast<size_t>(acc.mCount) * elemCnt, 0.0f);
+
+  if(acc.mBufferView != INVALID_INDEX)
+  {
+    if(acc.mBufferView >= doc.mBufferViews.size())
+    {
+      return false;
+    }
+    const auto& view = doc.mBufferViews[acc.mBufferView];
+    if(view.mBuffer >= buffers.size() || !buffers[view.mBuffer].IsAvailable())
+    {
+      return false;
+    }
+
+    const uint32_t stride      = (view.mByteStride == 0u) ? elemBytes : view.mByteStride;
+    const uint64_t totalOffset = static_cast<uint64_t>(view.mByteOffset) + acc.mByteOffset;
+    const uint64_t requiredEnd = static_cast<uint64_t>(acc.mByteOffset) + static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
+    if(stride < elemBytes || requiredEnd > view.mByteLength)
+    {
+      return false;
+    }
+
+    const uint64_t       readSpan = static_cast<uint64_t>(acc.mCount - 1u) * stride + elemBytes;
+    std::vector<uint8_t> rawBytes(static_cast<size_t>(readSpan));
+    std::iostream&       stream = buffers[view.mBuffer].GetBufferStream();
+    stream.clear();
+    stream.seekg(static_cast<std::streamoff>(totalOffset), std::ios::beg);
+    stream.read(reinterpret_cast<char*>(rawBytes.data()), static_cast<std::streamsize>(readSpan));
+    if(!stream || static_cast<uint64_t>(stream.gcount()) != readSpan)
+    {
+      return false;
+    }
+
+    for(uint32_t i = 0u; i < acc.mCount; ++i)
+    {
+      const uint8_t* elemPtr = rawBytes.data() + static_cast<size_t>(i) * stride;
+      float*         dst     = outValues.data() + static_cast<size_t>(i) * elemCnt;
+      for(uint32_t c = 0u; c < elemCnt; ++c)
+      {
+        if(!decodeScalar(acc.mComponentType, acc.mNormalized, elemPtr + static_cast<size_t>(c) * compSize, dst[c]))
         {
-          float value = 0.0f;
-          std::memcpy(&value, src, sizeof(float));
-          dst[c] = value;
-          break;
+          return false;
         }
-        case Gltf2::ComponentType::BYTE:
-        {
-          int8_t value = 0;
-          std::memcpy(&value, src, sizeof(int8_t));
-          dst[c] = normalized ? Dali::Max(static_cast<float>(value) / 127.0f, -1.0f) : static_cast<float>(value);
-          break;
-        }
-        case Gltf2::ComponentType::UNSIGNED_BYTE:
-        {
-          uint8_t value = 0u;
-          std::memcpy(&value, src, sizeof(uint8_t));
-          dst[c] = normalized ? (static_cast<float>(value) / 255.0f) : static_cast<float>(value);
-          break;
-        }
-        case Gltf2::ComponentType::SHORT:
-        {
-          int16_t value = 0;
-          std::memcpy(&value, src, sizeof(int16_t));
-          dst[c] = normalized ? Dali::Max(static_cast<float>(value) / 32767.0f, -1.0f) : static_cast<float>(value);
-          break;
-        }
-        case Gltf2::ComponentType::UNSIGNED_SHORT:
-        {
-          uint16_t value = 0u;
-          std::memcpy(&value, src, sizeof(uint16_t));
-          dst[c] = normalized ? (static_cast<float>(value) / 65535.0f) : static_cast<float>(value);
-          break;
-        }
-        default:
+      }
+    }
+  }
+  else if(!acc.mHasSparse)
+  {
+    return false;
+  }
+
+  if(acc.mHasSparse && acc.mSparse.mCount > 0u)
+  {
+    const auto&    idxDesc = acc.mSparse.mIndices;
+    const auto&    valDesc = acc.mSparse.mValues;
+    const uint32_t idxSize = Gltf2::GetComponentByteSize(idxDesc.mComponentType);
+    if(idxDesc.mBufferView >= doc.mBufferViews.size() || valDesc.mBufferView >= doc.mBufferViews.size() || idxSize == 0u)
+    {
+      return false;
+    }
+    const auto& idxView = doc.mBufferViews[idxDesc.mBufferView];
+    const auto& valView = doc.mBufferViews[valDesc.mBufferView];
+    if(idxView.mBuffer >= buffers.size() || !buffers[idxView.mBuffer].IsAvailable() ||
+       valView.mBuffer >= buffers.size() || !buffers[valView.mBuffer].IsAvailable())
+    {
+      return false;
+    }
+
+    const uint32_t       idxStride   = (idxView.mByteStride == 0u) ? idxSize : idxView.mByteStride;
+    const uint64_t       idxReadSpan = static_cast<uint64_t>(acc.mSparse.mCount - 1u) * idxStride + idxSize;
+    std::vector<uint8_t> rawIdxBytes(static_cast<size_t>(idxReadSpan));
+    {
+      std::iostream& idxStream = buffers[idxView.mBuffer].GetBufferStream();
+      idxStream.clear();
+      idxStream.seekg(static_cast<std::streamoff>(static_cast<uint64_t>(idxView.mByteOffset) + idxDesc.mByteOffset), std::ios::beg);
+      idxStream.read(reinterpret_cast<char*>(rawIdxBytes.data()), static_cast<std::streamsize>(idxReadSpan));
+      if(!idxStream || static_cast<uint64_t>(idxStream.gcount()) != idxReadSpan)
+      {
+        return false;
+      }
+    }
+
+    const uint32_t       valStride   = (valView.mByteStride == 0u) ? elemBytes : valView.mByteStride;
+    const uint64_t       valReadSpan = static_cast<uint64_t>(acc.mSparse.mCount - 1u) * valStride + elemBytes;
+    std::vector<uint8_t> rawValBytes(static_cast<size_t>(valReadSpan));
+    {
+      std::iostream& valStream = buffers[valView.mBuffer].GetBufferStream();
+      valStream.clear();
+      valStream.seekg(static_cast<std::streamoff>(static_cast<uint64_t>(valView.mByteOffset) + valDesc.mByteOffset), std::ios::beg);
+      valStream.read(reinterpret_cast<char*>(rawValBytes.data()), static_cast<std::streamsize>(valReadSpan));
+      if(!valStream || static_cast<uint64_t>(valStream.gcount()) != valReadSpan)
+      {
+        return false;
+      }
+    }
+
+    for(uint32_t i = 0u; i < acc.mSparse.mCount; ++i)
+    {
+      const uint8_t* idxPtr      = rawIdxBytes.data() + static_cast<size_t>(i) * idxStride;
+      uint32_t       targetIndex = 0u;
+      if(idxDesc.mComponentType == Gltf2::ComponentType::UNSIGNED_BYTE)
+      {
+        targetIndex = static_cast<uint32_t>(*idxPtr);
+      }
+      else if(idxDesc.mComponentType == Gltf2::ComponentType::UNSIGNED_SHORT)
+      {
+        uint16_t v = 0u;
+        std::memcpy(&v, idxPtr, sizeof(uint16_t));
+        targetIndex = static_cast<uint32_t>(v);
+      }
+      else if(idxDesc.mComponentType == Gltf2::ComponentType::UNSIGNED_INT)
+      {
+        std::memcpy(&targetIndex, idxPtr, sizeof(uint32_t));
+      }
+      else
+      {
+        return false;
+      }
+
+      if(targetIndex >= acc.mCount)
+      {
+        return false;
+      }
+
+      const uint8_t* valPtr = rawValBytes.data() + static_cast<size_t>(i) * valStride;
+      float*         dst    = outValues.data() + static_cast<size_t>(targetIndex) * elemCnt;
+      for(uint32_t c = 0u; c < elemCnt; ++c)
+      {
+        if(!decodeScalar(acc.mComponentType, acc.mNormalized, valPtr + static_cast<size_t>(c) * compSize, dst[c]))
         {
           return false;
         }
@@ -988,6 +1393,27 @@ bool ReadAccessorAsFloats(const Gltf2::Document&         doc,
   }
 
   return true;
+}
+
+uint32_t FindNodeMorphTargetCount(const Gltf2::Document& document, Index gltfNodeIdx) noexcept
+{
+  if(gltfNodeIdx >= document.mNodes.size())
+  {
+    return 0u;
+  }
+  const Index meshIdx = document.mNodes[gltfNodeIdx].mMesh;
+  if(meshIdx == INVALID_INDEX || meshIdx >= document.mMeshes.size())
+  {
+    return 0u;
+  }
+  for(const auto& prim : document.mMeshes[meshIdx].mPrimitives)
+  {
+    if(!prim.mTargets.empty())
+    {
+      return std::min<uint32_t>(static_cast<uint32_t>(prim.mTargets.size()), BlendShapes::MAX_BLEND_SHAPE_NUMBER);
+    }
+  }
+  return 0u;
 }
 
 void ConvertGltfAnimations(const Gltf2::Document&         document,
@@ -1012,6 +1438,7 @@ void ConvertGltfAnimations(const Gltf2::Document&         document,
 
       AnimationChannel::TargetPath targetPath         = AnimationChannel::TargetPath::TRANSLATION;
       uint32_t                     expectedComponents = 3u;
+      uint32_t                     morphTargetCount   = 0u;
       if(srcChannel.mTarget.mPath == "translation")
       {
         targetPath         = AnimationChannel::TargetPath::TRANSLATION;
@@ -1027,9 +1454,18 @@ void ConvertGltfAnimations(const Gltf2::Document&         document,
         targetPath         = AnimationChannel::TargetPath::SCALE;
         expectedComponents = 3u;
       }
+      else if(srcChannel.mTarget.mPath == "weights")
+      {
+        morphTargetCount = FindNodeMorphTargetCount(document, srcChannel.mTarget.mNode);
+        if(morphTargetCount == 0u)
+        {
+          continue;
+        }
+        targetPath         = AnimationChannel::TargetPath::WEIGHTS;
+        expectedComponents = 1u;
+      }
       else
       {
-        // Unsupported channel path (e.g. morph target weights); skip gracefully.
         continue;
       }
 
@@ -1060,8 +1496,42 @@ void ConvertGltfAnimations(const Gltf2::Document&         document,
       const size_t keyCount       = timeStamps.size();
       const bool   isCubicSpline  = (interpolation == AnimationChannel::Interpolation::CUBICSPLINE);
       const size_t expectedTuples = isCubicSpline ? (keyCount * 3u) : keyCount;
-      if(rawOutputs.size() < expectedTuples * expectedComponents)
+      const size_t valuesPerTuple = (targetPath == AnimationChannel::TargetPath::WEIGHTS)
+                                      ? static_cast<size_t>(morphTargetCount)
+                                      : static_cast<size_t>(expectedComponents);
+      if(rawOutputs.size() < expectedTuples * valuesPerTuple)
       {
+        continue;
+      }
+
+      for(float t : timeStamps)
+      {
+        if(t > maxTime)
+        {
+          maxTime = t;
+        }
+      }
+
+      if(targetPath == AnimationChannel::TargetPath::WEIGHTS)
+      {
+        const Index runtimeNodeIdx = gltfToRuntimeNode[srcChannel.mTarget.mNode];
+        for(uint32_t w = 0u; w < morphTargetCount; ++w)
+        {
+          AnimationChannel weightChannel;
+          weightChannel.mTargetNodeIdx = runtimeNodeIdx;
+          weightChannel.mTargetPath    = AnimationChannel::TargetPath::WEIGHTS;
+          weightChannel.mInterpolation = interpolation;
+          weightChannel.mWeightIndex   = w;
+          weightChannel.mTimeStamps    = timeStamps;
+          weightChannel.mFloatValues.reserve(keyCount);
+
+          for(size_t k = 0u; k < keyCount; ++k)
+          {
+            const size_t tupleIdx = isCubicSpline ? (k * 3u + 1u) : k;
+            weightChannel.mFloatValues.push_back(rawOutputs[tupleIdx * morphTargetCount + w]);
+          }
+          animDef.mChannels.push_back(std::move(weightChannel));
+        }
         continue;
       }
 
@@ -1070,14 +1540,6 @@ void ConvertGltfAnimations(const Gltf2::Document&         document,
       channel.mTargetPath    = targetPath;
       channel.mInterpolation = interpolation;
       channel.mTimeStamps    = std::move(timeStamps);
-
-      for(float t : channel.mTimeStamps)
-      {
-        if(t > maxTime)
-        {
-          maxTime = t;
-        }
-      }
 
       if(targetPath == AnimationChannel::TargetPath::ROTATION)
       {
@@ -1234,36 +1696,110 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
         return false;
       }
 
-      for(const auto& [semantic, accIdx] : srcPrim.mAttributes)
+      std::array<std::optional<MeshDefinition::Accessor>, Skinning::MAX_JOINT_SETS> jointSets;
+      std::array<std::optional<MeshDefinition::Accessor>, Skinning::MAX_JOINT_SETS> weightSets;
+
+      for(const auto& attr : srcPrim.mAttributes)
       {
-        switch(semantic)
+        switch(attr.mSemantic)
         {
           case Gltf2::AttributeSemantic::POSITION:
-            if(!ConvertMeshAccessor(document, accIdx, meshDef.mPositions))
+            if(!ConvertMeshAccessor(document, attr.mAccessor, meshDef.mPositions))
             {
               return false;
             }
             break;
           case Gltf2::AttributeSemantic::NORMAL:
-            if(!ConvertMeshAccessor(document, accIdx, meshDef.mNormals))
+            if(!ConvertMeshAccessor(document, attr.mAccessor, meshDef.mNormals))
             {
               return false;
             }
             break;
           case Gltf2::AttributeSemantic::TEXCOORD_0:
-            if(!ConvertMeshAccessor(document, accIdx, meshDef.mTexCoords))
+            if(!ConvertMeshAccessor(document, attr.mAccessor, meshDef.mTexCoords))
             {
               return false;
             }
             break;
           case Gltf2::AttributeSemantic::TANGENT:
-            if(!ConvertMeshAccessor(document, accIdx, meshDef.mTangents))
+            if(!ConvertMeshAccessor(document, attr.mAccessor, meshDef.mTangents))
             {
               return false;
             }
             break;
+          case Gltf2::AttributeSemantic::JOINTS:
+            if(attr.mSetIndex < Skinning::MAX_JOINT_SETS)
+            {
+              MeshDefinition::Accessor jAcc;
+              if(!ConvertMeshAccessor(document, attr.mAccessor, jAcc))
+              {
+                return false;
+              }
+              jAcc.mNormalized          = false;
+              jointSets[attr.mSetIndex] = std::move(jAcc);
+            }
+            break;
+          case Gltf2::AttributeSemantic::WEIGHTS:
+            if(attr.mSetIndex < Skinning::MAX_JOINT_SETS)
+            {
+              MeshDefinition::Accessor wAcc;
+              if(!ConvertMeshAccessor(document, attr.mAccessor, wAcc))
+              {
+                return false;
+              }
+              wAcc.mNormalized           = (document.mAccessors[attr.mAccessor].mComponentType != Gltf2::ComponentType::FLOAT);
+              weightSets[attr.mSetIndex] = std::move(wAcc);
+            }
+            break;
           case Gltf2::AttributeSemantic::IGNORED:
             break;
+        }
+      }
+
+      for(uint32_t setIdx = 0u; setIdx < Skinning::MAX_JOINT_SETS; ++setIdx)
+      {
+        if(!jointSets[setIdx].has_value() || !weightSets[setIdx].has_value())
+        {
+          break;
+        }
+        meshDef.mJoints.push_back(std::move(*jointSets[setIdx]));
+        meshDef.mWeights.push_back(std::move(*weightSets[setIdx]));
+      }
+
+      if(!srcPrim.mTargets.empty())
+      {
+        meshDef.mBlendShapeVersion = BlendShapeVersion::VERSION_2_0;
+        const uint32_t targetCount = std::min<uint32_t>(static_cast<uint32_t>(srcPrim.mTargets.size()), BlendShapes::MAX_BLEND_SHAPE_NUMBER);
+        meshDef.mBlendShapes.reserve(targetCount);
+
+        for(uint32_t t = 0u; t < targetCount; ++t)
+        {
+          const auto&                      srcTarget = srcPrim.mTargets[t];
+          MeshDefinition::BlendShapeTarget dstTarget;
+
+          if(srcTarget.mPositions != INVALID_INDEX && !ConvertMeshAccessor(document, srcTarget.mPositions, dstTarget.mDeltas))
+          {
+            return false;
+          }
+          if(srcTarget.mNormals != INVALID_INDEX && !ConvertMeshAccessor(document, srcTarget.mNormals, dstTarget.mNormals))
+          {
+            return false;
+          }
+          if(srcTarget.mTangents != INVALID_INDEX && !ConvertMeshAccessor(document, srcTarget.mTangents, dstTarget.mTangents))
+          {
+            return false;
+          }
+
+          if(t < srcMesh.mWeights.size())
+          {
+            dstTarget.mWeight = srcMesh.mWeights[t];
+          }
+          if(t < srcMesh.mExtras.mTargetNames.size() && !srcMesh.mExtras.mTargetNames[t].empty())
+          {
+            dstTarget.mName = std::string(srcMesh.mExtras.mTargetNames[t]);
+          }
+
+          meshDef.mBlendShapes.push_back(std::move(dstTarget));
         }
       }
 
@@ -1322,6 +1858,98 @@ bool ConvertDocumentToLoadResult(const Gltf2::Document& document,
         ConvertGltfNodeRecursive(document, meshRanges, i, rootRuntimeIdx, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
       }
     }
+  }
+
+  // Ensure any skeleton joint hierarchies not listed directly under activeScene.mNodes are also converted.
+  if(!document.mSkins.empty())
+  {
+    std::vector<Index> parentOf(document.mNodes.size(), INVALID_INDEX);
+    for(Index i = 0u; i < static_cast<Index>(document.mNodes.size()); ++i)
+    {
+      for(Index c : document.mNodes[i].mChildren)
+      {
+        if(c < parentOf.size())
+        {
+          parentOf[c] = i;
+        }
+      }
+    }
+
+    auto ensureGltfSubtreeConverted = [&](Index targetGltfIdx)
+    {
+      if(targetGltfIdx >= document.mNodes.size() || visitedGltfNodes[targetGltfIdx])
+      {
+        return;
+      }
+      Index ancestor = targetGltfIdx;
+      while(parentOf[ancestor] != INVALID_INDEX && !visitedGltfNodes[parentOf[ancestor]])
+      {
+        ancestor = parentOf[ancestor];
+      }
+      const Index parentRuntime = (parentOf[ancestor] != INVALID_INDEX)
+                                    ? gltfToRuntimeNode[parentOf[ancestor]]
+                                    : (!outResult.mScene.GetRoots().empty() ? outResult.mScene.GetRoots().front() : INVALID_INDEX);
+      ConvertGltfNodeRecursive(document, meshRanges, ancestor, parentRuntime, visitedGltfNodes, gltfToRuntimeNode, defaultMaterialIdx, outResult);
+      if(parentRuntime == INVALID_INDEX && gltfToRuntimeNode[ancestor] != INVALID_INDEX)
+      {
+        outResult.mScene.AddRootNode(gltfToRuntimeNode[ancestor]);
+      }
+    };
+
+    for(const auto& skin : document.mSkins)
+    {
+      if(skin.mSkeleton != INVALID_INDEX)
+      {
+        ensureGltfSubtreeConverted(skin.mSkeleton);
+      }
+      for(Index jointIdx : skin.mJoints)
+      {
+        ensureGltfSubtreeConverted(jointIdx);
+      }
+    }
+  }
+
+  auto& outSkeletons = outResult.mResources.mSkeletons;
+  outSkeletons.reserve(document.mSkins.size());
+  for(const auto& skin : document.mSkins)
+  {
+    SkeletonDefinition skeleton;
+    if(skin.mSkeleton != INVALID_INDEX && skin.mSkeleton < gltfToRuntimeNode.size())
+    {
+      skeleton.mRootNodeIdx = gltfToRuntimeNode[skin.mSkeleton];
+    }
+
+    std::vector<float> ibmFloats;
+    if(skin.mInverseBindMatrices != INVALID_INDEX)
+    {
+      if(!ReadAccessorAsFloats(document, outBuffers, skin.mInverseBindMatrices, 16u, ibmFloats))
+      {
+        return false;
+      }
+    }
+
+    if(skin.mJoints.size() > Skinning::MAX_JOINTS)
+    {
+      DALI_LOG_WARNING("glTF skin has %zu joints; clamping to MAX_JOINTS (%u)\n", skin.mJoints.size(), Skinning::MAX_JOINTS);
+    }
+    const uint32_t jointCount = std::min<uint32_t>(static_cast<uint32_t>(skin.mJoints.size()), Skinning::MAX_JOINTS);
+    skeleton.mJoints.resize(jointCount);
+
+    for(uint32_t j = 0u; j < jointCount; ++j)
+    {
+      const Index jointGltfIdx     = skin.mJoints[j];
+      skeleton.mJoints[j].mNodeIdx = (jointGltfIdx < gltfToRuntimeNode.size()) ? gltfToRuntimeNode[jointGltfIdx] : INVALID_INDEX;
+      if(!ibmFloats.empty() && (static_cast<size_t>(j) + 1u) * 16u <= ibmFloats.size())
+      {
+        skeleton.mJoints[j].mInverseBindMatrix = Dali::Matrix(&ibmFloats[static_cast<size_t>(j) * 16u]);
+      }
+      else
+      {
+        skeleton.mJoints[j].mInverseBindMatrix = Dali::Matrix::IDENTITY;
+      }
+    }
+
+    outSkeletons.push_back(std::move(skeleton));
   }
 
   ConvertGltfAnimations(document, outBuffers, gltfToRuntimeNode, outResult);

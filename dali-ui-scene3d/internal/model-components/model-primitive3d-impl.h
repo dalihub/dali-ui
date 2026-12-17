@@ -18,8 +18,12 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/public-api/actors/actor.h>
+#include <dali/public-api/animation/constraint.h>
 #include <dali/public-api/common/intrusive-ptr.h>
+#include <dali/public-api/math/matrix.h>
 #include <dali/public-api/object/base-object.h>
+#include <dali/public-api/object/weak-handle.h>
 #include <dali/public-api/rendering/geometry.h>
 #include <dali/public-api/rendering/renderer.h>
 #include <dali/public-api/rendering/shader.h>
@@ -32,6 +36,7 @@
 #include <dali-ui-scene3d/devel-api/model-components/material3d.h>
 #include <dali-ui-scene3d/devel-api/model-components/model-primitive3d.h>
 #include <dali-ui-scene3d/internal/graphics/shader-manager.h>
+#include <dali-ui-scene3d/internal/loader/blend-shape-details.h>
 #include <dali-ui-scene3d/internal/model-components/material-modify-observer.h>
 #include <dali-ui-scene3d/internal/model-components/model-primitive-modify-observer.h>
 
@@ -97,6 +102,31 @@ public:
   void SetShaderManager(ShaderManagerPtr shaderManager);
 
   /**
+   * @brief Binds a runtime joint actor and its inverse bind matrix to one slot of uBone[].
+   */
+  struct SkinJointBinding
+  {
+    Dali::WeakHandle<Dali::Actor> jointActor{};
+    Dali::Matrix                  inverseBindMatrix{Dali::Matrix::IDENTITY};
+  };
+
+  /**
+   * @brief Per-primitive GPU morph target / blend shape configuration.
+   */
+  struct BlendShapeConfig
+  {
+    Dali::Texture             texture{};
+    uint32_t                  numberOfBlendShapes{0u};
+    uint32_t                  componentSize{0u};
+    int32_t                   components{0};
+    Loader::BlendShapeVersion version{Loader::BlendShapeVersion::INVALID};
+    std::vector<float>        unnormalizeFactors{};
+    bool                      hasPositions{false};
+    bool                      hasNormals{false};
+    bool                      hasTangents{false};
+  };
+
+  /**
    * @brief Records which vertex attributes are present on the primitive's geometry.
    *
    * @param[in] hasNormals True if the geometry provides aNormal
@@ -104,6 +134,28 @@ public:
    * @param[in] hasTangents True if the geometry provides aTangent
    */
   void SetMeshAttributes(bool hasNormals, bool hasTexCoords, bool hasTangents);
+
+  /**
+   * @brief Configures skeletal skinning shader options for this primitive.
+   *
+   * @param[in] hasSkinning True if the primitive is skinned
+   * @param[in] jointSetCount Number of VEC4 joint/weight attribute sets (1..4)
+   */
+  void SetSkinned(bool hasSkinning, uint32_t jointSetCount);
+
+  /**
+   * @brief Binds runtime joint actors and inverse bind matrices as uBone[] constraints on this primitive's renderer.
+   *
+   * @param[in] joints Ordered joint bindings matching the skin's joint array
+   */
+  void SetBoneJoints(std::vector<SkinJointBinding>&& joints);
+
+  /**
+   * @brief Configures morph target texture and uniform metadata for this primitive.
+   *
+   * @param[in] config Blend shape GPU texture and uniform configuration
+   */
+  void SetBlendShapeConfig(BlendShapeConfig&& config);
 
   /**
    * @brief Updates the IBL cubemap textures and intensity on this primitive's renderer without recompiling shaders.
@@ -150,6 +202,26 @@ private:
   ModelPrimitive3D& operator=(const ModelPrimitive3D&) = delete;
 
   /**
+   * @brief Queries whether morph target deformation is active given the current mesh attributes and blend shape config.
+   */
+  bool HasEffectiveMorphTargets() const;
+
+  /**
+   * @brief Registers or updates morph target uniforms on @p renderer when morph targets are active.
+   */
+  void ApplyMorphUniforms(Dali::Renderer& renderer) const;
+
+  /**
+   * @brief Removes any active uBone[] constraints owned by this primitive.
+   */
+  void ClearBoneConstraints();
+
+  /**
+   * @brief Registers uBone[] properties and applies joint world-matrix constraints to mRenderer.
+   */
+  void ApplyBoneConstraints();
+
+  /**
    * @brief Creates or updates mRenderer from mGeometry and mMaterial.
    *
    * @param[in] flags Material modification flags when updating an existing renderer
@@ -176,6 +248,11 @@ private:
   bool                                       mHasNormals{true};
   bool                                       mHasTexCoords{true};
   bool                                       mHasTangents{false};
+  bool                                       mHasSkinning{false};
+  uint32_t                                   mJointSetCount{0u};
+  std::vector<SkinJointBinding>              mSkinJoints{};
+  std::vector<Dali::Constraint>              mBoneConstraints{};
+  BlendShapeConfig                           mBlendShapeConfig{};
   Dali::Texture                              mDiffuseIblTexture{};
   Dali::Texture                              mSpecularIblTexture{};
   uint32_t                                   mSpecularIblMipmapLevels{1u};
