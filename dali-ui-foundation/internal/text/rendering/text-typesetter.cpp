@@ -20,7 +20,6 @@
 #include <dali/integration-api/debug.h>
 #include <dali/public-api/adaptor-framework/pixel-buffer-operations.h>
 #include <dali/public-api/common/constants.h>
-#include <dali/public-api/common/type-traits.h>
 #include <dali/public-api/math/math-utils.h>
 #include <memory.h>
 #include <algorithm>
@@ -108,8 +107,8 @@ void CombineImageBuffer(PixelBuffer& __restrict__ topPixelBuffer,
 {
   // Assume that we always combine two RGBA images
   // Jump with 4bytes for optimize runtime.
-  uint32_t* topBuffer    = Dali::AssumeAlignedCast<uint32_t*>(topPixelBuffer.GetBuffer());
-  uint32_t* bottomBuffer = Dali::AssumeAlignedCast<uint32_t*>(bottomPixelBuffer.GetBuffer());
+  uint32_t* topBuffer    = reinterpret_cast<uint32_t*>(topPixelBuffer.GetBuffer());
+  uint32_t* bottomBuffer = reinterpret_cast<uint32_t*>(bottomPixelBuffer.GetBuffer());
 
   if(topBuffer == nullptr && bottomBuffer == nullptr)
   {
