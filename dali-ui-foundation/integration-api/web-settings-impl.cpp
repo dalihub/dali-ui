@@ -118,13 +118,25 @@ bool WebSettingsImpl::IsExtraFeatureEnabled(const Dali::String& feature) const
   return (webEngine && webEngine.GetPlugin()) ? webEngine.GetSettings().IsExtraFeatureEnabled(feature.CStr()) : false;
 }
 
+Dali::WebEngineBrowserSettings* WebSettingsImpl::GetBrowserSettings() const
+{
+  Dali::WebEngine webEngine = GetWebEngine();
+  return (webEngine && webEngine.GetPlugin()) ? dynamic_cast<Dali::WebEngineBrowserSettings*>(&webEngine.GetSettings()) : nullptr;
+}
+
 void WebSettingsImpl::SetSubtitleNotificationsEnabled(bool enabled)
 {
-  auto  engine   = GetWebEngine();
-  auto* controls = engine ? dynamic_cast<Dali::WebEngineBrowserView*>(engine.GetPlugin()) : nullptr;
-  if(controls)
+  if(auto* browserSettings = GetBrowserSettings())
   {
-    controls->SetSubtitleNotificationsEnabled(enabled);
+    browserSettings->SetSubtitleNotificationsEnabled(enabled);
+  }
+}
+
+void WebSettingsImpl::SetMediaPlaybackNotificationsEnabled(bool enabled)
+{
+  if(auto* browserSettings = GetBrowserSettings())
+  {
+    browserSettings->SetMediaPlaybackNotificationsEnabled(enabled);
   }
 }
 

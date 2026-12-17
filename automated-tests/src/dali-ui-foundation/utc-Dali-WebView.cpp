@@ -3232,6 +3232,9 @@ int UtcDaliWebSettingsBrowserControlsP(void)
   WebSettingsExtension::SetSubtitleNotificationsEnabled(settings, true);
   DALI_TEST_EQUALS(controls.subtitleCalls, 1, TEST_LOCATION);
   DALI_TEST_CHECK(controls.lastSettingValue);
+  WebSettingsExtension::SetMediaPlaybackNotificationsEnabled(settings, false);
+  DALI_TEST_EQUALS(controls.mediaPlaybackNotificationCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.lastSettingValue);
   WebSettingsExtension::SetSoftwareAudioDecodingEnabled(settings, false);
   DALI_TEST_EQUALS(controls.softwareAudioCalls, 1, TEST_LOCATION);
   DALI_TEST_CHECK(!controls.lastSettingValue);
@@ -3390,5 +3393,539 @@ int UtcDaliWebProfileBrowserControlsLegacyBackendN(void)
   WebProfileExtension::SetMimeOverrideCallback(profile, {});
   DALI_TEST_EQUALS(controls.inspectorStopCalls, 0, TEST_LOCATION);
   DALI_TEST_EQUALS(controls.mimeCallbackCalls, 0, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlaybackCallbacksP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  std::vector<int32_t> receivedIds;
+  auto makeCallback = [&](int32_t expectedId)
+  {
+    return WebViewExtension::MediaPlaybackCallback::New([&, expectedId](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+    {
+      DALI_TEST_CHECK(source == view);
+      DALI_TEST_EQUALS(info.GetMediaId(), expectedId, TEST_LOCATION);
+      receivedIds.push_back(info.GetMediaId());
+    });
+  };
+  WebViewExtension::SetMediaPlaybackLoadCallback(view, makeCallback(1));
+  WebViewExtension::SetMediaPlaybackVideoReadyCallback(view, makeCallback(2));
+  WebViewExtension::SetMediaPlaybackReadyCallback(view, makeCallback(3));
+  WebViewExtension::SetMediaPlaybackStartCallback(view, makeCallback(4));
+  WebViewExtension::SetMediaPlaybackFinishCallback(view, makeCallback(5));
+  WebViewExtension::SetMediaPlaybackStopCallback(view, makeCallback(6));
+
+  std::vector<std::function<void(Dali::WebEngineMediaPlaybackInfo&)>*> engineCallbacks = {
+    &media.playbackLoad, &media.playbackVideoReady, &media.playbackReady, &media.playbackStart, &media.playbackFinish, &media.playbackStop};
+  int32_t mediaId = 1;
+  for(auto* engineCallback : engineCallbacks)
+  {
+    DALI_TEST_CHECK(*engineCallback);
+    Test::WebEngine::MockMediaPlaybackInfo info;
+    info.mediaId = mediaId++;
+    (*engineCallback)(info);
+  }
+  DALI_TEST_EQUALS(receivedIds.size(), 6u, TEST_LOCATION);
+  for(size_t i = 0; i < receivedIds.size(); ++i)
+  {
+    DALI_TEST_EQUALS(receivedIds[i], static_cast<int32_t>(i + 1), TEST_LOCATION);
+  }
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlaybackInfoP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  std::vector<Dali::Ui::Extension::WebHardwareDecoder> decoders;
+  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  {
+    DALI_TEST_EQUALS(std::string(info.GetUrl().CStr()), std::string("http://media/video.mpd"), TEST_LOCATION);
+    DALI_TEST_EQUALS(std::string(info.GetMimeType().CStr()), std::string("application/dash+xml"), TEST_LOCATION);
+    decoders.push_back(info.GetDecoder());
+    info.SetTranslatedUrl("http://media/translated.mpd");
+    info.SetDrmInfo("drm-info");
+    info.SetMediaResourceAcquired(true);
+  }));
+
+  Test::WebEngine::MockMediaPlaybackInfo info;
+  info.url = "http://media/video.mpd";
+  info.mimeType = "application/dash+xml";
+  for(auto decoder : {Dali::WebEngineBrowserMediaView::HardwareDecoder::NONE, Dali::WebEngineBrowserMediaView::HardwareDecoder::MAIN, Dali::WebEngineBrowserMediaView::HardwareDecoder::SUB, Dali::WebEngineBrowserMediaView::HardwareDecoder::BOTH, static_cast<Dali::WebEngineBrowserMediaView::HardwareDecoder>(100)})
+  {
+    info.decoder = decoder;
+    media.playbackLoad(info);
+  }
+  DALI_TEST_EQUALS(info.translatedUrl, std::string("http://media/translated.mpd"), TEST_LOCATION);
+  DALI_TEST_EQUALS(info.drmInfo, std::string("drm-info"), TEST_LOCATION);
+  DALI_TEST_CHECK(info.resourceAcquired);
+  DALI_TEST_EQUALS(decoders.size(), 5u, TEST_LOCATION);
+  DALI_TEST_CHECK(decoders[0] == Dali::Ui::Extension::WebHardwareDecoder::NONE);
+  DALI_TEST_CHECK(decoders[1] == Dali::Ui::Extension::WebHardwareDecoder::MAIN);
+  DALI_TEST_CHECK(decoders[2] == Dali::Ui::Extension::WebHardwareDecoder::SUB);
+  DALI_TEST_CHECK(decoders[3] == Dali::Ui::Extension::WebHardwareDecoder::BOTH);
+  DALI_TEST_CHECK(decoders[4] == Dali::Ui::Extension::WebHardwareDecoder::NONE);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlaybackCallbackResetN(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  int count = 0;
+  WebViewExtension::SetMediaPlaybackReadyCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  {
+    info.SetMediaResourceAcquired(true);
+    ++count;
+  }));
+  WebViewExtension::SetMediaPlaybackReadyCallback(view, {});
+
+  DALI_TEST_CHECK(media.playbackReady);
+  DALI_TEST_CHECK(media.playbackStop);
+  Test::WebEngine::MockMediaPlaybackInfo info;
+  media.playbackReady(info);
+  media.playbackStop(info);
+  DALI_TEST_EQUALS(count, 0, TEST_LOCATION);
+  DALI_TEST_CHECK(!info.resourceAcquired);
+  END_TEST;
+}
+
+int UtcDaliWebViewAudioTracksChangedSignalP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  Dali::Ui::Extension::WebAudioTracksInfo received;
+  int count = 0;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::AudioTracksChangedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebAudioTracksInfo& info)
+  {
+    DALI_TEST_CHECK(source == view);
+    received = info;
+    ++count;
+  });
+
+  Dali::WebEngineAudioTracksInfo info;
+  info.mediaId = 7;
+  info.trackCount = 3u;
+  DALI_TEST_CHECK(media.audioTracksChanged);
+  media.audioTracksChanged(info);
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(received.GetMediaId(), 7, TEST_LOCATION);
+  DALI_TEST_EQUALS(received.GetTrackCount(), 3u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebAudioTracksInfo copied(received);
+  Dali::Ui::Extension::WebAudioTracksInfo moved(std::move(received));
+  DALI_TEST_EQUALS(copied.GetTrackCount(), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(moved.GetMediaId(), 7, TEST_LOCATION);
+  DALI_TEST_EQUALS(received.GetMediaId(), 0, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewDrmSignalsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  Dali::Ui::Extension::WebDrmInitData receivedData;
+  Dali::Ui::Extension::WebDrmError receivedError;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::DrmInitDataReceivedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebDrmInitData& data)
+  {
+    DALI_TEST_CHECK(source == view);
+    receivedData = data;
+  });
+  WebViewExtension::DrmErrorSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebDrmError& error)
+  {
+    DALI_TEST_CHECK(source == view);
+    receivedError = error;
+  });
+
+  Dali::WebEngineDrmInitData data;
+  data.dataType = 1;
+  data.data = {0x01, 0x02, 0x03};
+  media.drmInitDataReceived(data);
+  DALI_TEST_EQUALS(receivedData.GetDataType(), 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(receivedData.GetDataSize(), 3u, TEST_LOCATION);
+  DALI_TEST_CHECK(receivedData.GetData() != nullptr);
+  DALI_TEST_EQUALS(static_cast<int>(receivedData.GetData()[2]), 3, TEST_LOCATION);
+
+  Dali::WebEngineDrmError error;
+  error.code = -5;
+  error.description = "license failure";
+  media.drmError(error);
+  DALI_TEST_EQUALS(receivedError.GetCode(), -5, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(receivedError.GetDescription().CStr()), std::string("license failure"), TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDrmInitData copiedData;
+  copiedData = receivedData;
+  Dali::Ui::Extension::WebDrmInitData movedData;
+  movedData = std::move(receivedData);
+  DALI_TEST_EQUALS(copiedData.GetDataSize(), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(movedData.GetDataType(), 1, TEST_LOCATION);
+  DALI_TEST_CHECK(receivedData.GetData() == nullptr);
+
+  Dali::Ui::Extension::WebDrmError copiedError(receivedError);
+  Dali::Ui::Extension::WebDrmError movedError(std::move(receivedError));
+  DALI_TEST_EQUALS(copiedError.GetCode(), -5, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(movedError.GetDescription().CStr()), std::string("license failure"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewDrmInitCompletedCallbackP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  int count = 0;
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView source, Dali::Ui::Extension::WebDrmInitCompleteInfo& info)
+  {
+    DALI_TEST_CHECK(source == view);
+    DALI_TEST_EQUALS(info.GetPsshDataSize(), 2u, TEST_LOCATION);
+    DALI_TEST_CHECK(info.GetPsshData() != nullptr);
+    DALI_TEST_EQUALS(static_cast<int>(info.GetPsshData()[1]), 0xAB, TEST_LOCATION);
+    info.SetDecryptor(0x100000001ull);
+    ++count;
+  }));
+
+  Test::WebEngine::MockDrmInitCompleteInfo info;
+  info.pssh = {0x00, 0xAB};
+  DALI_TEST_CHECK(media.drmInitCompleted);
+  media.drmInitCompleted(info);
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(info.decryptor, 0x100000001ull, TEST_LOCATION);
+
+  WebViewExtension::SetDrmInitCompletedCallback(view, {});
+  info.decryptor = 0;
+  media.drmInitCompleted(info);
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(info.decryptor, 0ull, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlayerMessageReceivedSignalP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  std::string received;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::MediaPlayerMessageReceivedSignal(view).Connect(&tracker, [&](WebView source, const Dali::String& message)
+  {
+    DALI_TEST_CHECK(source == view);
+    received = message.CStr();
+  });
+  DALI_TEST_CHECK(media.mediaPlayerMessageReceived);
+  media.mediaPlayerMessageReceived("cii-update");
+  DALI_TEST_EQUALS(received, std::string("cii-update"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewSubtitleSignalsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  Dali::Ui::Extension::WebSubtitleTrackInfo receivedTrack;
+  Dali::Ui::Extension::WebSubtitleData receivedData;
+  std::vector<std::string> events;
+  bool visible = false;
+  double seekTime = 0.0;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::SubtitlePlaybackStartedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebSubtitleTrackInfo& info)
+  {
+    DALI_TEST_CHECK(source == view);
+    receivedTrack = info;
+    events.push_back("started");
+  });
+  WebViewExtension::SubtitlePlaybackPausedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    events.push_back("paused");
+  });
+  WebViewExtension::SubtitlePlaybackResumedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    events.push_back("resumed");
+  });
+  WebViewExtension::SubtitlePlaybackStoppedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    events.push_back("stopped");
+  });
+  WebViewExtension::SubtitleVisibilityChangedSignal(view).Connect(&tracker, [&](WebView source, bool shown)
+  {
+    DALI_TEST_CHECK(source == view);
+    visible = shown;
+    events.push_back("visibility");
+  });
+  WebViewExtension::SubtitleSeekStartedSignal(view).Connect(&tracker, [&](WebView source, double seconds)
+  {
+    DALI_TEST_CHECK(source == view);
+    seekTime = seconds;
+    events.push_back("seekStarted");
+  });
+  WebViewExtension::SubtitleSeekCompletedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    events.push_back("seekCompleted");
+  });
+  WebViewExtension::SubtitleDataReceivedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebSubtitleData& data)
+  {
+    DALI_TEST_CHECK(source == view);
+    receivedData = data;
+    events.push_back("data");
+  });
+
+  Dali::WebEngineSubtitleTrackInfo track;
+  track.id = 4;
+  track.url = "http://media/subtitle.vtt";
+  track.language = "eng";
+  media.subtitlePlaybackStarted(track);
+  media.subtitlePlaybackPaused();
+  media.subtitlePlaybackResumed();
+  media.subtitleVisibilityChanged(true);
+  media.subtitleSeekStarted(12.5);
+  media.subtitleSeekCompleted();
+  Dali::WebEngineSubtitleData data;
+  data.trackId = 4;
+  data.timestamp = 3.25;
+  data.data = {'h', 'i', '\0'};
+  media.subtitleDataReceived(data);
+  media.subtitlePlaybackStopped();
+
+  std::vector<std::string> expected = {"started", "paused", "resumed", "visibility", "seekStarted", "seekCompleted", "data", "stopped"};
+  DALI_TEST_CHECK(events == expected);
+  DALI_TEST_CHECK(visible);
+  DALI_TEST_EQUALS(seekTime, 12.5, TEST_LOCATION);
+  DALI_TEST_EQUALS(receivedTrack.GetId(), 4, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(receivedTrack.GetUrl().CStr()), std::string("http://media/subtitle.vtt"), TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(receivedTrack.GetLanguage().CStr()), std::string("eng"), TEST_LOCATION);
+  DALI_TEST_EQUALS(receivedData.GetTrackId(), 4, TEST_LOCATION);
+  DALI_TEST_EQUALS(receivedData.GetTimestamp(), 3.25, TEST_LOCATION);
+  DALI_TEST_EQUALS(receivedData.GetDataSize(), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(reinterpret_cast<const char*>(receivedData.GetData())), std::string("hi"), TEST_LOCATION);
+
+  Dali::Ui::Extension::WebSubtitleTrackInfo copiedTrack(receivedTrack);
+  Dali::Ui::Extension::WebSubtitleTrackInfo movedTrack(std::move(receivedTrack));
+  Dali::Ui::Extension::WebSubtitleTrackInfo assignedTrack;
+  assignedTrack = copiedTrack;
+  DALI_TEST_EQUALS(std::string(assignedTrack.GetLanguage().CStr()), std::string("eng"), TEST_LOCATION);
+  DALI_TEST_EQUALS(movedTrack.GetId(), 4, TEST_LOCATION);
+  movedTrack = std::move(assignedTrack);
+  DALI_TEST_EQUALS(std::string(movedTrack.GetUrl().CStr()), std::string("http://media/subtitle.vtt"), TEST_LOCATION);
+
+  Dali::Ui::Extension::WebSubtitleData copiedData(receivedData);
+  Dali::Ui::Extension::WebSubtitleData movedData(std::move(receivedData));
+  Dali::Ui::Extension::WebSubtitleData assignedData;
+  assignedData = copiedData;
+  DALI_TEST_EQUALS(assignedData.GetTimestamp(), 3.25, TEST_LOCATION);
+  movedData = std::move(assignedData);
+  DALI_TEST_EQUALS(movedData.GetDataSize(), 3u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewSetSubtitleLanguagesP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  WebViewExtension::SetSubtitleLanguages(view, "eng,kor");
+  DALI_TEST_EQUALS(media.subtitleLanguagesCalls, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.subtitleLanguages, std::string("eng,kor"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPayloadEmptyN(void)
+{
+  UiTestApplication application;
+  Dali::Ui::Extension::WebAudioTracksInfo tracksInfo;
+  DALI_TEST_EQUALS(tracksInfo.GetMediaId(), 0, TEST_LOCATION);
+  DALI_TEST_EQUALS(tracksInfo.GetTrackCount(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDrmInitData initData;
+  DALI_TEST_EQUALS(initData.GetDataType(), 0, TEST_LOCATION);
+  DALI_TEST_CHECK(initData.GetData() == nullptr);
+  DALI_TEST_EQUALS(initData.GetDataSize(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDrmError drmError;
+  DALI_TEST_EQUALS(drmError.GetCode(), 0, TEST_LOCATION);
+  DALI_TEST_CHECK(drmError.GetDescription().Size() == 0u);
+
+  Dali::Ui::Extension::WebSubtitleData subtitleData;
+  DALI_TEST_EQUALS(subtitleData.GetTrackId(), 0, TEST_LOCATION);
+  DALI_TEST_EQUALS(subtitleData.GetTimestamp(), 0.0, TEST_LOCATION);
+  DALI_TEST_CHECK(subtitleData.GetData() == nullptr);
+  DALI_TEST_EQUALS(subtitleData.GetDataSize(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebSubtitleTrackInfo trackInfo;
+  DALI_TEST_EQUALS(trackInfo.GetId(), 0, TEST_LOCATION);
+  DALI_TEST_CHECK(trackInfo.GetUrl().Size() == 0u);
+  DALI_TEST_CHECK(trackInfo.GetLanguage().Size() == 0u);
+
+  // Copying empty values and self-assignment keep the values empty.
+  Dali::Ui::Extension::WebAudioTracksInfo copiedTracksInfo(tracksInfo);
+  auto& tracksInfoRef = copiedTracksInfo;
+  copiedTracksInfo = tracksInfoRef;
+  copiedTracksInfo = std::move(tracksInfo);
+  DALI_TEST_EQUALS(copiedTracksInfo.GetTrackCount(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDrmInitData copiedInitData(initData);
+  auto& initDataRef = copiedInitData;
+  copiedInitData = initDataRef;
+  DALI_TEST_EQUALS(copiedInitData.GetDataSize(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDrmError copiedDrmError(drmError);
+  auto& drmErrorRef = copiedDrmError;
+  copiedDrmError = drmErrorRef;
+  copiedDrmError = std::move(drmError);
+  DALI_TEST_EQUALS(copiedDrmError.GetCode(), 0, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebSubtitleData copiedSubtitleData(subtitleData);
+  auto& subtitleDataRef = copiedSubtitleData;
+  copiedSubtitleData = subtitleDataRef;
+  DALI_TEST_EQUALS(copiedSubtitleData.GetDataSize(), 0u, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebSubtitleTrackInfo copiedTrackInfo(trackInfo);
+  auto& trackInfoRef = copiedTrackInfo;
+  copiedTrackInfo = trackInfoRef;
+  DALI_TEST_EQUALS(copiedTrackInfo.GetId(), 0, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewBrowserMediaCallbacksAfterViewDestroyedN(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  int count = 0;
+  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  {
+    info.SetMediaResourceAcquired(true);
+    ++count;
+  }));
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView, Dali::Ui::Extension::WebDrmInitCompleteInfo& info)
+  {
+    info.SetDecryptor(1u);
+    ++count;
+  }));
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::SubtitleDataReceivedSignal(view).Connect(&tracker, [&](WebView, const Dali::Ui::Extension::WebSubtitleData&)
+  {
+    ++count;
+  });
+
+  // The engine keeps its callbacks and may invoke them after the view is gone.
+  auto playbackLoad = media.playbackLoad;
+  auto drmInitCompleted = media.drmInitCompleted;
+  auto subtitleDataReceived = media.subtitleDataReceived;
+  DALI_TEST_CHECK(playbackLoad);
+  DALI_TEST_CHECK(drmInitCompleted);
+  DALI_TEST_CHECK(subtitleDataReceived);
+  view.Reset();
+  application.RunIdles();
+
+  Test::WebEngine::MockMediaPlaybackInfo info;
+  playbackLoad(info);
+  Test::WebEngine::MockDrmInitCompleteInfo drmInfo;
+  drmInitCompleted(drmInfo);
+  subtitleDataReceived(Dali::WebEngineSubtitleData());
+  DALI_TEST_EQUALS(count, 0, TEST_LOCATION);
+  DALI_TEST_CHECK(!info.resourceAcquired);
+  DALI_TEST_EQUALS(drmInfo.decryptor, 0ull, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlaybackCallbackReleaseViewP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  Dali::WeakHandle<WebView> weakView(view);
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  int count = 0;
+  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  {
+    view.Reset();
+    DALI_TEST_CHECK(source);
+    info.SetTranslatedUrl("http://media/translated.mpd");
+    ++count;
+  }));
+  auto playbackLoad = media.playbackLoad;
+  DALI_TEST_CHECK(playbackLoad);
+
+  Test::WebEngine::MockMediaPlaybackInfo info;
+  playbackLoad(info);
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(info.translatedUrl, std::string("http://media/translated.mpd"), TEST_LOCATION);
+  DALI_TEST_CHECK(!view);
+  DALI_TEST_CHECK(weakView.GetHandle());
+
+  application.RunIdles();
+  DALI_TEST_CHECK(!weakView.GetHandle());
+  playbackLoad(info);
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlaybackCallbackReplacedDuringCallP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  std::vector<std::string> calls;
+  std::string firstName("first");
+  WebViewExtension::SetMediaPlaybackStartCallback(view, WebViewExtension::MediaPlaybackCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo&)
+  {
+    WebViewExtension::SetMediaPlaybackStartCallback(source, WebViewExtension::MediaPlaybackCallback::New([&calls](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&)
+    {
+      calls.push_back("second");
+    }));
+    // The replaced callback is still running and its captures must stay valid.
+    calls.push_back(firstName);
+  }));
+
+  Test::WebEngine::MockMediaPlaybackInfo info;
+  media.playbackStart(info);
+  media.playbackStart(info);
+  std::vector<std::string> expected = {"first", "second"};
+  DALI_TEST_CHECK(calls == expected);
+
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebDrmInitCompleteInfo& drmInfo)
+  {
+    WebViewExtension::SetDrmInitCompletedCallback(source, {});
+    drmInfo.SetDecryptor(7u);
+    calls.push_back(firstName);
+  }));
+  Test::WebEngine::MockDrmInitCompleteInfo drmInfo;
+  media.drmInitCompleted(drmInfo);
+  media.drmInitCompleted(drmInfo);
+  DALI_TEST_EQUALS(calls.size(), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(drmInfo.decryptor, 7ull, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewBrowserMediaUnsupportedN(void)
+{
+  UiTestApplication application;
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  media.unsupported = true;
+  WebView view = WebView::New();
+  DALI_TEST_CHECK(view);
+
+  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&) {}));
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([](WebView, Dali::Ui::Extension::WebDrmInitCompleteInfo&) {}));
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::SubtitleDataReceivedSignal(view).Connect(&tracker, [](WebView, const Dali::Ui::Extension::WebSubtitleData&) {});
+  WebViewExtension::SetSubtitleLanguages(view, "eng");
+
+  DALI_TEST_CHECK(!media.playbackLoad);
+  DALI_TEST_CHECK(!media.drmInitCompleted);
+  DALI_TEST_CHECK(!media.subtitleDataReceived);
+  DALI_TEST_EQUALS(media.subtitleLanguagesCalls, 0, TEST_LOCATION);
   END_TEST;
 }

@@ -26,6 +26,8 @@
 
 namespace DALI_NAMESPACE
 {
+class WebEngineBrowserSettings;
+
 namespace Ui
 {
 namespace Integration
@@ -55,6 +57,7 @@ public:
   bool         IsExtraFeatureEnabled(const Dali::String& feature) const;
 
   void SetSubtitleNotificationsEnabled(bool enabled);
+  void SetMediaPlaybackNotificationsEnabled(bool enabled);
   void SetSoftwareAudioDecodingEnabled(bool enabled);
   void SetMousePointerSupportEnabled(bool enabled);
   void SetAutomaticJavaScriptPopupsAllowed(bool allowed);
@@ -67,6 +70,7 @@ protected:
 
 private:
   Dali::WebEngine                   GetWebEngine() const;
+  Dali::WebEngineBrowserSettings*   GetBrowserSettings() const;
   Dali::WeakHandle<WebProfile>      mWebProfile;
   Dali::WeakHandle<Dali::WebEngine> mWebEngine;
 };

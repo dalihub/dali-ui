@@ -39,6 +39,17 @@ namespace WebSettings
 DALI_UI_API void SetSubtitleNotificationsEnabled(Ui::WebSettings settings, bool enabled);
 
 /**
+ * @brief Sets whether the web engine calls the media playback callbacks.
+ * @SINCE_3_0.6
+ * @param[in] settings The settings of the web view to configure
+ * @param[in] enabled Whether media playback notifications are enabled
+ * @pre The settings handle is initialized.
+ * @note This has no effect on the WV-based Chromium engine yet.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetMediaPlaybackNotificationsEnabled(Ui::WebSettings settings, bool enabled);
+
+/**
  * @brief Sets whether to use software audio decoding.
  * @SINCE_3_0.6
  * @param[in] settings The settings of the web view to configure

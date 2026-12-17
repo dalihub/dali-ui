@@ -1095,7 +1095,7 @@ private:
   std::string mockProtocol;
 };
 
-class MockWebEngineSettings : public WebEngineSettings
+class MockWebEngineSettings : public WebEngineSettings, public Dali::WebEngineBrowserSettings
 {
 public:
   MockWebEngineSettings()
@@ -1366,6 +1366,20 @@ public:
     auto& controls = Test::WebEngine::GetBrowserControlsState();
     ++controls.dragDropCalls;
     controls.lastSettingValue = enable;
+  }
+
+  void SetSubtitleNotificationsEnabled(bool enabled) override
+  {
+    auto& controls = Test::WebEngine::GetBrowserControlsState();
+    ++controls.subtitleCalls;
+    controls.lastSettingValue = enabled;
+  }
+
+  void SetMediaPlaybackNotificationsEnabled(bool enabled) override
+  {
+    auto& controls = Test::WebEngine::GetBrowserControlsState();
+    ++controls.mediaPlaybackNotificationCalls;
+    controls.lastSettingValue = enabled;
   }
 
   void SetDefaultAudioInputDevice(const std::string& deviceId) const override
@@ -1871,13 +1885,6 @@ public:
     Test::WebEngine::GetBrowserControlsState().imeClosed = std::move(callback);
   }
 
-  void SetSubtitleNotificationsEnabled(bool enabled) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.subtitleCalls;
-    controls.lastSettingValue = enabled;
-  }
-
   void SetSoftwareAudioDecodingEnabled(bool enabled) override
   {
     auto& controls = Test::WebEngine::GetBrowserControlsState();
@@ -1899,7 +1906,113 @@ private:
   float textZoomFactor = 1.0f;
 };
 
-class MockNativeWebEnginePlugin : public MockWebEnginePlugin, public Dali::Integration::WebEngineNativeHandleProvider
+class MockBrowserMediaWebEnginePlugin : public MockWebEnginePlugin, public Dali::WebEngineBrowserMediaView
+{
+public:
+  void SetMediaPlaybackLoadCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackLoad = std::move(callback);
+  }
+
+  void SetMediaPlaybackVideoReadyCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackVideoReady = std::move(callback);
+  }
+
+  void SetMediaPlaybackReadyCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackReady = std::move(callback);
+  }
+
+  void SetMediaPlaybackStartCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackStart = std::move(callback);
+  }
+
+  void SetMediaPlaybackFinishCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackFinish = std::move(callback);
+  }
+
+  void SetMediaPlaybackStopCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playbackStop = std::move(callback);
+  }
+
+  void SetAudioTracksChangedCallback(std::function<void(const Dali::WebEngineAudioTracksInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().audioTracksChanged = std::move(callback);
+  }
+
+  void SetDrmInitDataReceivedCallback(std::function<void(const Dali::WebEngineDrmInitData&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().drmInitDataReceived = std::move(callback);
+  }
+
+  void SetDrmInitCompletedCallback(std::function<void(Dali::WebEngineDrmInitCompleteInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().drmInitCompleted = std::move(callback);
+  }
+
+  void SetDrmErrorCallback(std::function<void(const Dali::WebEngineDrmError&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().drmError = std::move(callback);
+  }
+
+  void SetMediaPlayerMessageReceivedCallback(std::function<void(const std::string&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().mediaPlayerMessageReceived = std::move(callback);
+  }
+
+  void SetSubtitlePlaybackStartedCallback(std::function<void(const Dali::WebEngineSubtitleTrackInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitlePlaybackStarted = std::move(callback);
+  }
+
+  void SetSubtitlePlaybackPausedCallback(std::function<void()> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitlePlaybackPaused = std::move(callback);
+  }
+
+  void SetSubtitlePlaybackResumedCallback(std::function<void()> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitlePlaybackResumed = std::move(callback);
+  }
+
+  void SetSubtitlePlaybackStoppedCallback(std::function<void()> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitlePlaybackStopped = std::move(callback);
+  }
+
+  void SetSubtitleVisibilityChangedCallback(std::function<void(bool)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitleVisibilityChanged = std::move(callback);
+  }
+
+  void SetSubtitleSeekStartedCallback(std::function<void(double)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitleSeekStarted = std::move(callback);
+  }
+
+  void SetSubtitleSeekCompletedCallback(std::function<void()> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitleSeekCompleted = std::move(callback);
+  }
+
+  void SetSubtitleDataReceivedCallback(std::function<void(const Dali::WebEngineSubtitleData&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().subtitleDataReceived = std::move(callback);
+  }
+
+  void SetSubtitleLanguages(const std::string& languages) override
+  {
+    auto& media = Test::WebEngine::GetBrowserMediaState();
+    ++media.subtitleLanguagesCalls;
+    media.subtitleLanguages = languages;
+  }
+};
+
+class MockNativeWebEnginePlugin : public MockBrowserMediaWebEnginePlugin, public Dali::Integration::WebEngineNativeHandleProvider
 {
 public:
   Dali::Any nativeHandle;
@@ -1911,7 +2024,12 @@ public:
 
 Dali::WebEnginePlugin* GetWebEnginePlugin()
 {
-  static MockWebEnginePlugin plugin;
+  static MockBrowserMediaWebEnginePlugin plugin;
+  static MockWebEnginePlugin pluginWithoutBrowserMedia;
+  if(Test::WebEngine::GetBrowserMediaState().unsupported)
+  {
+    return &pluginWithoutBrowserMedia;
+  }
   return &plugin;
 }
 
@@ -3881,6 +3999,12 @@ RuntimeState& GetRuntimeState()
 BrowserControlsState& GetBrowserControlsState()
 {
   static BrowserControlsState state;
+  return state;
+}
+
+BrowserMediaState& GetBrowserMediaState()
+{
+  static BrowserMediaState state;
   return state;
 }
 

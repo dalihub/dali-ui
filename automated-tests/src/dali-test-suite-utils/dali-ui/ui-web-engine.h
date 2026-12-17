@@ -18,6 +18,7 @@
  */
 
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-async-request.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-media.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-cookie-manager.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine.h>
 #include <dali/devel-api/atspi-interfaces/accessible.h>
@@ -106,6 +107,7 @@ struct BrowserControlsState
   int atkCalls = 0;
   bool atkAllowed = false;
   int subtitleCalls = 0;
+  int mediaPlaybackNotificationCalls = 0;
   int softwareAudioCalls = 0;
   int mousePointerCalls = 0;
   int javaScriptPopupCalls = 0;
@@ -123,6 +125,92 @@ struct BrowserControlsState
   std::function<bool(const std::string&, const std::string&, std::string&)> mimeOverride;
 };
 BrowserControlsState& GetBrowserControlsState();
+
+struct MockMediaPlaybackInfo : public Dali::WebEngineMediaPlaybackInfo
+{
+  std::string GetUrl() const override
+  {
+    return url;
+  }
+  std::string GetMimeType() const override
+  {
+    return mimeType;
+  }
+  int32_t GetMediaId() const override
+  {
+    return mediaId;
+  }
+  Dali::WebEngineBrowserMediaView::HardwareDecoder GetDecoder() const override
+  {
+    return decoder;
+  }
+  void SetTranslatedUrl(const std::string& value) override
+  {
+    translatedUrl = value;
+  }
+  void SetDrmInfo(const std::string& value) override
+  {
+    drmInfo = value;
+  }
+  void SetMediaResourceAcquired(bool value) override
+  {
+    resourceAcquired = value;
+  }
+
+  std::string url;
+  std::string mimeType;
+  int32_t mediaId = 0;
+  Dali::WebEngineBrowserMediaView::HardwareDecoder decoder = Dali::WebEngineBrowserMediaView::HardwareDecoder::NONE;
+  std::string translatedUrl;
+  std::string drmInfo;
+  bool resourceAcquired = false;
+};
+
+struct MockDrmInitCompleteInfo : public Dali::WebEngineDrmInitCompleteInfo
+{
+  const uint8_t* GetPsshData() const override
+  {
+    return pssh.empty() ? nullptr : pssh.data();
+  }
+  uint32_t GetPsshDataSize() const override
+  {
+    return static_cast<uint32_t>(pssh.size());
+  }
+  void SetDecryptor(uint64_t value) override
+  {
+    decryptor = value;
+  }
+
+  std::vector<uint8_t> pssh;
+  uint64_t decryptor = 0;
+};
+
+struct BrowserMediaState
+{
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackLoad;
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackVideoReady;
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackReady;
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackStart;
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackFinish;
+  std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackStop;
+  std::function<void(const Dali::WebEngineAudioTracksInfo&)> audioTracksChanged;
+  std::function<void(const Dali::WebEngineDrmInitData&)> drmInitDataReceived;
+  std::function<void(Dali::WebEngineDrmInitCompleteInfo&)> drmInitCompleted;
+  std::function<void(const Dali::WebEngineDrmError&)> drmError;
+  std::function<void(const std::string&)> mediaPlayerMessageReceived;
+  std::function<void(const Dali::WebEngineSubtitleTrackInfo&)> subtitlePlaybackStarted;
+  std::function<void()> subtitlePlaybackPaused;
+  std::function<void()> subtitlePlaybackResumed;
+  std::function<void()> subtitlePlaybackStopped;
+  std::function<void(bool)> subtitleVisibilityChanged;
+  std::function<void(double)> subtitleSeekStarted;
+  std::function<void()> subtitleSeekCompleted;
+  std::function<void(const Dali::WebEngineSubtitleData&)> subtitleDataReceived;
+  int subtitleLanguagesCalls = 0;
+  std::string subtitleLanguages;
+  bool unsupported = false;
+};
+BrowserMediaState& GetBrowserMediaState();
 void TerminateRuntime();
 void SetNativeHandle(Dali::WebEngine engine, Dali::Any handle);
 void SetNativeContextHandle(Dali::WebEngineContext* context, Dali::Any handle);

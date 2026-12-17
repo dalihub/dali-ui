@@ -18,6 +18,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-media.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-load-error.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-plugin.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine.h>
@@ -549,6 +550,27 @@ public: // Signal emission helpers (called by WebView to emit signals)
   void                                              SetAtkUsageAllowed(bool allowed);
   Dali::Devel::Accessibility::Address               GetWebAccessibilityAddress();
 
+  void                                                          SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                          SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                          SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                          SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                          SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                          SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  Ui::Extension::WebView::AudioTracksChangedSignalType&         AudioTracksChangedSignal();
+  Ui::Extension::WebView::DrmInitDataReceivedSignalType&        DrmInitDataReceivedSignal();
+  void                                                          SetDrmInitCompletedCallback(Ui::Extension::WebView::DrmInitCompletedCallback callback);
+  Ui::Extension::WebView::DrmErrorSignalType&                   DrmErrorSignal();
+  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType& MediaPlayerMessageReceivedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType&    SubtitlePlaybackStartedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType&     SubtitlePlaybackPausedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType&    SubtitlePlaybackResumedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType&    SubtitlePlaybackStoppedSignal();
+  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType&  SubtitleVisibilityChangedSignal();
+  Ui::Extension::WebView::SubtitleSeekStartedSignalType&        SubtitleSeekStartedSignal();
+  Ui::Extension::WebView::SubtitleSeekCompletedSignalType&      SubtitleSeekCompletedSignal();
+  Ui::Extension::WebView::SubtitleDataReceivedSignalType&       SubtitleDataReceivedSignal();
+  void                                                          SetSubtitleLanguages(const Dali::String& languages);
+
   /// @brief Emits the PageLoadErrorSignal
   void EmitPageLoadError(const WebViewPageLoadError& error);
   /// @brief Emits the ScrollEdgeReachedSignal
@@ -653,6 +675,19 @@ private:
   }
 
   static void DeferViewReleaseIfLast(Dali::CustomActor view);
+
+  /**
+   * @brief Connects the optional browser media notifications of the web engine.
+   * @param[in] media The browser media interface of the web engine plugin
+   */
+  void ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& media);
+
+  /**
+   * @brief Invokes an application callback registered for a media playback event.
+   * @param[in] callback The application callback, or nullptr if none is registered
+   * @param[in] info The playback information that is valid only during this call
+   */
+  void InvokeMediaPlaybackCallback(std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback> callback, Dali::WebEngineMediaPlaybackInfo& info);
 
 private: // Internal rendering callbacks
   /**
@@ -795,6 +830,26 @@ private:                                 // Data — Engine
   Ui::Extension::WebView::CloseRequestedSignalType                         mCloseRequestedSignal;
   Ui::Extension::WebView::ImeOpenedSignalType                              mImeOpenedSignal;
   Ui::Extension::WebView::ImeClosedSignalType                              mImeClosedSignal;
+
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackLoadCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackVideoReadyCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackReadyCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackStartCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackFinishCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackStopCallback;
+  std::shared_ptr<Ui::Extension::WebView::DrmInitCompletedCallback> mDrmInitCompletedCallback;
+  Ui::Extension::WebView::AudioTracksChangedSignalType              mAudioTracksChangedSignal;
+  Ui::Extension::WebView::DrmInitDataReceivedSignalType             mDrmInitDataReceivedSignal;
+  Ui::Extension::WebView::DrmErrorSignalType                        mDrmErrorSignal;
+  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType      mMediaPlayerMessageReceivedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType         mSubtitlePlaybackStartedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType          mSubtitlePlaybackPausedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType         mSubtitlePlaybackResumedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType         mSubtitlePlaybackStoppedSignal;
+  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType       mSubtitleVisibilityChangedSignal;
+  Ui::Extension::WebView::SubtitleSeekStartedSignalType             mSubtitleSeekStartedSignal;
+  Ui::Extension::WebView::SubtitleSeekCompletedSignalType           mSubtitleSeekCompletedSignal;
+  Ui::Extension::WebView::SubtitleDataReceivedSignalType            mSubtitleDataReceivedSignal;
 
 public:
   Ui::WebView::ConsoleMessageReceivedSignalType mConsoleMessageReceivedSignal;

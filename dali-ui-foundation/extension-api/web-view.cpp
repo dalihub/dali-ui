@@ -75,6 +75,106 @@ bool WaitForWebEngineReady(uint32_t timeoutMs)
 {
   return Integration::WebViewImpl::EnsureEngineType() && Dali::WebEngineRuntime::WaitForReady(timeoutMs);
 }
+
+void SetMediaPlaybackLoadCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackLoadCallback(std::move(callback));
+}
+
+void SetMediaPlaybackVideoReadyCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackVideoReadyCallback(std::move(callback));
+}
+
+void SetMediaPlaybackReadyCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackReadyCallback(std::move(callback));
+}
+
+void SetMediaPlaybackStartCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackStartCallback(std::move(callback));
+}
+
+void SetMediaPlaybackFinishCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackFinishCallback(std::move(callback));
+}
+
+void SetMediaPlaybackStopCallback(Ui::WebView view, MediaPlaybackCallback callback)
+{
+  GetImpl(view).SetMediaPlaybackStopCallback(std::move(callback));
+}
+
+AudioTracksChangedSignalType& AudioTracksChangedSignal(Ui::WebView view)
+{
+  return GetImpl(view).AudioTracksChangedSignal();
+}
+
+DrmInitDataReceivedSignalType& DrmInitDataReceivedSignal(Ui::WebView view)
+{
+  return GetImpl(view).DrmInitDataReceivedSignal();
+}
+
+void SetDrmInitCompletedCallback(Ui::WebView view, DrmInitCompletedCallback callback)
+{
+  GetImpl(view).SetDrmInitCompletedCallback(std::move(callback));
+}
+
+DrmErrorSignalType& DrmErrorSignal(Ui::WebView view)
+{
+  return GetImpl(view).DrmErrorSignal();
+}
+
+MediaPlayerMessageReceivedSignalType& MediaPlayerMessageReceivedSignal(Ui::WebView view)
+{
+  return GetImpl(view).MediaPlayerMessageReceivedSignal();
+}
+
+SubtitlePlaybackStartedSignalType& SubtitlePlaybackStartedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitlePlaybackStartedSignal();
+}
+
+SubtitlePlaybackPausedSignalType& SubtitlePlaybackPausedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitlePlaybackPausedSignal();
+}
+
+SubtitlePlaybackResumedSignalType& SubtitlePlaybackResumedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitlePlaybackResumedSignal();
+}
+
+SubtitlePlaybackStoppedSignalType& SubtitlePlaybackStoppedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitlePlaybackStoppedSignal();
+}
+
+SubtitleVisibilityChangedSignalType& SubtitleVisibilityChangedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitleVisibilityChangedSignal();
+}
+
+SubtitleSeekStartedSignalType& SubtitleSeekStartedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitleSeekStartedSignal();
+}
+
+SubtitleSeekCompletedSignalType& SubtitleSeekCompletedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitleSeekCompletedSignal();
+}
+
+SubtitleDataReceivedSignalType& SubtitleDataReceivedSignal(Ui::WebView view)
+{
+  return GetImpl(view).SubtitleDataReceivedSignal();
+}
+
+void SetSubtitleLanguages(Ui::WebView view, const Dali::String& languages)
+{
+  GetImpl(view).SetSubtitleLanguages(languages);
+}
 } // namespace WebView
 } // namespace Extension
 } // namespace Ui

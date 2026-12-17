@@ -31,6 +31,11 @@ void SetSubtitleNotificationsEnabled(Ui::WebSettings settings, bool enabled)
   Integration::GetImpl(settings).SetSubtitleNotificationsEnabled(enabled);
 }
 
+void SetMediaPlaybackNotificationsEnabled(Ui::WebSettings settings, bool enabled)
+{
+  Integration::GetImpl(settings).SetMediaPlaybackNotificationsEnabled(enabled);
+}
+
 void SetSoftwareAudioDecodingEnabled(Ui::WebSettings settings, bool enabled)
 {
   Integration::GetImpl(settings).SetSoftwareAudioDecodingEnabled(enabled);

@@ -20,6 +20,7 @@
 
 #include <dali-ui-foundation/integration-api/view-accessibility.h>
 #include <dali-ui-foundation/integration-api/view-accessible.h>
+#include <dali-ui-foundation/internal/web-browser-media-data.h>
 #include <dali/devel-api/adaptor-framework/proxy-accessible.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-async-request.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
@@ -654,6 +655,10 @@ void WebViewImpl::OnInitialize()
       {
         mImeClosedSignal.Emit(Ui::WebView::DownCast(Self()));
       }));
+    }
+    if(auto* media = dynamic_cast<Dali::WebEngineBrowserMediaView*>(mWebEngine.GetPlugin()))
+    {
+      ConnectBrowserMediaCallbacks(*media);
     }
 
     mWebEngine.RegisterCertificateConfirmedCallback(GuardCallbackDeferRelease([this](std::unique_ptr<Dali::WebEngineCertificate> certificate)
@@ -1813,6 +1818,210 @@ void WebViewImpl::SetAtkUsageAllowed(bool allowed)
 Dali::Devel::Accessibility::Address WebViewImpl::GetWebAccessibilityAddress()
 {
   return IsWebEngineAvailable() ? mWebEngine.GetAccessibilityAddress() : Dali::Devel::Accessibility::Address{};
+}
+
+void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& media)
+{
+  media.SetMediaPlaybackLoadCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackLoadCallback, info);
+  }));
+  media.SetMediaPlaybackVideoReadyCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackVideoReadyCallback, info);
+  }));
+  media.SetMediaPlaybackReadyCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackReadyCallback, info);
+  }));
+  media.SetMediaPlaybackStartCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackStartCallback, info);
+  }));
+  media.SetMediaPlaybackFinishCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackFinishCallback, info);
+  }));
+  media.SetMediaPlaybackStopCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  {
+    InvokeMediaPlaybackCallback(mMediaPlaybackStopCallback, info);
+  }));
+  media.SetAudioTracksChangedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineAudioTracksInfo& info)
+  {
+    Ui::Extension::WebAudioTracksInfo tracksInfo(new Ui::Extension::WebAudioTracksInfo::Impl{info});
+    mAudioTracksChangedSignal.Emit(Ui::WebView::DownCast(Self()), tracksInfo);
+  }));
+  media.SetDrmInitDataReceivedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineDrmInitData& data)
+  {
+    Ui::Extension::WebDrmInitData initData(new Ui::Extension::WebDrmInitData::Impl{data});
+    mDrmInitDataReceivedSignal.Emit(Ui::WebView::DownCast(Self()), initData);
+  }));
+  media.SetDrmInitCompletedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineDrmInitCompleteInfo& info)
+  {
+    auto callback = mDrmInitCompletedCallback;
+    if(!callback)
+    {
+      return;
+    }
+    Ui::Extension::WebDrmInitCompleteInfo completeInfo(new Ui::Extension::WebDrmInitCompleteInfo::Impl{info});
+    callback->Invoke(Ui::WebView::DownCast(Self()), completeInfo);
+  }));
+  media.SetDrmErrorCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineDrmError& error)
+  {
+    Ui::Extension::WebDrmError drmError(new Ui::Extension::WebDrmError::Impl{error});
+    mDrmErrorSignal.Emit(Ui::WebView::DownCast(Self()), drmError);
+  }));
+  media.SetMediaPlayerMessageReceivedCallback(GuardCallbackDeferRelease([this](const std::string& message)
+  {
+    mMediaPlayerMessageReceivedSignal.Emit(Ui::WebView::DownCast(Self()), ToDaliString(message));
+  }));
+  media.SetSubtitlePlaybackStartedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineSubtitleTrackInfo& info)
+  {
+    Ui::Extension::WebSubtitleTrackInfo trackInfo(new Ui::Extension::WebSubtitleTrackInfo::Impl{info});
+    mSubtitlePlaybackStartedSignal.Emit(Ui::WebView::DownCast(Self()), trackInfo);
+  }));
+  media.SetSubtitlePlaybackPausedCallback(GuardCallbackDeferRelease([this]
+  {
+    mSubtitlePlaybackPausedSignal.Emit(Ui::WebView::DownCast(Self()));
+  }));
+  media.SetSubtitlePlaybackResumedCallback(GuardCallbackDeferRelease([this]
+  {
+    mSubtitlePlaybackResumedSignal.Emit(Ui::WebView::DownCast(Self()));
+  }));
+  media.SetSubtitlePlaybackStoppedCallback(GuardCallbackDeferRelease([this]
+  {
+    mSubtitlePlaybackStoppedSignal.Emit(Ui::WebView::DownCast(Self()));
+  }));
+  media.SetSubtitleVisibilityChangedCallback(GuardCallbackDeferRelease([this](bool visible)
+  {
+    mSubtitleVisibilityChangedSignal.Emit(Ui::WebView::DownCast(Self()), visible);
+  }));
+  media.SetSubtitleSeekStartedCallback(GuardCallbackDeferRelease([this](double seconds)
+  {
+    mSubtitleSeekStartedSignal.Emit(Ui::WebView::DownCast(Self()), seconds);
+  }));
+  media.SetSubtitleSeekCompletedCallback(GuardCallbackDeferRelease([this]
+  {
+    mSubtitleSeekCompletedSignal.Emit(Ui::WebView::DownCast(Self()));
+  }));
+  media.SetSubtitleDataReceivedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineSubtitleData& data)
+  {
+    Ui::Extension::WebSubtitleData subtitleData(new Ui::Extension::WebSubtitleData::Impl{data});
+    mSubtitleDataReceivedSignal.Emit(Ui::WebView::DownCast(Self()), subtitleData);
+  }));
+}
+
+void WebViewImpl::InvokeMediaPlaybackCallback(std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback> callback, Dali::WebEngineMediaPlaybackInfo& info)
+{
+  if(!callback)
+  {
+    return;
+  }
+  Ui::Extension::WebMediaPlaybackInfo playbackInfo(new Ui::Extension::WebMediaPlaybackInfo::Impl{info});
+  callback->Invoke(Ui::WebView::DownCast(Self()), playbackInfo);
+}
+
+void WebViewImpl::SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackLoadCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+void WebViewImpl::SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackVideoReadyCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+void WebViewImpl::SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackReadyCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+void WebViewImpl::SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackStartCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+void WebViewImpl::SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackFinishCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+void WebViewImpl::SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+{
+  mMediaPlaybackStopCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+}
+
+Ui::Extension::WebView::AudioTracksChangedSignalType& WebViewImpl::AudioTracksChangedSignal()
+{
+  return mAudioTracksChangedSignal;
+}
+
+Ui::Extension::WebView::DrmInitDataReceivedSignalType& WebViewImpl::DrmInitDataReceivedSignal()
+{
+  return mDrmInitDataReceivedSignal;
+}
+
+void WebViewImpl::SetDrmInitCompletedCallback(Ui::Extension::WebView::DrmInitCompletedCallback callback)
+{
+  mDrmInitCompletedCallback = callback ? std::make_shared<Ui::Extension::WebView::DrmInitCompletedCallback>(std::move(callback)) : nullptr;
+}
+
+Ui::Extension::WebView::DrmErrorSignalType& WebViewImpl::DrmErrorSignal()
+{
+  return mDrmErrorSignal;
+}
+
+Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType& WebViewImpl::MediaPlayerMessageReceivedSignal()
+{
+  return mMediaPlayerMessageReceivedSignal;
+}
+
+Ui::Extension::WebView::SubtitlePlaybackStartedSignalType& WebViewImpl::SubtitlePlaybackStartedSignal()
+{
+  return mSubtitlePlaybackStartedSignal;
+}
+
+Ui::Extension::WebView::SubtitlePlaybackPausedSignalType& WebViewImpl::SubtitlePlaybackPausedSignal()
+{
+  return mSubtitlePlaybackPausedSignal;
+}
+
+Ui::Extension::WebView::SubtitlePlaybackResumedSignalType& WebViewImpl::SubtitlePlaybackResumedSignal()
+{
+  return mSubtitlePlaybackResumedSignal;
+}
+
+Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType& WebViewImpl::SubtitlePlaybackStoppedSignal()
+{
+  return mSubtitlePlaybackStoppedSignal;
+}
+
+Ui::Extension::WebView::SubtitleVisibilityChangedSignalType& WebViewImpl::SubtitleVisibilityChangedSignal()
+{
+  return mSubtitleVisibilityChangedSignal;
+}
+
+Ui::Extension::WebView::SubtitleSeekStartedSignalType& WebViewImpl::SubtitleSeekStartedSignal()
+{
+  return mSubtitleSeekStartedSignal;
+}
+
+Ui::Extension::WebView::SubtitleSeekCompletedSignalType& WebViewImpl::SubtitleSeekCompletedSignal()
+{
+  return mSubtitleSeekCompletedSignal;
+}
+
+Ui::Extension::WebView::SubtitleDataReceivedSignalType& WebViewImpl::SubtitleDataReceivedSignal()
+{
+  return mSubtitleDataReceivedSignal;
+}
+
+void WebViewImpl::SetSubtitleLanguages(const Dali::String& languages)
+{
+  if(auto* media = IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserMediaView*>(mWebEngine.GetPlugin()) : nullptr)
+  {
+    media->SetSubtitleLanguages(ToStdString(languages));
+  }
 }
 
 void WebViewImpl::SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback)

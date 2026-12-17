@@ -34,8 +34,16 @@
 #include <dali-ui-foundation/extension-api/ui-config-impl.h>
 #include <dali-ui-foundation/extension-api/ui-scale-policy.h>
 #include <dali-ui-foundation/extension-api/view.h>
+#include <dali-ui-foundation/extension-api/web-audio-tracks-info.h>
 #include <dali-ui-foundation/extension-api/web-certificate-policy-decision.h>
 #include <dali-ui-foundation/extension-api/web-cookie-manager.h>
+#include <dali-ui-foundation/extension-api/web-drm-error.h>
+#include <dali-ui-foundation/extension-api/web-drm-init-complete-info.h>
+#include <dali-ui-foundation/extension-api/web-drm-init-data.h>
+#include <dali-ui-foundation/extension-api/web-hardware-decoder.h>
+#include <dali-ui-foundation/extension-api/web-media-playback-info.h>
 #include <dali-ui-foundation/extension-api/web-profile.h>
 #include <dali-ui-foundation/extension-api/web-settings.h>
+#include <dali-ui-foundation/extension-api/web-subtitle-data.h>
+#include <dali-ui-foundation/extension-api/web-subtitle-track-info.h>
 #include <dali-ui-foundation/extension-api/web-view.h>
