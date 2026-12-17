@@ -22,6 +22,7 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-impl.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali-ui/ui-event-thread-callback.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/core.h>
 #include <initializer_list>
 #include <type_traits>
@@ -429,7 +430,7 @@ void ExplicitLanguagePolicy(UiTestApplication& application, Control control, Imp
 
   // Detached measurements must use the language before the first scene layout.
   control.SetLayoutDirectionMode(Text::LayoutDirectionMode::LOCALE);
-  control.SetLanguage("ar_SA.UTF-8");
+  DevelActor::SetLanguage(control, "ar_SA.UTF-8");
   implementation.GetNaturalSize();
   implementation.GetHeightForWidth(BOX.width);
   DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*controller).mLayoutDirection, RTL, TEST_LOCATION);
@@ -446,7 +447,7 @@ void ExplicitLanguagePolicy(UiTestApplication& application, Control control, Imp
       for(auto item : {std::pair<const char*, bool>{"ko-KR", false}, {"ja-JP", false}, {"ar-SA", true}, {"he-IL", true}, {"en-US", false}, {"ckb", true}, {"syr", true}, {"ara", true}, {"arn", false}, {"ks", false}, {"sd", false}, {"ug-KZ", false}, {"mey-SN", false}, {"ff-Adlm", true}, {"ar-Latn", false}, {"", false}})
       {
         const auto language = item.first;
-        control.SetLanguage(language);
+        DevelActor::SetLanguage(control, language);
         const auto languageDirection = language[0] == '\0' ? rootDirection
                                        : item.second       ? RTL
                                                            : LTR;
@@ -466,12 +467,12 @@ void ExplicitLanguagePolicy(UiTestApplication& application, Control control, Imp
       }
     }
   }
-  control.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(control, "ar-SA");
   control.SetLayoutDirectionMode(Text::LayoutDirectionMode::LOCALE);
   Relayout(application);
   const auto revision = Text::Controller::Impl::GetImplementation(*controller).mRenderRevision;
-  control.SetLanguage("AR_sa.UTF-8");
-  control.SetLanguage("ar--SA");
+  DevelActor::SetLanguage(control, "AR_sa.UTF-8");
+  DevelActor::SetLanguage(control, "ar--SA");
   DALI_TEST_EQUALS(Text::Controller::Impl::GetImplementation(*controller).mRenderRevision, revision, TEST_LOCATION);
   if constexpr(!std::is_same_v<Control, Label>)
   {
@@ -598,7 +599,7 @@ void MeasureDirectionBeforeRelayout(Control control)
   Actor parent         = Actor::New();
   parent.Add(control);
   control.SetLayoutDirection(LayoutDirection::INHERIT);
-  control.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(control, "ar-SA");
   for(auto mode : {Text::LayoutDirectionMode::INHERIT, Text::LayoutDirectionMode::CONTENTS})
   {
     control.SetLayoutDirectionMode(mode);
@@ -683,7 +684,7 @@ void InheritedLanguageDirection(UiTestApplication& application)
     application.GetCore().SetDefaultLanguage("ko_KR");
     SetRootDirection(application, LTR);
     auto parent = Panel(LTR);
-    parent.SetLanguage("ar_SA");
+    DevelActor::SetLanguage(parent, "ar_SA");
     auto control = Control::New();
     Configure(control);
     control.SetLayoutDirectionMode(mode);
@@ -708,12 +709,12 @@ void InheritedLanguageDirection(UiTestApplication& application)
     };
 
     check("ar-sa", RTL, LTR); // LD08: language authored before scene connection.
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     check("ja-jp", LTR, LTR);
-    parent.SetLanguage("ar_SA");
+    DevelActor::SetLanguage(parent, "ar_SA");
     check("ar-sa", RTL, LTR); // LD01
     parent.SetLayoutDirection(RTL);
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     check("ja-jp", LTR, RTL); // LD02
     parent.SetLayoutDirection(LTR);
     check("ja-jp", LTR, LTR);
@@ -725,7 +726,7 @@ void InheritedLanguageDirection(UiTestApplication& application)
     SetRootDirection(application, RTL);
     application.GetCore().SetDefaultLanguage("ar_SA");
     check("ja-jp", LTR, RTL); // LD05: explicit language, inherited root direction.
-    parent.SetLanguage("");
+    DevelActor::SetLanguage(parent, "");
     check("", RTL, RTL); // LD10
     SetRootDirection(application, LTR);
     application.GetCore().SetDefaultLanguage("ko_KR");
@@ -734,18 +735,18 @@ void InheritedLanguageDirection(UiTestApplication& application)
     application.GetCore().SetDefaultLanguage("ar_SA");
     check("", RTL, RTL); // LD04
 
-    parent.SetLanguage("ar-SA");
+    DevelActor::SetLanguage(parent, "ar-SA");
     check("ar-sa", RTL, RTL);
     const auto revision = controller->GetRenderRevision();
-    parent.SetLanguage("AR_sa.UTF-8");
+    DevelActor::SetLanguage(parent, "AR_sa.UTF-8");
     DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION); // LD07
-    parent.SetLanguage("invalid value");
+    DevelActor::SetLanguage(parent, "invalid value");
     DALI_TEST_EQUALS(controller->GetRenderRevision(), revision, TEST_LOCATION);
     check("ar-sa", RTL, RTL); // LD06
 
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     auto other = Panel(LTR);
-    other.SetLanguage("ar_SA");
+    DevelActor::SetLanguage(other, "ar_SA");
     application.GetScene().Add(other);
     other.Add(control);
     check("ar-sa", RTL, LTR); // LD09

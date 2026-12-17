@@ -17,6 +17,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/adaptor-framework/image-loading-devel.h>
 #include <dali/integration-api/pixel-data-integ.h>
 #include <dali/public-api/object/weak-handle.h>
@@ -6472,7 +6473,7 @@ int UtcDaliLabelAsyncPublicationManualDirectionalPaddingP(void)
                               &Ui::Integration::LabelImpl::RequestAsyncRenderWithConstraints};
   for(const char* language : {"", "ar", "en"})
   {
-    test.label.SetLanguage(language);
+    DevelActor::SetLanguage(test.label, language);
     for(auto direction : {LayoutDirection::LEFT_TO_RIGHT, LayoutDirection::RIGHT_TO_LEFT})
     {
       test.label.SetProperty(Actor::Property::LAYOUT_DIRECTION, direction);

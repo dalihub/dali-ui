@@ -17,6 +17,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/adaptor-framework/input-method-context-integ.h>
 #include <dali/integration-api/events/key-event-integ.h>
 #include <stdlib.h>
@@ -206,7 +207,7 @@ int UtcDaliInputEditorLanguageLocaleContractP(void)
   UiTestApplication application;
   auto              editor = InputEditor::New();
   auto&             impl   = static_cast<Dali::Ui::Integration::InputEditorImpl&>(editor.GetImplementation());
-  editor.SetLanguage("JA_jp.UTF-8");
+  DevelActor::SetLanguage(editor, "JA_jp.UTF-8");
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
   editor.SetRequestedWidth(300.f);
   editor.SetRequestedHeight(140.f);
@@ -220,11 +221,11 @@ int UtcDaliInputEditorLanguageLocaleContractP(void)
   ConnectionTracker tracker;
   editor.LayoutFinishedSignal().Connect(&tracker, [&](View, LayoutRect)
   { ++layouts; });
-  editor.SetLanguage("ja-JP");
-  editor.SetLanguage("ja--JP");
+  DevelActor::SetLanguage(editor, "ja-JP");
+  DevelActor::SetLanguage(editor, "ja--JP");
   settle();
   DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
-  editor.SetLanguage("");
+  DevelActor::SetLanguage(editor, "");
   settle();
   DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo"), TEST_LOCATION);
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
@@ -256,7 +257,7 @@ int UtcDaliInputEditorLanguageLocalePreeditP(void)
   editor.TextChangedSignal().Connect(&tracker, [&](View)
   { ++textChanges; });
   const auto cursor = editor.GetCursorPosition();
-  editor.SetLanguage("ko-KR");
+  DevelActor::SetLanguage(editor, "ko-KR");
   settle();
   DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한"), TEST_LOCATION);
   DALI_TEST_EQUALS(editor.GetCursorPosition(), cursor, TEST_LOCATION);

@@ -21,6 +21,7 @@
 #include <dali-ui-test-suite-utils.h>
 #include <dali-ui/ui-async-task-manager.h>
 #include <dali-ui/ui-text-abstraction.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/core.h>
 #include <dali/integration-api/pixel-data-integ.h>
 #include <cstring>
@@ -74,7 +75,7 @@ int UtcDaliAsyncTextLanguageSnapshotAndPublicationP(void)
   LanguageTaskCapture capture;
   auto                label = Ui::Label::New("Language snapshot");
   auto&               impl  = static_cast<Ui::Integration::LabelImpl&>(label.GetImplementation());
-  label.SetLanguage("KO_kr.UTF-8");
+  DevelActor::SetLanguage(label, "KO_kr.UTF-8");
   label.SetAsyncRendering(true);
   DALI_TEST_CHECK(label.IsAsyncRendering());
   label.SetRequestedWidth(220.0f);
@@ -93,8 +94,8 @@ int UtcDaliAsyncTextLanguageSnapshotAndPublicationP(void)
 
   // The completed result is still waiting for the event-thread callback.
   // A -> B -> A must invalidate it even though the language strings match.
-  label.SetLanguage("ja-JP");
-  label.SetLanguage("ko-KR");
+  DevelActor::SetLanguage(label, "ja-JP");
+  DevelActor::SetLanguage(label, "ko-KR");
   capture.Deliver(first);
   DALI_TEST_EQUALS(completed, 0u, TEST_LOCATION);
   application.SendNotification();
@@ -102,8 +103,8 @@ int UtcDaliAsyncTextLanguageSnapshotAndPublicationP(void)
   auto latest = capture.Take();
   DALI_TEST_CHECK(latest);
   DALI_TEST_CHECK(latest->GetId() != first->GetId());
-  label.SetLanguage("KO_kr.UTF-8");
-  label.SetLanguage("ja--JP");
+  DevelActor::SetLanguage(label, "KO_kr.UTF-8");
+  DevelActor::SetLanguage(label, "ja--JP");
   capture.Process(latest);
   capture.Deliver(latest);
   DALI_TEST_EQUALS(completed, 1u, TEST_LOCATION);
@@ -112,7 +113,7 @@ int UtcDaliAsyncTextLanguageSnapshotAndPublicationP(void)
   label.SetAsyncRendering(false);
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
   label.SetAsyncRendering(true);
-  label.SetLanguage("");
+  DevelActor::SetLanguage(label, "");
   DALI_TEST_CHECK(label.IsAsyncRendering());
   application.SendNotification();
   application.Render();
@@ -135,13 +136,13 @@ int UtcDaliAsyncTextLanguageMeasurementSnapshotP(void)
   ConnectionTracker   tracker;
   label.AsyncNaturalSizeComputedSignal().Connect(&tracker, [&](Ui::View, float, float)
   { ++completed; });
-  label.SetLanguage("ja-JP");
+  DevelActor::SetLanguage(label, "ja-JP");
   label.RequestAsyncNaturalSize();
   auto first = capture.Take();
   DALI_TEST_CHECK(first);
   DALI_TEST_EQUALS(first->mParameters.language, std::string("ja-jp"), TEST_LOCATION);
   capture.Process(first);
-  label.SetLanguage("zh-TW");
+  DevelActor::SetLanguage(label, "zh-TW");
   capture.Deliver(first);
   DALI_TEST_EQUALS(completed, 0u, TEST_LOCATION);
   label.RequestAsyncNaturalSize();
@@ -158,9 +159,9 @@ int UtcDaliAsyncTextLanguageMeasurementSnapshotP(void)
     for(const char* family : {"", "DejaVu Sans"})
     {
       label.SetFontFamily("");
-      label.SetLanguage("");
+      DevelActor::SetLanguage(label, "");
       label.GetNaturalSize();
-      label.SetLanguage(language);
+      DevelActor::SetLanguage(label, language);
       label.SetFontFamily(family);
       label.RequestAsyncNaturalSize();
       auto request = capture.Take();
@@ -184,7 +185,7 @@ int UtcDaliAsyncTextLanguageDirectionSnapshotP(void)
   label.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
   for(auto mode : {UiText::LayoutDirectionMode::LOCALE, UiText::LayoutDirectionMode::CONTENTS, UiText::LayoutDirectionMode::INHERIT})
   {
-    label.SetLanguage("az-Arab");
+    DevelActor::SetLanguage(label, "az-Arab");
     label.SetLayoutDirectionMode(mode);
     label.RequestAsyncNaturalSize();
     auto task = capture.Take();
@@ -195,7 +196,7 @@ int UtcDaliAsyncTextLanguageDirectionSnapshotP(void)
       DALI_TEST_EQUALS(task->mParameters.layoutDirection,
                        mode == UiText::LayoutDirectionMode::LOCALE ? LayoutDirection::RIGHT_TO_LEFT : LayoutDirection::LEFT_TO_RIGHT,
                        TEST_LOCATION);
-      label.SetLanguage("ar-Latn");
+      DevelActor::SetLanguage(label, "ar-Latn");
       DALI_TEST_EQUALS(task->mParameters.language, std::string("az-arab"), TEST_LOCATION);
       capture.Process(task);
       DALI_TEST_CHECK(task->mRenderInfo.renderedSize.width > 0.0f && task->mRenderInfo.renderedSize.height > 0.0f);
@@ -222,7 +223,7 @@ int UtcDaliAsyncTextLanguageHyphenationP(void)
   });
   for(const char* language : {"en-US", "sr-Latn-RS", ""})
   {
-    label.SetLanguage(language);
+    DevelActor::SetLanguage(label, language);
     label.RequestAsyncHeightForWidth(100.0f);
     auto task = capture.Take();
     DALI_TEST_EQUALS(task->mParameters.language, std::string(impl.GetTextLanguage().CStr()), TEST_LOCATION);
@@ -245,7 +246,7 @@ int UtcDaliAsyncTextSceneConnectionDirectionMeasurementP(void)
     auto  label = Ui::Label::New("Detached measurement");
     label.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
     label.SetLayoutDirectionMode(UiText::LayoutDirectionMode::LOCALE);
-    label.SetLanguage(language);
+    DevelActor::SetLanguage(label, language);
     unsigned          completed = 0u;
     ConnectionTracker tracker;
     label.AsyncNaturalSizeComputedSignal().Connect(&tracker, [&](Ui::View, float, float)
@@ -331,7 +332,7 @@ int UtcDaliAsyncTextLanguageMeasurementReentryP(void)
     {
       if(++completed == 1u)
       {
-        label.SetLanguage("ja-JP");
+        DevelActor::SetLanguage(label, "ja-JP");
         request();
       }
     });
@@ -341,8 +342,8 @@ int UtcDaliAsyncTextLanguageMeasurementReentryP(void)
     capture.Deliver(first);
     auto second = capture.Take();
     DALI_TEST_CHECK(second && second->GetId() != first->GetId());
-    label.SetLanguage("JA_jp.UTF-8");
-    label.SetLanguage("ja--JP");
+    DevelActor::SetLanguage(label, "JA_jp.UTF-8");
+    DevelActor::SetLanguage(label, "ja--JP");
     capture.Process(second);
     capture.Deliver(second);
     DALI_TEST_EQUALS(completed, 2u, TEST_LOCATION);
@@ -396,11 +397,11 @@ int UtcDaliAsyncTextLanguageCancelsWaitingMeasurementP(void)
   ConnectionTracker tracker;
   label.AsyncHeightForWidthComputedSignal().Connect(&tracker, [&](Ui::View, float, float)
   { ++completed; });
-  label.SetLanguage("ko-KR");
+  DevelActor::SetLanguage(label, "ko-KR");
   label.RequestAsyncHeightForWidth(120.0f);
   auto stale = capture.Take();
   DALI_TEST_CHECK(stale && !stale->IsReady());
-  label.SetLanguage("ja-JP");
+  DevelActor::SetLanguage(label, "ja-JP");
   label.RequestAsyncHeightForWidth(120.0f);
   auto latest = capture.Take();
   for(auto& task : blockers)
@@ -444,7 +445,7 @@ int UtcDaliAsyncTextLanguageTransitionMatrixP(void)
         label.SetLayoutDirectionMode(UiText::LayoutDirectionMode::LOCALE);
         label.SetRequestedWidth(220.0f);
         label.SetRequestedHeight(80.0f);
-        label.SetLanguage(transition == 2u ? "" : "ko-KR");
+        DevelActor::SetLanguage(label, transition == 2u ? "" : "ko-KR");
         application.GetScene().Add(label);
         auto& signal = type == 0u ? label.AsyncRenderFinishedSignal() : type == 1u ? label.AsyncNaturalSizeComputedSignal()
                                                                                    : label.AsyncHeightForWidthComputedSignal();
@@ -474,17 +475,17 @@ int UtcDaliAsyncTextLanguageTransitionMatrixP(void)
         switch(transition)
         {
           case 0u:
-            label.SetLanguage("ja-JP");
+            DevelActor::SetLanguage(label, "ja-JP");
             break;
           case 1u:
-            label.SetLanguage("ja-JP");
-            label.SetLanguage("ko-KR");
+            DevelActor::SetLanguage(label, "ja-JP");
+            DevelActor::SetLanguage(label, "ko-KR");
             break;
           case 2u:
-            label.SetLanguage("ko-KR");
+            DevelActor::SetLanguage(label, "ko-KR");
             break;
           case 3u:
-            label.SetLanguage("");
+            DevelActor::SetLanguage(label, "");
             break;
           case 4u:
             label.SetAsyncRendering(false);
@@ -494,10 +495,10 @@ int UtcDaliAsyncTextLanguageTransitionMatrixP(void)
             label.SetLayoutDirectionMode(UiText::LayoutDirectionMode::INHERIT);
             break;
           case 6u:
-            label.SetLanguage("KO_kr.UTF-8");
+            DevelActor::SetLanguage(label, "KO_kr.UTF-8");
             break;
           case 7u:
-            label.SetLanguage("ko--KR");
+            DevelActor::SetLanguage(label, "ko--KR");
             break;
         }
         Ui::Internal::TextLoadingTaskPtr latest;
@@ -560,7 +561,7 @@ int UtcDaliAsyncTextSystemLocaleFinalResultP(void)
         if(transition == 3u)
         {
           // Explicit and SystemDefault initially resolve to the same language.
-          label.SetLanguage("ko-KR");
+          DevelActor::SetLanguage(label, "ko-KR");
         }
         unsigned          completed = 0u;
         Size              published;
@@ -639,7 +640,7 @@ int UtcDaliAsyncTextSystemLocaleFinalResultP(void)
         application.GetScene().Add(control);
         if(transition == 3u)
         {
-          control.SetLanguage("ko-KR");
+          DevelActor::SetLanguage(control, "ko-KR");
         }
         request(control);
         auto reference = capture.Take();
@@ -852,7 +853,7 @@ int UtcDaliAsyncTextActorLanguageCaptureUsesAppliedLanguageP(void)
     {
       application.GetScene().Add(parent);
     }
-    parent.SetLanguage("ar_SA"); // Same effective source change is intentionally unobserved.
+    DevelActor::SetLanguage(parent, "ar_SA"); // Same effective source change is intentionally unobserved.
     auto request = [&]()
     {
       switch(type)
@@ -898,7 +899,7 @@ int UtcDaliAsyncTextActorLanguageCaptureUsesAppliedLanguageP(void)
     DALI_TEST_EQUALS(explicitRequest->mParameters.padding.start, 7.0f, TEST_LOCATION);
     DALI_TEST_EQUALS(explicitRequest->mParameters.padding.end, 21.0f, TEST_LOCATION);
     DALI_TEST_EQUALS(label.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
     DALI_TEST_EQUALS(explicitRequest->mParameters.language, std::string("ar-sa"), TEST_LOCATION);
     capture.Process(explicitRequest);
@@ -917,7 +918,7 @@ int UtcDaliAsyncTextInheritedLanguageDirectionP(void)
     for(unsigned type = 0u; type < 3u; ++type)
     {
       auto parent = Actor::New();
-      parent.SetLanguage("ar_SA");
+      DevelActor::SetLanguage(parent, "ar_SA");
       parent.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
       auto  label = Ui::Label::New("Inherited direction snapshot");
       auto& impl  = static_cast<Ui::Integration::LabelImpl&>(label.GetImplementation());
@@ -959,7 +960,7 @@ int UtcDaliAsyncTextInheritedLanguageDirectionP(void)
       auto first = request();
       check(first, "ar-sa", mode == UiText::LayoutDirectionMode::LOCALE ? LayoutDirection::RIGHT_TO_LEFT : LayoutDirection::LEFT_TO_RIGHT);
       // A waiting request owns its previous language/direction after the event.
-      parent.SetLanguage("ja_JP");
+      DevelActor::SetLanguage(parent, "ja_JP");
       capture.Process(first);
       capture.Deliver(first);
       DALI_TEST_EQUALS(completed, 0u, TEST_LOCATION);
@@ -974,8 +975,8 @@ int UtcDaliAsyncTextInheritedLanguageDirectionP(void)
       DALI_TEST_EQUALS(completed, measurementUnaffected ? 1u : 0u, TEST_LOCATION);
       latest = request();
       check(latest, "ja-jp", mode == UiText::LayoutDirectionMode::LOCALE ? LayoutDirection::LEFT_TO_RIGHT : LayoutDirection::RIGHT_TO_LEFT);
-      parent.SetLanguage("JA_jp.UTF-8");
-      parent.SetLanguage("invalid value");
+      DevelActor::SetLanguage(parent, "JA_jp.UTF-8");
+      DevelActor::SetLanguage(parent, "invalid value");
       capture.Process(latest);
       capture.Deliver(latest);
       DALI_TEST_EQUALS(completed, measurementUnaffected ? 2u : 1u, TEST_LOCATION);
@@ -991,7 +992,7 @@ int UtcDaliAsyncTextPaddingDirectionPublicationP(void)
   UiTestApplication   application;
   LanguageTaskCapture capture;
   auto                label = Ui::Label::New("abc אבג مرحبا");
-  label.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(label, "ar-SA");
   label.SetLayoutDirectionMode(UiText::LayoutDirectionMode::LOCALE);
   label.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
   label.SetPadding(10.0f, 30.0f, 5.0f, 7.0f);
@@ -1021,7 +1022,7 @@ int UtcDaliAsyncTextPaddingDirectionPublicationP(void)
   DALI_TEST_EQUALS(second->mParameters.padding.end, 10.0f, TEST_LOCATION);
   DALI_TEST_EQUALS(second->mParameters.layoutDirection, LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
   // Changing language must cancel old content without changing the inset origin.
-  label.SetLanguage("en-US");
+  DevelActor::SetLanguage(label, "en-US");
   capture.Process(second);
   capture.Deliver(second);
   DALI_TEST_EQUALS(completed, 0u, TEST_LOCATION);

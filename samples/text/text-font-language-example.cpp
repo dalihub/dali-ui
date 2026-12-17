@@ -15,6 +15,7 @@
  */
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/adaptor-framework/application.h>
 #include <array>
 #include <cstddef>
@@ -67,7 +68,7 @@ private:
     // This row inherits from the window unless it has an explicit locale.
     if(*language)
     {
-      row.SetLanguage(language);
+      DevelActor::SetLanguage(row, language);
     }
     auto caption = AddLabel(row, *language ? language : "System", 16.0f);
     caption.SetRequestedWidth(128.0f);
@@ -120,9 +121,9 @@ private:
       u8"б в г д ж з и й",
       u8"к л п т ц ш щ ю"};
     constexpr std::array<const char*, 6> CJK_LANGUAGES{
-      Actor::INHERIT_LANGUAGE, "ko_KR.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8", "zh_HK.UTF-8", "zh_TW.UTF-8"};
+      DevelActor::INHERIT_LANGUAGE, "ko_KR.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8", "zh_HK.UTF-8", "zh_TW.UTF-8"};
     constexpr std::array<const char*, 6> CYRILLIC_LANGUAGES{
-      Actor::INHERIT_LANGUAGE, "ru_RU.UTF-8", "uk_UA.UTF-8", "bg_BG.UTF-8", "sr_RS.UTF-8", "mk_MK.UTF-8"};
+      DevelActor::INHERIT_LANGUAGE, "ru_RU.UTF-8", "uk_UA.UTF-8", "bg_BG.UTF-8", "sr_RS.UTF-8", "mk_MK.UTF-8"};
     for(std::size_t i = 0u; i < CJK_LANGUAGES.size(); ++i)
     {
       auto row = AddStack(comparisons, StackOrientation::HORIZONTAL);
