@@ -94,13 +94,14 @@ public:
   Scene3D::ModelNode3D GetModelRoot() const;
 
   /**
-   * @brief Sets the diffuse and specular Image-Based Lighting (IBL) textures on this model and forwards to mModelRoot.
+   * @brief Sets the Image-Based Lighting (IBL) textures and intensity on this model and forwards them to mModelRoot.
    *
    * @param[in] diffuse Diffuse irradiance cubemap texture
    * @param[in] specular Specular pre-filtered cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   * @param[in] scaleFactor IBL intensity scale factor
    */
-  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor);
 
   /**
    * @copydoc Internal::View3D::OnInitialize()
@@ -180,6 +181,7 @@ private:
   Dali::Texture                             mDiffuseIblTexture{};
   Dali::Texture                             mSpecularIblTexture{};
   uint32_t                                  mSpecularIblMipmapLevels{1u};
+  float                                     mIblScaleFactor{1.0f};
   bool                                      mHasIbl{false};
 };
 
