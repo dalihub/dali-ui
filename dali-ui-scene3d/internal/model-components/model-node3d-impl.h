@@ -72,13 +72,14 @@ public:
   void SetShaderManager(ShaderManagerPtr shaderManager);
 
   /**
-   * @brief Propagates IBL textures and specular mipmap level count to this node's primitives and child ModelNode3D nodes.
+   * @brief Propagates IBL textures, mipmap levels, and intensity to this node's primitives and child ModelNode3D nodes.
    *
    * @param[in] diffuse Diffuse irradiance cubemap texture
    * @param[in] specular Specular pre-filtered cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   * @param[in] scaleFactor IBL intensity scale factor
    */
-  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor);
 
   /**
    * @copydoc Internal::View3D::OnInitialize()
@@ -123,6 +124,7 @@ private:
   Dali::Texture                          mDiffuseIblTexture{};
   Dali::Texture                          mSpecularIblTexture{};
   uint32_t                               mSpecularIblMipmapLevels{1u};
+  float                                  mIblScaleFactor{1.0f};
   bool                                   mHasIbl{false};
 };
 

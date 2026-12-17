@@ -57,12 +57,12 @@ void utc_dali_scene_view_cleanup(void)
 
 namespace
 {
-constexpr const char* TRIANGLE_GLB_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
-constexpr const char* CUBEMAP_4X3_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
-constexpr const char* CUBEMAP_6X1_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
-constexpr const char* CUBEMAP_3X4_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
-constexpr const char* CUBEMAP_1X6_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
-constexpr const char* EQUIRECT_2X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
+constexpr const char* TRIANGLE_GLB_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/minimal-triangle.glb";
+constexpr const char* CUBEMAP_4X3_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-4x3.webp";
+constexpr const char* CUBEMAP_6X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-6x1.webp";
+constexpr const char* CUBEMAP_3X4_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-3x4.webp";
+constexpr const char* CUBEMAP_1X6_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-cubemap-1x6.webp";
+constexpr const char* EQUIRECT_2X1_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
 
 CameraActor GetUnderlyingCamera(Camera3D camera)
 {
@@ -103,6 +103,16 @@ float GetRendererMaxLod(Renderer renderer)
     return -1.0f;
   }
   return renderer.GetProperty<float>(index);
+}
+
+float GetRendererIblIntensity(Renderer renderer)
+{
+  if(!renderer)
+  {
+    return -1.0f;
+  }
+  const Property::Index index = renderer.GetPropertyIndex("uIblIntensity");
+  return (index != Property::INVALID_INDEX) ? renderer.GetProperty<float>(index) : -1.0f;
 }
 
 Texture GetIblDiffuseTexture(Renderer renderer)
@@ -541,6 +551,69 @@ int UtcDaliSceneViewSetImageBasedLightSourceOnSceneP(void)
 
   // Applying IBL must not re-emit Model3D::ResourceReadySignal.
   DALI_TEST_EQUALS(readyCount, 1, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetImageBasedLightSourceScaleFactorP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 1.0f, 0.001f, TEST_LOCATION);
+  application.GetWindow().Add(sceneView);
+
+  Model3D model = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(model);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, model));
+
+  Renderer renderer = FindFirstRenderer(model);
+  DALI_TEST_CHECK(renderer);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 1.0f, 0.001f, TEST_LOCATION);
+
+  sceneView.SetImageBasedLightScaleFactor(0.25f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 0.25f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.25f, 0.001f, TEST_LOCATION);
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 0.25f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.25f, 0.001f, TEST_LOCATION);
+
+  Texture diffuseTexture  = GetIblDiffuseTexture(renderer);
+  Texture specularTexture = GetIblSpecularTexture(renderer);
+  sceneView.SetImageBasedLightScaleFactor(0.6f);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.6f, 0.001f, TEST_LOCATION);
+  DALI_TEST_CHECK(GetIblDiffuseTexture(renderer) == diffuseTexture);
+  DALI_TEST_CHECK(GetIblSpecularTexture(renderer) == specularTexture);
+
+  Model3D laterModel = Model3D::New(TRIANGLE_GLB_URL);
+  sceneView.AddView3D(laterModel);
+  DALI_TEST_CHECK(PumpUntilModelReady(application, laterModel));
+  Renderer laterRenderer = FindFirstRenderer(laterModel);
+  DALI_TEST_CHECK(laterRenderer);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(laterRenderer), 0.6f, 0.001f, TEST_LOCATION);
+
+  sceneView.SetImageBasedLightSource("", "");
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 0.6f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.6f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(laterRenderer), 0.6f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
+
+  sceneView.SetImageBasedLightScaleFactor(0.4f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 0.4f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.4f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(laterRenderer), 0.4f, 0.001f, TEST_LOCATION);
+
+  sceneView.SetImageBasedLightScaleFactor(0.0f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 0.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.0f, 0.001f, TEST_LOCATION);
+  sceneView.SetImageBasedLightScaleFactor(1.0f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 1.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 1.0f, 0.001f, TEST_LOCATION);
+  sceneView.SetImageBasedLightScaleFactor(1.5f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), 1.5f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 1.5f, 0.001f, TEST_LOCATION);
+  sceneView.SetImageBasedLightScaleFactor(-0.5f);
+  DALI_TEST_EQUALS(sceneView.GetImageBasedLightScaleFactor(), -0.5f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), -0.5f, 0.001f, TEST_LOCATION);
   END_TEST;
 }
 

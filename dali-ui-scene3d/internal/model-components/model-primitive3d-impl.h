@@ -106,13 +106,14 @@ public:
   void SetMeshAttributes(bool hasNormals, bool hasTexCoords, bool hasTangents);
 
   /**
-   * @brief Updates the diffuse and specular IBL cubemap textures bound to this primitive's renderer without recompiling shaders.
+   * @brief Updates the IBL cubemap textures and intensity on this primitive's renderer without recompiling shaders.
    *
    * @param[in] diffuse Diffuse irradiance cubemap texture
    * @param[in] specular Specular pre-filtered cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   * @param[in] scaleFactor IBL intensity scale factor
    */
-  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels);
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor);
 
   /**
    * @brief Registers an observer to be notified when this primitive's Renderer changes.
@@ -178,6 +179,7 @@ private:
   Dali::Texture                              mDiffuseIblTexture{};
   Dali::Texture                              mSpecularIblTexture{};
   uint32_t                                   mSpecularIblMipmapLevels{1u};
+  float                                      mIblScaleFactor{1.0f};
   uint32_t                                   mIblBaseSlot{0u};
 };
 

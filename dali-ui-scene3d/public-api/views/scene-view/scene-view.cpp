@@ -78,6 +78,16 @@ void SceneView::SetImageBasedLightSource(const Dali::String& diffuseUrl, const D
   GetImpl(*this).SetImageBasedLightSource(diffuseUrl, specularUrl);
 }
 
+void SceneView::SetImageBasedLightScaleFactor(float scaleFactor)
+{
+  GetImpl(*this).SetImageBasedLightScaleFactor(scaleFactor);
+}
+
+float SceneView::GetImageBasedLightScaleFactor() const
+{
+  return GetImpl(*this).GetImageBasedLightScaleFactor();
+}
+
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   return GetImpl(*this).SetCamera(camera);

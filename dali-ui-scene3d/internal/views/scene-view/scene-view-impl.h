@@ -83,6 +83,11 @@ public:
   void SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl);
 
   /**
+   * @copydoc Scene3D::SceneView::SetImageBasedLightScaleFactor()
+   */
+  void SetImageBasedLightScaleFactor(float scaleFactor);
+
+  /**
    * @brief Returns the active diffuse IBL cubemap texture, or the default white fallback cubemap.
    *
    * @return Effective diffuse cubemap Texture handle
@@ -102,6 +107,11 @@ public:
    * @return Effective specular mipmap level count
    */
   uint32_t GetEffectiveSpecularIblMipmapLevels() const;
+
+  /**
+   * @copydoc Scene3D::SceneView::GetImageBasedLightScaleFactor()
+   */
+  float GetImageBasedLightScaleFactor() const;
 
   /**
    * @copydoc Scene3D::SceneView::SetCamera()
@@ -315,7 +325,7 @@ private:
   void OnIblSpecularLoadFinished(Dali::AsyncTaskPtr task);
 
   /**
-   * @brief Propagates the current effective IBL textures to all descendant Model3D views under mRootLayer.
+   * @brief Propagates the current effective IBL textures and intensity to all descendant Model3D views under mRootLayer.
    */
   void PropagateIblToScene();
 
@@ -326,8 +336,9 @@ private:
    * @param[in] diffuse Diffuse IBL cubemap texture
    * @param[in] specular Specular IBL cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
+   * @param[in] scaleFactor IBL intensity scale factor
    */
-  void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels);
+  void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float scaleFactor);
 
 private: // Implementation of Processor
   /**
@@ -382,6 +393,7 @@ private: // Implementation of Processor
   Dali::Texture             mDiffuseIblTexture;
   Dali::Texture             mSpecularIblTexture;
   uint32_t                  mSpecularIblMipmapLevels{1u};
+  float                     mIblScaleFactor{1.0f};
   EnvironmentMapLoadTaskPtr mIblDiffuseLoadTask;
   EnvironmentMapLoadTaskPtr mIblSpecularLoadTask;
   bool                      mIblLoadPending{false};
