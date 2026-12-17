@@ -40,6 +40,11 @@ View3D::View3D(Dali::Internal::CustomActor* impl)
 {
 }
 
+View3D View3D::New()
+{
+  return Internal::View3D::New();
+}
+
 View3D View3D::DownCast(BaseHandle handle)
 {
   return DownCast<View3D, Internal::View3D>(handle);

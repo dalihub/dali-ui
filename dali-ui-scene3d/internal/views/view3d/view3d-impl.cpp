@@ -21,6 +21,7 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/object/type-registry-helper.h>
+#include <dali/public-api/common/intrusive-ptr.h>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
@@ -31,12 +32,20 @@ namespace
 {
 BaseHandle CreateView3D()
 {
-  return {};
+  return Scene3D::View3D::New();
 }
 
 DALI_TYPE_REGISTRATION_BEGIN(Scene3D::View3D, Dali::CustomActor, CreateView3D);
 DALI_TYPE_REGISTRATION_END()
 } // namespace
+
+Scene3D::View3D View3D::New()
+{
+  Dali::IntrusivePtr<View3D> impl(new View3D());
+  Scene3D::View3D            handle(*impl);
+  impl->Initialize();
+  return handle;
+}
 
 void View3D::Initialize()
 {

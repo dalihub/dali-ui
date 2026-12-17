@@ -47,6 +47,14 @@ class DALI_UI_SCENE3D_API View3D : public Dali::CustomActor
 {
 public: // Creation & Destruction
   /**
+   * @brief Creates an initialized View3D that can contain other View3D objects.
+   *
+   * @SINCE_3_0.6
+   * @return A handle to a newly allocated View3D
+   */
+  static View3D New();
+
+  /**
    * @brief Creates an uninitialized View3D handle.
    *
    * Calling member functions with an uninitialized handle is not allowed.
