@@ -175,6 +175,76 @@ void SetSubtitleLanguages(Ui::WebView view, const Dali::String& languages)
 {
   GetImpl(view).SetSubtitleLanguages(languages);
 }
+
+DownloadableFontDescriptorReceivedSignalType& DownloadableFontDescriptorReceivedSignal(Ui::WebView view)
+{
+  return GetImpl(view).DownloadableFontDescriptorReceivedSignal();
+}
+
+ParentalRatingCheckRequestedSignalType& ParentalRatingCheckRequestedSignal(Ui::WebView view)
+{
+  return GetImpl(view).ParentalRatingCheckRequestedSignal();
+}
+
+void SetParentalRatingCheckResult(Ui::WebView view, const Dali::String& mediaUrl, bool passed)
+{
+  GetImpl(view).SetParentalRatingCheckResult(mediaUrl, passed);
+}
+
+void SetBroadcastDecoder(Ui::WebView view, WebHardwareDecoder decoder)
+{
+  GetImpl(view).SetBroadcastDecoder(decoder);
+}
+
+WebHardwareDecoderCapability GetHardwareDecoderCapability(Ui::WebView view)
+{
+  return GetImpl(view).GetHardwareDecoderCapability();
+}
+
+void ReleaseMediaPlayers(Ui::WebView view)
+{
+  GetImpl(view).ReleaseMediaPlayers();
+}
+
+void SetNextMediaForMediaSwitch(Ui::WebView view, int32_t mediaId)
+{
+  GetImpl(view).SetNextMediaForMediaSwitch(mediaId);
+}
+
+void PlayMedia(Ui::WebView view, int32_t mediaId)
+{
+  GetImpl(view).PlayMedia(mediaId);
+}
+
+void PauseMedia(Ui::WebView view, int32_t mediaId)
+{
+  GetImpl(view).PauseMedia(mediaId);
+}
+
+void SetMediaVisibility(Ui::WebView view, int32_t mediaId, bool visible)
+{
+  GetImpl(view).SetMediaVisibility(mediaId, visible);
+}
+
+void SetMediaGeometry(Ui::WebView view, const Dali::Rect<int32_t>& geometry)
+{
+  GetImpl(view).SetMediaGeometry(geometry);
+}
+
+double GetMediaCurrentTime(Ui::WebView view)
+{
+  return GetImpl(view).GetMediaCurrentTime();
+}
+
+bool SetActiveDrmSystem(Ui::WebView view, const Dali::String& drmSystemId)
+{
+  return GetImpl(view).SetActiveDrmSystem(drmSystemId);
+}
+
+bool SetMediaTranslatedUrl(Ui::WebView view, const Dali::String& url)
+{
+  return GetImpl(view).SetMediaTranslatedUrl(url);
+}
 } // namespace WebView
 } // namespace Extension
 } // namespace Ui

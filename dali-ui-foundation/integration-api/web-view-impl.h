@@ -550,26 +550,40 @@ public: // Signal emission helpers (called by WebView to emit signals)
   void                                              SetAtkUsageAllowed(bool allowed);
   Dali::Devel::Accessibility::Address               GetWebAccessibilityAddress();
 
-  void                                                          SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                          SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                          SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                          SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                          SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                          SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  Ui::Extension::WebView::AudioTracksChangedSignalType&         AudioTracksChangedSignal();
-  Ui::Extension::WebView::DrmInitDataReceivedSignalType&        DrmInitDataReceivedSignal();
-  void                                                          SetDrmInitCompletedCallback(Ui::Extension::WebView::DrmInitCompletedCallback callback);
-  Ui::Extension::WebView::DrmErrorSignalType&                   DrmErrorSignal();
-  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType& MediaPlayerMessageReceivedSignal();
-  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType&    SubtitlePlaybackStartedSignal();
-  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType&     SubtitlePlaybackPausedSignal();
-  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType&    SubtitlePlaybackResumedSignal();
-  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType&    SubtitlePlaybackStoppedSignal();
-  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType&  SubtitleVisibilityChangedSignal();
-  Ui::Extension::WebView::SubtitleSeekStartedSignalType&        SubtitleSeekStartedSignal();
-  Ui::Extension::WebView::SubtitleSeekCompletedSignalType&      SubtitleSeekCompletedSignal();
-  Ui::Extension::WebView::SubtitleDataReceivedSignalType&       SubtitleDataReceivedSignal();
-  void                                                          SetSubtitleLanguages(const Dali::String& languages);
+  void                                                                  SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  Ui::Extension::WebView::AudioTracksChangedSignalType&                 AudioTracksChangedSignal();
+  Ui::Extension::WebView::DrmInitDataReceivedSignalType&                DrmInitDataReceivedSignal();
+  void                                                                  SetDrmInitCompletedCallback(Ui::Extension::WebView::DrmInitCompletedCallback callback);
+  Ui::Extension::WebView::DrmErrorSignalType&                           DrmErrorSignal();
+  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType&         MediaPlayerMessageReceivedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType&            SubtitlePlaybackStartedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType&             SubtitlePlaybackPausedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType&            SubtitlePlaybackResumedSignal();
+  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType&            SubtitlePlaybackStoppedSignal();
+  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType&          SubtitleVisibilityChangedSignal();
+  Ui::Extension::WebView::SubtitleSeekStartedSignalType&                SubtitleSeekStartedSignal();
+  Ui::Extension::WebView::SubtitleSeekCompletedSignalType&              SubtitleSeekCompletedSignal();
+  Ui::Extension::WebView::SubtitleDataReceivedSignalType&               SubtitleDataReceivedSignal();
+  void                                                                  SetSubtitleLanguages(const Dali::String& languages);
+  Ui::Extension::WebView::DownloadableFontDescriptorReceivedSignalType& DownloadableFontDescriptorReceivedSignal();
+  Ui::Extension::WebView::ParentalRatingCheckRequestedSignalType&       ParentalRatingCheckRequestedSignal();
+  void                                                                  SetParentalRatingCheckResult(const Dali::String& mediaUrl, bool passed);
+  void                                                                  SetBroadcastDecoder(Ui::Extension::WebHardwareDecoder decoder);
+  Ui::Extension::WebHardwareDecoderCapability                           GetHardwareDecoderCapability();
+  void                                                                  ReleaseMediaPlayers();
+  void                                                                  SetNextMediaForMediaSwitch(int32_t mediaId);
+  void                                                                  PlayMedia(int32_t mediaId);
+  void                                                                  PauseMedia(int32_t mediaId);
+  void                                                                  SetMediaVisibility(int32_t mediaId, bool visible);
+  void                                                                  SetMediaGeometry(const Dali::Rect<int32_t>& geometry);
+  double                                                                GetMediaCurrentTime();
+  bool                                                                  SetActiveDrmSystem(const Dali::String& drmSystemId);
+  bool                                                                  SetMediaTranslatedUrl(const Dali::String& url);
 
   /// @brief Emits the PageLoadErrorSignal
   void EmitPageLoadError(const WebViewPageLoadError& error);
@@ -688,6 +702,12 @@ private:
    * @param[in] info The playback information that is valid only during this call
    */
   void InvokeMediaPlaybackCallback(std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback> callback, Dali::WebEngineMediaPlaybackInfo& info);
+
+  /**
+   * @brief Returns the browser media interface of the web engine plugin.
+   * @return The browser media interface, or nullptr if the web engine is unavailable or does not support it
+   */
+  Dali::WebEngineBrowserMediaView* GetBrowserMediaView();
 
 private: // Internal rendering callbacks
   /**
@@ -831,25 +851,27 @@ private:                                 // Data — Engine
   Ui::Extension::WebView::ImeOpenedSignalType                              mImeOpenedSignal;
   Ui::Extension::WebView::ImeClosedSignalType                              mImeClosedSignal;
 
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackLoadCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackVideoReadyCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackReadyCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackStartCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackFinishCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>    mMediaPlaybackStopCallback;
-  std::shared_ptr<Ui::Extension::WebView::DrmInitCompletedCallback> mDrmInitCompletedCallback;
-  Ui::Extension::WebView::AudioTracksChangedSignalType              mAudioTracksChangedSignal;
-  Ui::Extension::WebView::DrmInitDataReceivedSignalType             mDrmInitDataReceivedSignal;
-  Ui::Extension::WebView::DrmErrorSignalType                        mDrmErrorSignal;
-  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType      mMediaPlayerMessageReceivedSignal;
-  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType         mSubtitlePlaybackStartedSignal;
-  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType          mSubtitlePlaybackPausedSignal;
-  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType         mSubtitlePlaybackResumedSignal;
-  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType         mSubtitlePlaybackStoppedSignal;
-  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType       mSubtitleVisibilityChangedSignal;
-  Ui::Extension::WebView::SubtitleSeekStartedSignalType             mSubtitleSeekStartedSignal;
-  Ui::Extension::WebView::SubtitleSeekCompletedSignalType           mSubtitleSeekCompletedSignal;
-  Ui::Extension::WebView::SubtitleDataReceivedSignalType            mSubtitleDataReceivedSignal;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackLoadCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackVideoReadyCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackReadyCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStartCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackFinishCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStopCallback;
+  std::shared_ptr<Ui::Extension::WebView::DrmInitCompletedCallback>    mDrmInitCompletedCallback;
+  Ui::Extension::WebView::AudioTracksChangedSignalType                 mAudioTracksChangedSignal;
+  Ui::Extension::WebView::DrmInitDataReceivedSignalType                mDrmInitDataReceivedSignal;
+  Ui::Extension::WebView::DrmErrorSignalType                           mDrmErrorSignal;
+  Ui::Extension::WebView::MediaPlayerMessageReceivedSignalType         mMediaPlayerMessageReceivedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackStartedSignalType            mSubtitlePlaybackStartedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackPausedSignalType             mSubtitlePlaybackPausedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackResumedSignalType            mSubtitlePlaybackResumedSignal;
+  Ui::Extension::WebView::SubtitlePlaybackStoppedSignalType            mSubtitlePlaybackStoppedSignal;
+  Ui::Extension::WebView::SubtitleVisibilityChangedSignalType          mSubtitleVisibilityChangedSignal;
+  Ui::Extension::WebView::SubtitleSeekStartedSignalType                mSubtitleSeekStartedSignal;
+  Ui::Extension::WebView::SubtitleSeekCompletedSignalType              mSubtitleSeekCompletedSignal;
+  Ui::Extension::WebView::SubtitleDataReceivedSignalType               mSubtitleDataReceivedSignal;
+  Ui::Extension::WebView::DownloadableFontDescriptorReceivedSignalType mDownloadableFontDescriptorReceivedSignal;
+  Ui::Extension::WebView::ParentalRatingCheckRequestedSignalType       mParentalRatingCheckRequestedSignal;
 
 public:
   Ui::WebView::ConsoleMessageReceivedSignalType mConsoleMessageReceivedSignal;

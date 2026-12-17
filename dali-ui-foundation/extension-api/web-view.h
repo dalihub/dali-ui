@@ -19,14 +19,18 @@
 
 #include <dali-ui-foundation/extension-api/web-audio-tracks-info.h>
 #include <dali-ui-foundation/extension-api/web-certificate-policy-decision.h>
+#include <dali-ui-foundation/extension-api/web-downloadable-font-descriptor.h>
 #include <dali-ui-foundation/extension-api/web-drm-error.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-complete-info.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-data.h>
+#include <dali-ui-foundation/extension-api/web-hardware-decoder.h>
 #include <dali-ui-foundation/extension-api/web-media-playback-info.h>
+#include <dali-ui-foundation/extension-api/web-parental-rating-info.h>
 #include <dali-ui-foundation/extension-api/web-subtitle-data.h>
 #include <dali-ui-foundation/extension-api/web-subtitle-track-info.h>
 #include <dali-ui-foundation/public-api/views/web/web-view.h>
 #include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/math/rect.h>
 #include <dali/public-api/signals/callback.h>
 #include <dali/public-api/signals/dali-signal.h>
 #include <cstdint>
@@ -586,6 +590,185 @@ DALI_UI_API SubtitleDataReceivedSignalType& SubtitleDataReceivedSignal(Ui::WebVi
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void SetSubtitleLanguages(Ui::WebView view, const Dali::String& languages);
+
+/**
+ * @brief Signal emitted when a media player finds a DVB font download descriptor in a DASH MPD.
+ * @SINCE_3_0.6
+ * @supported TIZEN_CHROMIUM
+ */
+using DownloadableFontDescriptorReceivedSignalType = Dali::Signal<void(Ui::WebView, const WebDownloadableFontDescriptor&)>;
+
+/**
+ * @brief Returns the signal emitted when a media player finds a DVB font download descriptor in a DASH MPD.
+ *
+ * The signal supplies the originating view and the font download descriptor.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @return The downloadable font descriptor received signal
+ * @pre The web view is initialized.
+ * @note The web engine does not download the font. The application downloads and uses the font.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API DownloadableFontDescriptorReceivedSignalType& DownloadableFontDescriptorReceivedSignal(Ui::WebView view);
+
+/**
+ * @brief Signal emitted when a media player requests a parental rating check.
+ * @SINCE_3_0.6
+ * @supported TIZEN_CHROMIUM
+ */
+using ParentalRatingCheckRequestedSignalType = Dali::Signal<void(Ui::WebView, const WebParentalRatingInfo&)>;
+
+/**
+ * @brief Returns the signal emitted when a media player finds parental rating information in the stream.
+ *
+ * The signal supplies the originating view and the parental rating information.
+ * The media player stops playback and waits until SetParentalRatingCheckResult() is called
+ * with WebParentalRatingInfo::GetMediaUrl() and the result.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @return The parental rating check requested signal
+ * @pre The web view is initialized.
+ * @note The result can be set after the signal handler returns, for example after the user enters a PIN.
+ * @see SetParentalRatingCheckResult()
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API ParentalRatingCheckRequestedSignalType& ParentalRatingCheckRequestedSignal(Ui::WebView view);
+
+/**
+ * @brief Sets the result of a parental rating check requested through ParentalRatingCheckRequestedSignal().
+ *
+ * If the check is passed, playback of the media resumes. Otherwise, a playback error occurs for the media.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] mediaUrl The media URL of the request, as returned by WebParentalRatingInfo::GetMediaUrl()
+ * @param[in] passed True if the check is passed, false otherwise
+ * @pre The web view is initialized.
+ * @note Set the result only once for each request.
+ * @note The result applies to every media in the view whose source URL is mediaUrl.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetParentalRatingCheckResult(Ui::WebView view, const Dali::String& mediaUrl, bool passed);
+
+/**
+ * @brief Informs the web engine of the hardware decoder used by the broadcast for dual decoding.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] decoder The hardware decoder used by the broadcast, or WebHardwareDecoder::NONE if the broadcast does not use one
+ * @pre The web view is initialized.
+ * @note The media played in this web view is assigned a hardware decoder other than the specified one.
+ * This applies to the media that prepares playback after this call.
+ * @note Hardware decoders are shared by the whole device, so the assignment may also affect media in other web views.
+ * @see GetHardwareDecoderCapability()
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetBroadcastDecoder(Ui::WebView view, WebHardwareDecoder decoder);
+
+/**
+ * @brief Returns the hardware video decoder configuration of the device.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @return The hardware decoder configuration
+ * @pre The web view is initialized.
+ * @note The value is for the whole device. It is the same for every web view and does not change at runtime.
+ * @note WebHardwareDecoderCapability::UNKNOWN is returned if the decoder configuration of the device is unknown.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API WebHardwareDecoderCapability GetHardwareDecoderCapability(Ui::WebView view);
+
+/**
+ * @brief Releases all media players used to play the media in the page of this web view.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @pre The web view is initialized.
+ * @note The media in the page and their media IDs are kept. Only the media players used for playback are released.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void ReleaseMediaPlayers(Ui::WebView view);
+
+/**
+ * @brief Sets the media to switch to at the next media switch.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetNextMediaForMediaSwitch(Ui::WebView view, int32_t mediaId);
+
+/**
+ * @brief Starts playback of the specified media.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void PlayMedia(Ui::WebView view, int32_t mediaId);
+
+/**
+ * @brief Pauses playback of the specified media.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void PauseMedia(Ui::WebView view, int32_t mediaId);
+
+/**
+ * @brief Shows or hides the video of the specified media.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
+ * @param[in] visible True to show the video, false to hide it
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetMediaVisibility(Ui::WebView view, int32_t mediaId, bool visible);
+
+/**
+ * @brief Sets the video output area of the media used for media switch.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] geometry The video output area (x, y, width, height) in pixels
+ * @pre The web view is initialized.
+ * @note The area applies to all media used for media switch, not to a specific media.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API void SetMediaGeometry(Ui::WebView view, const Dali::Rect<int32_t>& geometry);
+
+/**
+ * @brief Returns the current playback time of the media in the view.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @return The current media time in seconds
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API double GetMediaCurrentTime(Ui::WebView view);
+
+/**
+ * @brief Sets the active DRM system.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] drmSystemId The ID of the DRM system to activate
+ * @return True on success, false otherwise
+ * @pre The web view is initialized.
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool SetActiveDrmSystem(Ui::WebView view, const Dali::String& drmSystemId);
+
+/**
+ * @brief Delivers the URL to play to the media in this web view that waits for a translated URL.
+ * @SINCE_3_0.6
+ * @param[in] view The web view
+ * @param[in] url The translated URL to play
+ * @return True on success, false otherwise
+ * @pre The web view is initialized.
+ * @note To set the translated URL when the media starts loading, use WebMediaPlaybackInfo::SetTranslatedUrl().
+ * @supported TIZEN_CHROMIUM
+ */
+DALI_UI_API bool SetMediaTranslatedUrl(Ui::WebView view, const Dali::String& url);
 
 } // namespace WebView
 } // namespace Extension

@@ -3929,3 +3929,273 @@ int UtcDaliWebViewBrowserMediaUnsupportedN(void)
   DALI_TEST_EQUALS(media.subtitleLanguagesCalls, 0, TEST_LOCATION);
   END_TEST;
 }
+
+int UtcDaliWebViewDownloadableFontDescriptorReceivedSignalP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  Dali::Ui::Extension::WebDownloadableFontDescriptor received;
+  int count = 0;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::DownloadableFontDescriptorReceivedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebDownloadableFontDescriptor& descriptor)
+  {
+    DALI_TEST_CHECK(source == view);
+    received = descriptor;
+    ++count;
+  });
+
+  Dali::WebEngineDownloadableFontDescriptor descriptor;
+  descriptor.schemeIdUri = "urn:dvb:dash:fontdownload:2014";
+  descriptor.value = "1";
+  descriptor.data = "url=http://media/font.woff;family=Tiresias";
+  descriptor.propertyType = 3;
+  DALI_TEST_CHECK(media.downloadableFontDescriptorReceived);
+  media.downloadableFontDescriptorReceived(descriptor);
+  descriptor.schemeIdUri.clear();
+  descriptor.data.clear();
+
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(received.GetSchemeIdUri().CStr()), std::string("urn:dvb:dash:fontdownload:2014"), TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(received.GetValue().CStr()), std::string("1"), TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(received.GetData().CStr()), std::string("url=http://media/font.woff;family=Tiresias"), TEST_LOCATION);
+  DALI_TEST_EQUALS(received.GetPropertyType(), 3, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDownloadableFontDescriptor copied(received);
+  Dali::Ui::Extension::WebDownloadableFontDescriptor moved(std::move(received));
+  DALI_TEST_EQUALS(std::string(copied.GetValue().CStr()), std::string("1"), TEST_LOCATION);
+  DALI_TEST_EQUALS(moved.GetPropertyType(), 3, TEST_LOCATION);
+  DALI_TEST_CHECK(received.GetSchemeIdUri().Size() == 0u);
+  DALI_TEST_EQUALS(received.GetPropertyType(), 0, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebDownloadableFontDescriptor assigned;
+  assigned = copied;
+  DALI_TEST_EQUALS(std::string(assigned.GetSchemeIdUri().CStr()), std::string("urn:dvb:dash:fontdownload:2014"), TEST_LOCATION);
+  auto& assignedRef = assigned;
+  assigned = assignedRef;
+  DALI_TEST_EQUALS(assigned.GetPropertyType(), 3, TEST_LOCATION);
+  moved = std::move(assigned);
+  DALI_TEST_EQUALS(std::string(moved.GetData().CStr()), std::string("url=http://media/font.woff;family=Tiresias"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewParentalRatingCheckP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  Dali::Ui::Extension::WebParentalRatingInfo received;
+  int count = 0;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::ParentalRatingCheckRequestedSignal(view).Connect(&tracker, [&](WebView source, const Dali::Ui::Extension::WebParentalRatingInfo& info)
+  {
+    DALI_TEST_CHECK(source == view);
+    received = info;
+    ++count;
+  });
+
+  Dali::WebEngineParentalRatingInfo info;
+  info.rating = "urn:dvb:iptv:rating:2014:15";
+  info.mediaUrl = "http://media/stream.mpd";
+  DALI_TEST_CHECK(media.parentalRatingCheckRequested);
+  media.parentalRatingCheckRequested(info);
+  info.rating.clear();
+  info.mediaUrl.clear();
+
+  DALI_TEST_EQUALS(count, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(received.GetRating().CStr()), std::string("urn:dvb:iptv:rating:2014:15"), TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(received.GetMediaUrl().CStr()), std::string("http://media/stream.mpd"), TEST_LOCATION);
+
+  // The result is set after the signal handler returns.
+  WebViewExtension::SetParentalRatingCheckResult(view, received.GetMediaUrl(), true);
+  WebViewExtension::SetParentalRatingCheckResult(view, "http://media/other.mpd", false);
+  DALI_TEST_EQUALS(media.parentalRatingCheckResults.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.parentalRatingCheckResults[0].first, std::string("http://media/stream.mpd"), TEST_LOCATION);
+  DALI_TEST_CHECK(media.parentalRatingCheckResults[0].second);
+  DALI_TEST_EQUALS(media.parentalRatingCheckResults[1].first, std::string("http://media/other.mpd"), TEST_LOCATION);
+  DALI_TEST_CHECK(!media.parentalRatingCheckResults[1].second);
+
+  Dali::Ui::Extension::WebParentalRatingInfo copied(received);
+  Dali::Ui::Extension::WebParentalRatingInfo moved(std::move(received));
+  DALI_TEST_EQUALS(std::string(copied.GetRating().CStr()), std::string("urn:dvb:iptv:rating:2014:15"), TEST_LOCATION);
+  DALI_TEST_EQUALS(std::string(moved.GetMediaUrl().CStr()), std::string("http://media/stream.mpd"), TEST_LOCATION);
+  DALI_TEST_CHECK(received.GetRating().Size() == 0u);
+
+  Dali::Ui::Extension::WebParentalRatingInfo assigned;
+  assigned = copied;
+  auto& assignedRef = assigned;
+  assigned = assignedRef;
+  DALI_TEST_EQUALS(std::string(assigned.GetMediaUrl().CStr()), std::string("http://media/stream.mpd"), TEST_LOCATION);
+  moved = std::move(assigned);
+  DALI_TEST_EQUALS(std::string(moved.GetRating().CStr()), std::string("urn:dvb:iptv:rating:2014:15"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewNewMediaPayloadEmptyN(void)
+{
+  UiTestApplication application;
+  Dali::Ui::Extension::WebDownloadableFontDescriptor descriptor;
+  DALI_TEST_CHECK(descriptor.GetSchemeIdUri().Size() == 0u);
+  DALI_TEST_CHECK(descriptor.GetValue().Size() == 0u);
+  DALI_TEST_CHECK(descriptor.GetData().Size() == 0u);
+  DALI_TEST_EQUALS(descriptor.GetPropertyType(), 0, TEST_LOCATION);
+  Dali::Ui::Extension::WebDownloadableFontDescriptor copiedDescriptor(descriptor);
+  DALI_TEST_EQUALS(copiedDescriptor.GetPropertyType(), 0, TEST_LOCATION);
+
+  Dali::Ui::Extension::WebParentalRatingInfo ratingInfo;
+  DALI_TEST_CHECK(ratingInfo.GetRating().Size() == 0u);
+  DALI_TEST_CHECK(ratingInfo.GetMediaUrl().Size() == 0u);
+  Dali::Ui::Extension::WebParentalRatingInfo copiedRatingInfo;
+  copiedRatingInfo = ratingInfo;
+  DALI_TEST_CHECK(copiedRatingInfo.GetMediaUrl().Size() == 0u);
+  END_TEST;
+}
+
+int UtcDaliWebViewSetBroadcastDecoderP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  WebViewExtension::SetBroadcastDecoder(view, Dali::Ui::Extension::WebHardwareDecoder::MAIN);
+  WebViewExtension::SetBroadcastDecoder(view, Dali::Ui::Extension::WebHardwareDecoder::SUB);
+  WebViewExtension::SetBroadcastDecoder(view, Dali::Ui::Extension::WebHardwareDecoder::BOTH);
+  WebViewExtension::SetBroadcastDecoder(view, Dali::Ui::Extension::WebHardwareDecoder::NONE);
+
+  using EngineDecoder = Dali::WebEngineBrowserMediaView::HardwareDecoder;
+  std::vector<EngineDecoder> expected = {EngineDecoder::MAIN, EngineDecoder::SUB, EngineDecoder::BOTH, EngineDecoder::NONE};
+  DALI_TEST_CHECK(media.broadcastDecoders == expected);
+  END_TEST;
+}
+
+int UtcDaliWebViewGetHardwareDecoderCapabilityP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  using EngineCapability = Dali::WebEngineBrowserMediaView::HardwareDecoderCapability;
+  using Capability = Dali::Ui::Extension::WebHardwareDecoderCapability;
+
+  media.hardwareDecoderCapability = EngineCapability::SINGLE;
+  DALI_TEST_CHECK(WebViewExtension::GetHardwareDecoderCapability(view) == Capability::SINGLE);
+  media.hardwareDecoderCapability = EngineCapability::DOUBLE_FHD;
+  DALI_TEST_CHECK(WebViewExtension::GetHardwareDecoderCapability(view) == Capability::DOUBLE_FHD);
+  media.hardwareDecoderCapability = EngineCapability::FHD_AND_UHD;
+  DALI_TEST_CHECK(WebViewExtension::GetHardwareDecoderCapability(view) == Capability::FHD_AND_UHD);
+  media.hardwareDecoderCapability = EngineCapability::UNKNOWN;
+  DALI_TEST_CHECK(WebViewExtension::GetHardwareDecoderCapability(view) == Capability::UNKNOWN);
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlayerControlsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+
+  WebViewExtension::ReleaseMediaPlayers(view);
+  DALI_TEST_EQUALS(media.releaseMediaPlayersCalls, 1, TEST_LOCATION);
+
+  WebViewExtension::SetNextMediaForMediaSwitch(view, 0);
+  WebViewExtension::SetNextMediaForMediaSwitch(view, 11);
+  std::vector<int32_t> expectedNext = {0, 11};
+  DALI_TEST_CHECK(media.nextMediaIds == expectedNext);
+
+  WebViewExtension::PlayMedia(view, 12);
+  WebViewExtension::PauseMedia(view, 13);
+  DALI_TEST_EQUALS(media.playedMediaIds.size(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.playedMediaIds[0], 12, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.pausedMediaIds.size(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.pausedMediaIds[0], 13, TEST_LOCATION);
+
+  WebViewExtension::SetMediaVisibility(view, 14, true);
+  WebViewExtension::SetMediaVisibility(view, 15, false);
+  DALI_TEST_EQUALS(media.mediaVisibilities.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.mediaVisibilities[0].first, 14, TEST_LOCATION);
+  DALI_TEST_CHECK(media.mediaVisibilities[0].second);
+  DALI_TEST_EQUALS(media.mediaVisibilities[1].first, 15, TEST_LOCATION);
+  DALI_TEST_CHECK(!media.mediaVisibilities[1].second);
+
+  WebViewExtension::SetMediaGeometry(view, Dali::Rect<int32_t>(10, 20, 1280, 720));
+  DALI_TEST_EQUALS(media.mediaGeometries.size(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(media.mediaGeometries[0] == Dali::Rect<int32_t>(10, 20, 1280, 720));
+
+  media.mediaCurrentTime = 42.5;
+  DALI_TEST_EQUALS(WebViewExtension::GetMediaCurrentTime(view), 42.5, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewSetActiveDrmSystemP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+
+  media.activeDrmSystemResult = true;
+  DALI_TEST_CHECK(WebViewExtension::SetActiveDrmSystem(view, "urn:dvb:casystemid:19188"));
+  media.activeDrmSystemResult = false;
+  DALI_TEST_CHECK(!WebViewExtension::SetActiveDrmSystem(view, "invalid"));
+  DALI_TEST_EQUALS(media.activeDrmSystems.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.activeDrmSystems[0], std::string("urn:dvb:casystemid:19188"), TEST_LOCATION);
+  DALI_TEST_EQUALS(media.activeDrmSystems[1], std::string("invalid"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewSetMediaTranslatedUrlP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+
+  media.mediaTranslatedUrlResult = true;
+  DALI_TEST_CHECK(WebViewExtension::SetMediaTranslatedUrl(view, "http://media/translated.mpd"));
+  media.mediaTranslatedUrlResult = false;
+  DALI_TEST_CHECK(!WebViewExtension::SetMediaTranslatedUrl(view, ""));
+  DALI_TEST_EQUALS(media.mediaTranslatedUrls.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(media.mediaTranslatedUrls[0], std::string("http://media/translated.mpd"), TEST_LOCATION);
+  DALI_TEST_CHECK(media.mediaTranslatedUrls[1].empty());
+  END_TEST;
+}
+
+int UtcDaliWebViewMediaPlayerControlsUnsupportedN(void)
+{
+  UiTestApplication application;
+  auto& media = Test::WebEngine::GetBrowserMediaState();
+  media.unsupported = true;
+  media.hardwareDecoderCapability = Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::SINGLE;
+  media.mediaCurrentTime = 1.0;
+  media.activeDrmSystemResult = true;
+  media.mediaTranslatedUrlResult = true;
+  WebView view = WebView::New();
+  DALI_TEST_CHECK(view);
+
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::DownloadableFontDescriptorReceivedSignal(view).Connect(&tracker, [](WebView, const Dali::Ui::Extension::WebDownloadableFontDescriptor&) {});
+  WebViewExtension::ParentalRatingCheckRequestedSignal(view).Connect(&tracker, [](WebView, const Dali::Ui::Extension::WebParentalRatingInfo&) {});
+  WebViewExtension::SetParentalRatingCheckResult(view, "http://media/stream.mpd", true);
+  WebViewExtension::SetBroadcastDecoder(view, Dali::Ui::Extension::WebHardwareDecoder::MAIN);
+  WebViewExtension::ReleaseMediaPlayers(view);
+  WebViewExtension::SetNextMediaForMediaSwitch(view, 1);
+  WebViewExtension::PlayMedia(view, 1);
+  WebViewExtension::PauseMedia(view, 1);
+  WebViewExtension::SetMediaVisibility(view, 1, true);
+  WebViewExtension::SetMediaGeometry(view, Dali::Rect<int32_t>(0, 0, 10, 10));
+
+  DALI_TEST_CHECK(WebViewExtension::GetHardwareDecoderCapability(view) == Dali::Ui::Extension::WebHardwareDecoderCapability::UNKNOWN);
+  DALI_TEST_EQUALS(WebViewExtension::GetMediaCurrentTime(view), 0.0, TEST_LOCATION);
+  DALI_TEST_CHECK(!WebViewExtension::SetActiveDrmSystem(view, "drm"));
+  DALI_TEST_CHECK(!WebViewExtension::SetMediaTranslatedUrl(view, "http://media/translated.mpd"));
+
+  DALI_TEST_CHECK(!media.downloadableFontDescriptorReceived);
+  DALI_TEST_CHECK(!media.parentalRatingCheckRequested);
+  DALI_TEST_CHECK(media.parentalRatingCheckResults.empty());
+  DALI_TEST_CHECK(media.broadcastDecoders.empty());
+  DALI_TEST_EQUALS(media.releaseMediaPlayersCalls, 0, TEST_LOCATION);
+  DALI_TEST_CHECK(media.nextMediaIds.empty());
+  DALI_TEST_CHECK(media.playedMediaIds.empty());
+  DALI_TEST_CHECK(media.pausedMediaIds.empty());
+  DALI_TEST_CHECK(media.mediaVisibilities.empty());
+  DALI_TEST_CHECK(media.mediaGeometries.empty());
+  DALI_TEST_CHECK(media.activeDrmSystems.empty());
+  DALI_TEST_CHECK(media.mediaTranslatedUrls.empty());
+  END_TEST;
+}

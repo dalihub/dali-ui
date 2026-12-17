@@ -1909,6 +1909,16 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
     Ui::Extension::WebSubtitleData subtitleData(new Ui::Extension::WebSubtitleData::Impl{data});
     mSubtitleDataReceivedSignal.Emit(Ui::WebView::DownCast(Self()), subtitleData);
   }));
+  media.SetDownloadableFontDescriptorReceivedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineDownloadableFontDescriptor& data)
+  {
+    Ui::Extension::WebDownloadableFontDescriptor descriptor(new Ui::Extension::WebDownloadableFontDescriptor::Impl{data});
+    mDownloadableFontDescriptorReceivedSignal.Emit(Ui::WebView::DownCast(Self()), descriptor);
+  }));
+  media.SetParentalRatingCheckRequestedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineParentalRatingInfo& data)
+  {
+    Ui::Extension::WebParentalRatingInfo ratingInfo(new Ui::Extension::WebParentalRatingInfo::Impl{data});
+    mParentalRatingCheckRequestedSignal.Emit(Ui::WebView::DownCast(Self()), ratingInfo);
+  }));
 }
 
 void WebViewImpl::InvokeMediaPlaybackCallback(std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback> callback, Dali::WebEngineMediaPlaybackInfo& info)
@@ -2018,10 +2028,163 @@ Ui::Extension::WebView::SubtitleDataReceivedSignalType& WebViewImpl::SubtitleDat
 
 void WebViewImpl::SetSubtitleLanguages(const Dali::String& languages)
 {
-  if(auto* media = IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserMediaView*>(mWebEngine.GetPlugin()) : nullptr)
+  if(auto* media = GetBrowserMediaView())
   {
     media->SetSubtitleLanguages(ToStdString(languages));
   }
+}
+
+Ui::Extension::WebView::DownloadableFontDescriptorReceivedSignalType& WebViewImpl::DownloadableFontDescriptorReceivedSignal()
+{
+  return mDownloadableFontDescriptorReceivedSignal;
+}
+
+Ui::Extension::WebView::ParentalRatingCheckRequestedSignalType& WebViewImpl::ParentalRatingCheckRequestedSignal()
+{
+  return mParentalRatingCheckRequestedSignal;
+}
+
+void WebViewImpl::SetParentalRatingCheckResult(const Dali::String& mediaUrl, bool passed)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->SetParentalRatingCheckResult(ToStdString(mediaUrl), passed);
+  }
+}
+
+void WebViewImpl::SetBroadcastDecoder(Ui::Extension::WebHardwareDecoder decoder)
+{
+  auto* media = GetBrowserMediaView();
+  if(!media)
+  {
+    return;
+  }
+
+  Dali::WebEngineBrowserMediaView::HardwareDecoder engineDecoder = Dali::WebEngineBrowserMediaView::HardwareDecoder::NONE;
+  switch(decoder)
+  {
+    case Ui::Extension::WebHardwareDecoder::MAIN:
+    {
+      engineDecoder = Dali::WebEngineBrowserMediaView::HardwareDecoder::MAIN;
+      break;
+    }
+    case Ui::Extension::WebHardwareDecoder::SUB:
+    {
+      engineDecoder = Dali::WebEngineBrowserMediaView::HardwareDecoder::SUB;
+      break;
+    }
+    case Ui::Extension::WebHardwareDecoder::BOTH:
+    {
+      engineDecoder = Dali::WebEngineBrowserMediaView::HardwareDecoder::BOTH;
+      break;
+    }
+    case Ui::Extension::WebHardwareDecoder::NONE:
+    {
+      break;
+    }
+  }
+  media->SetBroadcastDecoder(engineDecoder);
+}
+
+Ui::Extension::WebHardwareDecoderCapability WebViewImpl::GetHardwareDecoderCapability()
+{
+  auto* media = GetBrowserMediaView();
+  if(!media)
+  {
+    return Ui::Extension::WebHardwareDecoderCapability::UNKNOWN;
+  }
+
+  switch(media->GetHardwareDecoderCapability())
+  {
+    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::SINGLE:
+    {
+      return Ui::Extension::WebHardwareDecoderCapability::SINGLE;
+    }
+    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::DOUBLE_FHD:
+    {
+      return Ui::Extension::WebHardwareDecoderCapability::DOUBLE_FHD;
+    }
+    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::FHD_AND_UHD:
+    {
+      return Ui::Extension::WebHardwareDecoderCapability::FHD_AND_UHD;
+    }
+    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::UNKNOWN:
+    {
+      break;
+    }
+  }
+  return Ui::Extension::WebHardwareDecoderCapability::UNKNOWN;
+}
+
+void WebViewImpl::ReleaseMediaPlayers()
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->ReleaseMediaPlayers();
+  }
+}
+
+void WebViewImpl::SetNextMediaForMediaSwitch(int32_t mediaId)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->SetNextMediaForMediaSwitch(mediaId);
+  }
+}
+
+void WebViewImpl::PlayMedia(int32_t mediaId)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->PlayMedia(mediaId);
+  }
+}
+
+void WebViewImpl::PauseMedia(int32_t mediaId)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->PauseMedia(mediaId);
+  }
+}
+
+void WebViewImpl::SetMediaVisibility(int32_t mediaId, bool visible)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->SetMediaVisibility(mediaId, visible);
+  }
+}
+
+void WebViewImpl::SetMediaGeometry(const Dali::Rect<int32_t>& geometry)
+{
+  if(auto* media = GetBrowserMediaView())
+  {
+    media->SetMediaGeometry(geometry);
+  }
+}
+
+double WebViewImpl::GetMediaCurrentTime()
+{
+  auto* media = GetBrowserMediaView();
+  return media ? media->GetMediaCurrentTime() : 0.0;
+}
+
+bool WebViewImpl::SetActiveDrmSystem(const Dali::String& drmSystemId)
+{
+  auto* media = GetBrowserMediaView();
+  return media && media->SetActiveDrmSystem(ToStdString(drmSystemId));
+}
+
+bool WebViewImpl::SetMediaTranslatedUrl(const Dali::String& url)
+{
+  auto* media = GetBrowserMediaView();
+  return media && media->SetMediaTranslatedUrl(ToStdString(url));
+}
+
+Dali::WebEngineBrowserMediaView* WebViewImpl::GetBrowserMediaView()
+{
+  return IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserMediaView*>(mWebEngine.GetPlugin()) : nullptr;
 }
 
 void WebViewImpl::SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback)

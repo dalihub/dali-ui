@@ -38,6 +38,22 @@ enum class WebHardwareDecoder
   BOTH  ///< Both the main and the sub hardware decoders.
 };
 
+/**
+ * @brief Hardware video decoder configuration of the device.
+ *
+ * The value describes only the number and the resolution of the hardware decoders.
+ * It does not define which decoder is WebHardwareDecoder::MAIN or WebHardwareDecoder::SUB.
+ * @SINCE_3_0.6
+ * @supported TIZEN_CHROMIUM
+ */
+enum class WebHardwareDecoderCapability
+{
+  SINGLE,      ///< One hardware decoder, either FHD or UHD. Dual decoding is not available.
+  DOUBLE_FHD,  ///< Two FHD hardware decoders.
+  FHD_AND_UHD, ///< One UHD hardware decoder and one FHD hardware decoder.
+  UNKNOWN      ///< The decoder configuration is unknown.
+};
+
 } // namespace Extension
 } // namespace Ui
 } // namespace DALI_NAMESPACE

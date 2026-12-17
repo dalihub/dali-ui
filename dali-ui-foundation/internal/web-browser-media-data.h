@@ -18,10 +18,12 @@
  */
 
 #include <dali-ui-foundation/extension-api/web-audio-tracks-info.h>
+#include <dali-ui-foundation/extension-api/web-downloadable-font-descriptor.h>
 #include <dali-ui-foundation/extension-api/web-drm-error.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-complete-info.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-data.h>
 #include <dali-ui-foundation/extension-api/web-media-playback-info.h>
+#include <dali-ui-foundation/extension-api/web-parental-rating-info.h>
 #include <dali-ui-foundation/extension-api/web-subtitle-data.h>
 #include <dali-ui-foundation/extension-api/web-subtitle-track-info.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-media.h>
@@ -67,6 +69,16 @@ struct WebSubtitleData::Impl
 struct WebSubtitleTrackInfo::Impl
 {
   Dali::WebEngineSubtitleTrackInfo data;
+};
+
+struct WebDownloadableFontDescriptor::Impl
+{
+  Dali::WebEngineDownloadableFontDescriptor data;
+};
+
+struct WebParentalRatingInfo::Impl
+{
+  Dali::WebEngineParentalRatingInfo data;
 };
 } // namespace Extension
 } // namespace Ui

@@ -2010,6 +2010,80 @@ public:
     ++media.subtitleLanguagesCalls;
     media.subtitleLanguages = languages;
   }
+
+  void SetDownloadableFontDescriptorReceivedCallback(std::function<void(const Dali::WebEngineDownloadableFontDescriptor&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().downloadableFontDescriptorReceived = std::move(callback);
+  }
+
+  void SetParentalRatingCheckRequestedCallback(std::function<void(const Dali::WebEngineParentalRatingInfo&)> callback) override
+  {
+    Test::WebEngine::GetBrowserMediaState().parentalRatingCheckRequested = std::move(callback);
+  }
+
+  void SetParentalRatingCheckResult(const std::string& mediaUrl, bool passed) override
+  {
+    Test::WebEngine::GetBrowserMediaState().parentalRatingCheckResults.emplace_back(mediaUrl, passed);
+  }
+
+  void SetBroadcastDecoder(HardwareDecoder decoder) override
+  {
+    Test::WebEngine::GetBrowserMediaState().broadcastDecoders.push_back(decoder);
+  }
+
+  HardwareDecoderCapability GetHardwareDecoderCapability() override
+  {
+    return Test::WebEngine::GetBrowserMediaState().hardwareDecoderCapability;
+  }
+
+  void ReleaseMediaPlayers() override
+  {
+    ++Test::WebEngine::GetBrowserMediaState().releaseMediaPlayersCalls;
+  }
+
+  void SetNextMediaForMediaSwitch(int32_t mediaId) override
+  {
+    Test::WebEngine::GetBrowserMediaState().nextMediaIds.push_back(mediaId);
+  }
+
+  void PlayMedia(int32_t mediaId) override
+  {
+    Test::WebEngine::GetBrowserMediaState().playedMediaIds.push_back(mediaId);
+  }
+
+  void PauseMedia(int32_t mediaId) override
+  {
+    Test::WebEngine::GetBrowserMediaState().pausedMediaIds.push_back(mediaId);
+  }
+
+  void SetMediaVisibility(int32_t mediaId, bool visible) override
+  {
+    Test::WebEngine::GetBrowserMediaState().mediaVisibilities.emplace_back(mediaId, visible);
+  }
+
+  void SetMediaGeometry(const Dali::Rect<int32_t>& geometry) override
+  {
+    Test::WebEngine::GetBrowserMediaState().mediaGeometries.push_back(geometry);
+  }
+
+  double GetMediaCurrentTime() override
+  {
+    return Test::WebEngine::GetBrowserMediaState().mediaCurrentTime;
+  }
+
+  bool SetActiveDrmSystem(const std::string& drmSystemId) override
+  {
+    auto& media = Test::WebEngine::GetBrowserMediaState();
+    media.activeDrmSystems.push_back(drmSystemId);
+    return media.activeDrmSystemResult;
+  }
+
+  bool SetMediaTranslatedUrl(const std::string& url) override
+  {
+    auto& media = Test::WebEngine::GetBrowserMediaState();
+    media.mediaTranslatedUrls.push_back(url);
+    return media.mediaTranslatedUrlResult;
+  }
 };
 
 class MockNativeWebEnginePlugin : public MockBrowserMediaWebEnginePlugin, public Dali::Integration::WebEngineNativeHandleProvider
