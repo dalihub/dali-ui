@@ -83,44 +83,11 @@ struct RuntimeState
   int profileCreates = 0;
   int profileReleases = 0;
   int viewCreates = 0;
-  int keyEventsSent = 0;
-  bool keyEventResult = true;
   int cookieClearCalls = 0;
   int cacheClearCalls = 0;
   const void* lastViewContext = nullptr;
 };
 RuntimeState& GetRuntimeState();
-
-struct BrowserControlsState
-{
-  bool ready = true;
-  bool waitResult = true;
-  uint32_t lastWaitTimeout = 0;
-  int webSdiCalls = 0;
-  bool webSdiEnabled = false;
-  int pageVisibilityCalls = 0;
-  int lastPageVisibility = -1;
-  bool pageVisibilityResult = true;
-  int atkCalls = 0;
-  bool atkAllowed = false;
-  int subtitleCalls = 0;
-  int softwareAudioCalls = 0;
-  int mousePointerCalls = 0;
-  int javaScriptPopupCalls = 0;
-  int dragDropCalls = 0;
-  int doNotTrackCalls = 0;
-  bool lastSettingValue = false;
-  uint32_t inspectorPort = 0;
-  uint32_t inspectorResult = 0;
-  int inspectorStopCalls = 0;
-  bool inspectorStopResult = true;
-  int mimeCallbackCalls = 0;
-  std::function<void()> closeRequested;
-  std::function<void()> imeOpened;
-  std::function<void()> imeClosed;
-  std::function<bool(const std::string&, const std::string&, std::string&)> mimeOverride;
-};
-BrowserControlsState& GetBrowserControlsState();
 void TerminateRuntime();
 void SetNativeHandle(Dali::WebEngine engine, Dali::Any handle);
 void SetNativeContextHandle(Dali::WebEngineContext* context, Dali::Any handle);
@@ -134,14 +101,6 @@ struct ResponsePolicyState
 };
 std::function<void(bool, bool)> CapturePageLoadErrorCallback(Dali::WebEngine engine);
 std::function<void(ResponsePolicyState&)> CaptureResponsePolicyCallback(Dali::WebEngine engine);
-struct CertificateConfirmationState
-{
-  int decisions = 0;
-  bool allowed = false;
-  bool fromMainFrame = true;
-  int error = 1;
-};
-void RequestCertificateConfirmation(Dali::WebEngine engine, CertificateConfirmationState& state);
 std::function<void(int)> CaptureConsoleMessageCallback(Dali::WebEngine engine);
 
 Dali::WebEnginePlugin::WebEnginePageLoadCallback GetPageLoadStartedCallback(Dali::WebEngine engine);

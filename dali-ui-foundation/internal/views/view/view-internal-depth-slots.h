@@ -20,9 +20,15 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/view-depth-index-ranges.h>
+#include <dali-ui-foundation/public-api/visuals/visual-types.h>
 
 namespace DALI_NAMESPACE::Ui::Internal
 {
+// The number of Visual::DepthLayer values, which is also the number of visual containers a View holds.
+// Kept internal: a count in the public enum is a value that changes whenever the enum grows.
+// Point it at the new last layer when a layer is appended.
+constexpr uint32_t VISUAL_DEPTH_LAYER_COUNT = static_cast<uint32_t>(Dali::Ui::Visual::DepthLayer::FOREGROUND_EFFECT) + 1u;
+
 // Half the gap between two adjacent DepthIndex::Ranges anchors, so that a layer splits evenly into
 // a View half and an application half. See VisualBaseImpl::GetDepthIndex for what each half is for.
 constexpr uint32_t MAXIMUM_VISUAL_OBJECTS_COUNT = (Dali::Ui::Integration::DepthIndex::Ranges::CONTENT - Dali::Ui::Integration::DepthIndex::Ranges::BACKGROUND) / 2;

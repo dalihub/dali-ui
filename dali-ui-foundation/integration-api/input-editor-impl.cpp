@@ -1681,7 +1681,7 @@ void InputEditorImpl::OnInitialize()
   mController->SetTextElideEnabled(false);
 
   self.LayoutDirectionChangedSignal().Connect(this, &InputEditorImpl::OnLayoutDirectionChanged);
-  self.LanguageChangedSignal().Connect(this, &InputEditorImpl::OnLanguageChanged);
+  DevelActor::LanguageChangedSignal(self).Connect(this, &InputEditorImpl::OnLanguageChanged);
   SynchronizeTextLanguage();
 
   auto viewHandle = Ui::View::DownCast(self);

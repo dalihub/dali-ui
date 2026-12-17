@@ -397,8 +397,8 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
 
   if(0u != utf32Characters.Count()) // Check if Utf8ToUtf32 conversion succeeded
   {
-    // The placeholder text is no longer needed
-    if(impl.IsShowingPlaceholderText())
+    const bool wasShowingPlaceholder = impl.IsShowingPlaceholderText();
+    if(wasShowingPlaceholder)
     {
       ResetText(controller);
     }
@@ -435,6 +435,12 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
                                  : 0);
     Length maxSizeOfNewText = std::min(temp_length, characterCount);
     maxLengthReached        = (characterCount > maxSizeOfNewText);
+
+    if(wasShowingPlaceholder && maxSizeOfNewText > 0u)
+    {
+      // Let the new layout and cursor determine scrolling without the placeholder's pan offset.
+      impl.ResetScrollPosition();
+    }
 
     // The cursor position.
     CharacterIndex& cursorIndex = eventData->mPrimaryCursorPosition;

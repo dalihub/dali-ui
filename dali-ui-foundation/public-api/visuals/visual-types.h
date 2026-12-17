@@ -216,8 +216,6 @@ enum class DepthLayer
   DECORATION,        ///< The decoration layer. @SINCE_3_0.0
   FOREGROUND_EFFECT, ///< The foreground effect layer. The top-most layer. @SINCE_3_0.0
 
-  MAX_COUNT, ///< Sentinel value used to validate depth layer values. Not a layer itself. @SINCE_3_0.0
-
   NONE = -1, ///< The visual is not attached to any View. @SINCE_3_0.0
 };
 

@@ -107,6 +107,7 @@ public:
    * @brief Specifies the rendering path selected when creating a WebView.
    * Each WebView selects its rendering mode independently. The mode cannot be changed after creation.
    * @SINCE_3_0.2
+   * @note Only NATIVE_IMAGE is currently available on the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -124,6 +125,7 @@ public:
     /**
      * @brief Requires backend support and a GLES window target with resource-context support.
      * @SINCE_3_0.2
+     * @note No current backend supports this rendering mode.
      * @supported None
      */
     DIRECT_RENDERING
@@ -139,6 +141,7 @@ public: // Callback types
 
   /// @brief Callback for JavaScript alert dialog.
   /// @SINCE_3_0.0
+  /// @note LWE delivers alert notifications without using the callback return value.
   /// @supported TIZEN_CHROMIUM
   /// @supported TIZEN_LWE
   /// @supported WINDOWS_LWE
@@ -1032,6 +1035,7 @@ public: // JavaScript
    *
    * @SINCE_3_0.0
    * @param[in] callback The callback for alert dialogs
+   * @note LWE delivers alert notifications without using the callback return value.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1249,7 +1253,7 @@ public: // Additional APIs
   /**
    * @brief Replaces process-wide startup arguments before engine initialization begins.
    *
-   * Call after UiConfig::Apply(). Profile creation can
+   * Call on the DALi event thread after UiConfig::Apply(). Profile creation can
    * initialize the engine before any view exists. This call fixes the engine
    * type but does not start it.
    * argv[0] is the program name. argc == 0 clears settings and permits null argv.
@@ -1285,6 +1289,7 @@ public:
    * @SINCE_3_0.2
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
+   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1300,6 +1305,7 @@ public:
    * @param[in] renderingMode The rendering mode for the view
    * @return An initialized WebView, or an empty handle if the rendering mode is unsupported or initialization fails
    * @pre The profile is initialized.
+   * @note Only RenderingMode::NATIVE_IMAGE is supported by the listed engines.
    * @supported TIZEN_CHROMIUM
    * @supported TIZEN_LWE
    * @supported WINDOWS_LWE
@@ -1309,8 +1315,8 @@ public:
   /**
    * @brief Sets or replaces this view's synchronous response policy callback.
    *
-   * The callback is invoked synchronously when a response handling decision is
-   * requested. Which responses
+   * Call on the DALi event thread. The callback is invoked synchronously on that
+   * thread when a response handling decision is requested. Which responses
    * produce this callback depends on the web engine.
    * The decision is valid only during the callback. If the callback
    * leaves the response undecided, the engine applies its default policy.
@@ -1322,7 +1328,7 @@ public:
   void SetResponsePolicyCallback(ResponsePolicyCallback callback);
 
   /**
-   * @brief Returns the signal emitted for a web console message.
+   * @brief Returns the signal emitted on the DALi event thread for a web console message.
    *
    * Copy the message to retain it beyond the signal handler.
    * @SINCE_3_0.3

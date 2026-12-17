@@ -17,9 +17,11 @@
 
 // EXTERNAL INCLUDES
 #include <dali.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/adaptor-framework/input-method-context-integ.h>
 #include <dali/integration-api/events/key-event-integ.h>
 #include <stdlib.h>
+#include <cmath>
 #include <iostream>
 #include <limits>
 
@@ -182,8 +184,8 @@ int UtcDaliInputFieldLanguageLocaleContractP(void)
   auto              peer  = InputField::New();
   auto&             impl  = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
   auto&             other = static_cast<Dali::Ui::Integration::InputFieldImpl&>(peer.GetImplementation());
-  field.SetLanguage("KO_kr.UTF-8");
-  peer.SetLanguage("zh-TW");
+  DevelActor::SetLanguage(field, "KO_kr.UTF-8");
+  DevelActor::SetLanguage(peer, "zh-TW");
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
   field.SetPlaceholder("Placeholder");
   field.SetRequestedWidth(300.f);
@@ -200,18 +202,18 @@ int UtcDaliInputFieldLanguageLocaleContractP(void)
   { ++layouts; });
   field.TextChangedSignal().Connect(&tracker, [&](View)
   { ++textChanges; });
-  field.SetLanguage("ko-KR");
-  field.SetLanguage("ko--KR");
+  DevelActor::SetLanguage(field, "ko-KR");
+  DevelActor::SetLanguage(field, "ko--KR");
   settle();
   DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
-  field.SetLanguage("ja-JP");
+  DevelActor::SetLanguage(field, "ja-JP");
   settle();
   DALI_TEST_EQUALS(field.GetText(), Dali::String(""), TEST_LOCATION);
   DALI_TEST_EQUALS(other.GetTextLanguage(), Dali::String("zh-tw"), TEST_LOCATION);
-  field.SetLanguage("");
-  field.SetLanguage("");
+  DevelActor::SetLanguage(field, "");
+  DevelActor::SetLanguage(field, "");
   settle();
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
   DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
@@ -242,7 +244,7 @@ int UtcDaliInputFieldLanguageLocaleSelectionAndEditP(void)
   { ++textChanges; });
   field.SelectionChangedSignal().Connect(&tracker, [&](View, uint32_t, uint32_t)
   { ++selectionChanges; });
-  field.SetLanguage("ja-JP");
+  DevelActor::SetLanguage(field, "ja-JP");
   settle();
   DALI_TEST_EQUALS(field.GetText(), Dali::String("abcde"), TEST_LOCATION);
   DALI_TEST_EQUALS(field.GetSelectedText(), Dali::String("bcd"), TEST_LOCATION);
@@ -2003,6 +2005,408 @@ int UtcDaliInputFieldTextGradientStartOffsetAnimationP(void)
     .PlaceholderTextGradientStartOffset(0.3f, Duration(0.1f));
   DALI_TEST_EQUALS(field.GetPropertyIndex(TEXT_GRADIENT_START_OFFSET_PROPERTY_NAME), normalIndex, TEST_LOCATION);
   DALI_TEST_EQUALS(field.GetPropertyIndex(PLACEHOLDER_TEXT_GRADIENT_START_OFFSET_PROPERTY_NAME), placeholderIndex, TEST_LOCATION);
+
+  END_TEST;
+}
+
+namespace
+{
+constexpr const char* SCROLLING_PLACEHOLDER = "A long placeholder that can be dragged in the focused input field";
+constexpr char        LONG_INPUT[]          = "Long text entered at once must scroll all the way to the active cursor";
+constexpr auto        LONG_INPUT_LENGTH     = static_cast<uint32_t>(sizeof(LONG_INPUT) - 1u);
+namespace InputMethodIntegration            = Dali::Integration::InputMethodContext;
+
+void RenderInputField(UiTestApplication& application)
+{
+  application.SendNotification();
+  application.Render();
+}
+
+template<typename Predicate>
+Actor FindFieldDescendant(Actor parent, const Predicate& matches)
+{
+  for(uint32_t index = 0; index < parent.GetChildCount(); ++index)
+  {
+    Actor child = parent.GetChildAt(index);
+    if(matches(child))
+    {
+      return child;
+    }
+    if(Actor descendant = FindFieldDescendant(child, matches))
+    {
+      return descendant;
+    }
+  }
+  return {};
+}
+
+Actor FindInputTextActor(InputField field)
+{
+  // The fixture uses a glyph atlas for text and solid colors for its other visuals.
+  const Actor mesh = FindFieldDescendant(field, [](Actor actor) {
+    if(actor.GetRendererCount() == 0u)
+    {
+      return false;
+    }
+    const auto textures = actor.GetRendererAt(0u).GetTextures();
+    return textures && textures.GetTextureCount() > 0u && textures.GetTexture(0u);
+  });
+  // The atlas renderer positions the mesh's shared text container.
+  return mesh ? mesh.GetParent() : Actor{};
+}
+
+Actor GetInputTextActor(InputField field)
+{
+  const Actor text = FindInputTextActor(field);
+  DALI_TEST_CHECK(text);
+  return text;
+}
+
+float GetInputTextX(InputField field)
+{
+  return GetInputTextActor(field).GetProperty<Vector3>(Actor::Property::POSITION).x;
+}
+
+float GetInputTextWidth(InputField field)
+{
+  return GetInputTextActor(field).GetProperty<Vector3>(Actor::Property::SIZE).x;
+}
+
+float GetInputCursorX(InputField field)
+{
+  const auto cursorColor = field.GetCursorColor().GetRgba();
+  const Actor cursor      = FindFieldDescendant(field, [cursorColor](Actor actor) {
+    View view = View::DownCast(actor);
+    return view && view.GetRendererCount() > 0u && view.GetProperty<bool>(Actor::Property::VISIBLE) &&
+           view.GetBackgroundColor().GetRgba() == cursorColor;
+  });
+  DALI_TEST_CHECK(cursor);
+  return cursor.GetProperty<Vector3>(Actor::Property::POSITION).x;
+}
+
+InputField CreatePlaceholderInputField()
+{
+  InputField field = InputField::New();
+  field.SetRequestedWidth(160.0f);
+  field.SetRequestedHeight(60.0f);
+  field.SetFontSize(20.0f);
+  field.SetMaximumLength(LONG_INPUT_LENGTH);
+  field.SetFocusable(true);
+  field.SetCursorBlinkEnabled(false);
+  field.SetCursorColor(UiColor(Color::MAGENTA));
+  field.SetTextHandleEnabled(false);
+  field.SetPlaceholder(SCROLLING_PLACEHOLDER);
+  field.SetShowPlaceholderOnFocus(true);
+  return field;
+}
+
+void FocusInputField(UiTestApplication& application, InputField field)
+{
+  DALI_TEST_CHECK(FocusManager::Get().SetCurrentFocusView(field));
+  RenderInputField(application);
+}
+
+void CheckInputCursorVisible(InputField field, float viewportWidth)
+{
+  const float cursorX = GetInputCursorX(field);
+  DALI_TEST_CHECK(cursorX >= -EPSILON && cursorX + field.GetCursorWidth() <= viewportWidth + EPSILON);
+}
+
+void PanInputField(UiTestApplication& application, InputField field, float distance, uint32_t& time)
+{
+  const auto    bounds = field.CalculateScreenBounds();
+  const Vector2 start(bounds.x + bounds.width * 0.5f, bounds.y + bounds.height * 0.5f);
+  TestStartPan(application, start, start + Vector2(distance * 0.5f, 0.0f), time);
+  for(float fraction : {0.625f, 0.75f, 0.875f, 1.0f})
+  {
+    TestMovePan(application, start + Vector2(distance * fraction, 0.0f), time);
+    time += TestGetFrameInterval();
+  }
+  TestEndPan(application, start + Vector2(distance, 0.0f), time);
+  time += TestGetFrameInterval();
+  RenderInputField(application);
+}
+
+void SendInputFieldKey(UiTestApplication& application, const char* name, const char* text, int code, uint32_t& time)
+{
+  application.ProcessEvent(Dali::Integration::KeyEvent(
+    name, name, text, code, 0, time, Dali::Integration::KeyEvent::DOWN, "", "",
+    Device::Class::KEYBOARD, Device::Subclass::NONE));
+  RenderInputField(application);
+  time += TestGetFrameInterval();
+}
+
+void SendInputFieldIme(UiTestApplication& application, InputField field, InputMethodIntegration::EventType event, const char* text)
+{
+  auto context = field.GetInputMethodContext();
+  InputMethodIntegration::KeyboardEventReceivedSignal(context).Emit(context, InputMethodIntegration::EventData(event, Dali::String(text), 0, 0));
+  RenderInputField(application);
+}
+} // namespace
+
+int UtcDaliInputFieldHiddenPlaceholderAfterDeleteP(void)
+{
+  UiTestApplication application;
+  InputField        field = CreatePlaceholderInputField();
+  field.SetShowPlaceholderOnFocus(false);
+  field.SetTextOverflowMode(Text::OverflowMode::ELLIPSIS);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  DALI_TEST_CHECK(FindInputTextActor(field));
+
+  FocusInputField(application, field);
+  DALI_TEST_CHECK(!FindInputTextActor(field));
+  uint32_t time = 100u;
+  SendInputFieldKey(application, "a", "a", 38, time);
+  DALI_TEST_CHECK(FindInputTextActor(field));
+  SendInputFieldKey(application, "BackSpace", "", DALI_KEY_BACKSPACE, time);
+  DALI_TEST_CHECK(field.GetText().Empty());
+  DALI_TEST_CHECK(!FindInputTextActor(field));
+
+  FocusManager::Get().ClearFocus();
+  RenderInputField(application);
+  DALI_TEST_CHECK(FindInputTextActor(field));
+
+  END_TEST;
+}
+
+int UtcDaliInputFieldFirstKeyAfterPlaceholderPanP(void)
+{
+  UiTestApplication application;
+
+  struct Case
+  {
+    Text::OverflowMode overflow;
+    Text::Alignment    alignment;
+    bool               rtl;
+    bool               panBack;
+  };
+  const Case cases[] = {
+    {Text::OverflowMode::ELLIPSIS, Text::Alignment::START, false, false},
+    {Text::OverflowMode::CLIP, Text::Alignment::START, false, true},
+    {Text::OverflowMode::ELLIPSIS, Text::Alignment::CENTER, false, false},
+    {Text::OverflowMode::CLIP, Text::Alignment::END, true, false},
+  };
+
+  uint32_t time = 100u;
+  for(const auto& test : cases)
+  {
+    InputField field = CreatePlaceholderInputField();
+    field.SetHorizontalTextAlignment(test.alignment);
+    field.SetTextOverflowMode(test.overflow);
+    if(test.rtl)
+    {
+      field.SetPlaceholder("טקסט מציין מיקום ארוך המשמש לבדיקה של גלילת טקסט בשדה הקלט");
+      field.SetProperty(Actor::Property::LAYOUT_DIRECTION, LayoutDirection::RIGHT_TO_LEFT);
+      field.SetLayoutDirectionMode(Text::LayoutDirectionMode::INHERIT);
+    }
+    application.GetScene().Add(field);
+    RenderInputField(application);
+    FocusInputField(application, field);
+
+    const float viewportWidth = field.CalculateScreenBounds().width;
+    const char* first         = test.rtl ? "א" : "a";
+    const char* second        = test.rtl ? "ב" : "b";
+    SendInputFieldKey(application, "a", first, 38, time);
+    const float firstTextX   = GetInputTextX(field);
+    const float firstCursorX = GetInputCursorX(field);
+    DALI_TEST_CHECK(firstTextX >= -EPSILON && firstTextX + GetInputTextWidth(field) <= viewportWidth + EPSILON);
+    CheckInputCursorVisible(field, viewportWidth);
+    SendInputFieldKey(application, "b", second, 56, time);
+    const float secondTextX   = GetInputTextX(field);
+    const float secondCursorX = GetInputCursorX(field);
+
+    for(unsigned int repeat = 0; repeat < 2u; ++repeat)
+    {
+      SendInputFieldKey(application, "BackSpace", "", DALI_KEY_BACKSPACE, time);
+      SendInputFieldKey(application, "BackSpace", "", DALI_KEY_BACKSPACE, time);
+      DALI_TEST_CHECK(field.GetText().Empty());
+
+      const float initialX  = GetInputTextX(field);
+      const float trailingX = viewportWidth - GetInputTextWidth(field);
+      DALI_TEST_CHECK(trailingX < 0.0f);
+      const float distance = (initialX > trailingX * 0.5f ? -1.0f : 1.0f) * viewportWidth * 0.4f;
+      PanInputField(application, field, distance, time);
+      const float pannedX = GetInputTextX(field);
+      DALI_TEST_CHECK(std::abs(pannedX - initialX) > EPSILON);
+      if(test.panBack)
+      {
+        PanInputField(application, field, -distance * 0.6f, time);
+        const float remaining = std::abs(GetInputTextX(field) - initialX);
+        DALI_TEST_CHECK(remaining > EPSILON && remaining < std::abs(pannedX - initialX));
+      }
+
+      if(repeat == 0u)
+      {
+        SendInputFieldKey(application, "a", first, 38, time);
+      }
+      else
+      {
+        SendInputFieldIme(application, field, InputMethodIntegration::PRE_EDIT, first);
+      }
+      DALI_TEST_EQUALS(field.GetText(), Dali::String(first), TEST_LOCATION);
+      DALI_TEST_EQUALS(field.GetCursorPosition(), 1u, TEST_LOCATION);
+      DALI_TEST_EQUALS(GetInputTextX(field), firstTextX, EPSILON, TEST_LOCATION);
+      DALI_TEST_EQUALS(GetInputCursorX(field), firstCursorX, EPSILON, TEST_LOCATION);
+
+      if(repeat != 0u)
+      {
+        SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, first);
+      }
+      SendInputFieldKey(application, "b", second, 56, time);
+      DALI_TEST_EQUALS(field.GetText(), Dali::String(test.rtl ? "אב" : "ab"), TEST_LOCATION);
+      DALI_TEST_EQUALS(field.GetCursorPosition(), 2u, TEST_LOCATION);
+      DALI_TEST_EQUALS(GetInputTextX(field), secondTextX, EPSILON, TEST_LOCATION);
+      DALI_TEST_EQUALS(GetInputCursorX(field), secondCursorX, EPSILON, TEST_LOCATION);
+    }
+
+    FocusManager::Get().ClearFocus();
+    field.Unparent();
+  }
+
+  END_TEST;
+}
+
+int UtcDaliInputFieldLongInputAfterPlaceholderPanP(void)
+{
+  UiTestApplication application;
+  InputField        field = CreatePlaceholderInputField();
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  const float viewportWidth = field.CalculateScreenBounds().width;
+  uint32_t    time          = 100u;
+  auto panPlaceholder = [&] {
+    DALI_TEST_CHECK(field.GetText().Empty());
+    DALI_TEST_CHECK(GetInputTextWidth(field) > viewportWidth);
+    const float initialX = GetInputTextX(field);
+    PanInputField(application, field, -viewportWidth * 0.4f, time);
+    DALI_TEST_CHECK(GetInputTextX(field) < initialX - EPSILON);
+  };
+
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, LONG_INPUT);
+  const float expectedTextX   = GetInputTextX(field);
+  const float expectedCursorX = GetInputCursorX(field);
+  DALI_TEST_CHECK(GetInputTextWidth(field) > viewportWidth && expectedTextX < -EPSILON);
+  CheckInputCursorVisible(field, viewportWidth);
+
+  auto checkLongInput = [&] {
+    DALI_TEST_EQUALS(field.GetText(), Dali::String(LONG_INPUT), TEST_LOCATION);
+    DALI_TEST_EQUALS(field.GetCursorPosition(), LONG_INPUT_LENGTH, TEST_LOCATION);
+    DALI_TEST_EQUALS(GetInputTextX(field), expectedTextX, EPSILON, TEST_LOCATION);
+    DALI_TEST_EQUALS(GetInputCursorX(field), expectedCursorX, EPSILON, TEST_LOCATION);
+  };
+  checkLongInput();
+
+  field.SetText("");
+  RenderInputField(application);
+  panPlaceholder();
+  SendInputFieldIme(application, field, InputMethodIntegration::PRE_EDIT, LONG_INPUT);
+  checkLongInput();
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, LONG_INPUT);
+  checkLongInput();
+
+  field.SetText("");
+  RenderInputField(application);
+  panPlaceholder();
+  SendInputFieldIme(application, field, InputMethodIntegration::PRE_EDIT, LONG_INPUT);
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, "");
+  DALI_TEST_CHECK(field.GetText().Empty() && GetInputTextWidth(field) > viewportWidth);
+
+  panPlaceholder();
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, LONG_INPUT);
+  checkLongInput();
+
+  field.SelectWholeText();
+  RenderInputField(application);
+  auto& impl = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
+  DALI_TEST_EQUALS(impl.CutText(), std::string(LONG_INPUT), TEST_LOCATION);
+  RenderInputField(application);
+  panPlaceholder();
+  impl.PasteText();
+  RenderInputField(application);
+  checkLongInput();
+
+  END_TEST;
+}
+
+int UtcDaliInputFieldRejectedInputKeepsPlaceholderScrollP(void)
+{
+  UiTestApplication application;
+  InputField        field = CreatePlaceholderInputField();
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  uint32_t    time          = 100u;
+  const float viewportWidth = field.CalculateScreenBounds().width;
+  const float initialX      = GetInputTextX(field);
+  PanInputField(application, field, -viewportWidth * 0.4f, time);
+  const float pannedX = GetInputTextX(field);
+  DALI_TEST_CHECK(pannedX < initialX - EPSILON);
+  auto checkPlaceholder = [&] {
+    DALI_TEST_CHECK(field.GetText().Empty());
+    DALI_TEST_EQUALS(field.GetCursorPosition(), 0u, TEST_LOCATION);
+    DALI_TEST_EQUALS(GetInputTextX(field), pannedX, EPSILON, TEST_LOCATION);
+  };
+
+  field.SetMaximumLength(0);
+  SendInputFieldKey(application, "a", "a", 38, time);
+  checkPlaceholder();
+  field.SetMaximumLength(LONG_INPUT_LENGTH);
+
+  Text::InputFilter filter;
+  filter.SetAllowPattern("[A-Z]");
+  field.SetInputFilter(filter);
+  SendInputFieldKey(application, "a", "a", 38, time);
+  checkPlaceholder();
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, "a");
+  checkPlaceholder();
+
+  SendInputFieldIme(application, field, InputMethodIntegration::PRE_EDIT, "");
+  checkPlaceholder();
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, "");
+  checkPlaceholder();
+
+  END_TEST;
+}
+
+int UtcDaliInputFieldEditKeepsValidTextScrollP(void)
+{
+  UiTestApplication application;
+  InputField        field = CreatePlaceholderInputField();
+  field.SetMaximumLength(LONG_INPUT_LENGTH + 1u);
+  field.SetText(LONG_INPUT);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  const auto  middle        = LONG_INPUT_LENGTH / 2u;
+  const float viewportWidth = field.CalculateScreenBounds().width;
+  field.SetCursorPosition(middle);
+  RenderInputField(application);
+  const float scrolledX = GetInputTextX(field);
+  const float cursorX   = GetInputCursorX(field);
+  uint32_t    time      = 100u;
+  PanInputField(application, field, viewportWidth * (cursorX > viewportWidth * 0.5f ? -0.4f : 0.4f), time);
+  const float pannedX = GetInputTextX(field);
+  DALI_TEST_CHECK(pannedX < -EPSILON && std::abs(pannedX - scrolledX) > EPSILON);
+  const float pannedCursorX = GetInputCursorX(field);
+  DALI_TEST_CHECK(pannedCursorX > EPSILON && pannedCursorX + field.GetCursorWidth() < viewportWidth);
+
+  SendInputFieldKey(application, "a", "a", 38, time);
+  DALI_TEST_EQUALS(field.GetCursorPosition(), middle + 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(GetInputCursorX(field) > pannedCursorX);
+  CheckInputCursorVisible(field, viewportWidth);
+  // The inserted glyph still fits beside the panned cursor, so the scroll is valid.
+  DALI_TEST_EQUALS(GetInputTextX(field), pannedX, EPSILON, TEST_LOCATION);
+
+  SendInputFieldKey(application, "BackSpace", "", DALI_KEY_BACKSPACE, time);
+  DALI_TEST_EQUALS(field.GetText(), Dali::String(LONG_INPUT), TEST_LOCATION);
+  DALI_TEST_EQUALS(field.GetCursorPosition(), middle, TEST_LOCATION);
+  DALI_TEST_CHECK(GetInputTextX(field) < -EPSILON);
+  CheckInputCursorVisible(field, viewportWidth);
 
   END_TEST;
 }

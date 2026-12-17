@@ -15,6 +15,7 @@
  */
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/adaptor-framework/application.h>
 #include <array>
 #include <cstddef>
@@ -221,11 +222,11 @@ private:
       ApplyLanguage(i);
     }
     window.KeyEventSignal().Connect(this, &LanguagePropagationExample::OnKeyEvent);
-    mPanels[0].root.LanguageChangedSignal().Connect(this, [this](Actor actor, StringView)
+    DevelActor::LanguageChangedSignal(mPanels[0].root).Connect(this, [this](Actor actor, StringView)
     {
-      mPanels[0].language.SetText(actor.GetEffectiveLanguage().CStr());
+      mPanels[0].language.SetText(DevelActor::GetEffectiveLanguage(actor).CStr());
     });
-    mPanels[0].language.SetText(mPanels[0].root.GetEffectiveLanguage().CStr());
+    mPanels[0].language.SetText(DevelActor::GetEffectiveLanguage(mPanels[0].root).CStr());
   }
 
   void ApplyLanguage(std::size_t index)
@@ -235,7 +236,7 @@ private:
       return;
     }
     auto& panel = mPanels[index];
-    panel.root.SetLanguage(PRESETS[panel.preset]);
+    DevelActor::SetLanguage(panel.root, PRESETS[panel.preset]);
     panel.language.SetText(PRESETS[panel.preset]);
     UpdateStatus();
   }

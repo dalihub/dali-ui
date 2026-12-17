@@ -1080,6 +1080,110 @@ int UtcDaliEndEllipsisPlaceholderOwnershipP(void)
   END_TEST;
 }
 
+int UtcDaliEndEllipsisPlaceholderFocusTransitionP(void)
+{
+  UiTestApplication application;
+  constexpr const char* LONG_PLACEHOLDER = "Placeholder must be wider than the available field";
+  const Size            fieldSize(100.0f, 45.0f);
+
+  struct Case
+  {
+    const char* placeholder;
+    bool        ellipsis;
+    bool        showOnFocus;
+    bool        expectElision;
+    bool        multiline;
+  };
+
+  const Case cases[] = {
+    {LONG_PLACEHOLDER, true, false, true, false},
+    {LONG_PLACEHOLDER, false, false, false, false},
+    {"Hint", true, false, false, false},
+    {LONG_PLACEHOLDER, true, true, true, false},
+    {"First line\nSecond line\nThird line\nFourth line", true, false, true, true},
+  };
+
+  for(const auto& test : cases)
+  {
+    auto                     controller = Text::Controller::New();
+    auto                     decorator  = Text::Decorator::New(*controller, *controller);
+    Dali::InputMethodContext inputMethodContext;
+    controller->EnableTextInput(decorator, inputMethodContext);
+    controller->SetMultiLineEnabled(test.multiline);
+    controller->SetPlaceholderText(Text::Controller::PLACEHOLDER_TYPE_INACTIVE, test.placeholder);
+    controller->SetPlaceholderText(Text::Controller::PLACEHOLDER_TYPE_ACTIVE, test.placeholder);
+    controller->SetShowPlaceholderOnFocus(test.showOnFocus);
+    controller->SetTextElideEnabled(test.ellipsis);
+    controller->Relayout(fieldSize);
+
+    const auto& view = controller->GetView();
+    auto checkElision = [&] {
+      const auto* result = controller->GetFinalElisionResult();
+      DALI_TEST_EQUALS(result && result->applied, test.expectElision, TEST_LOCATION);
+      DALI_TEST_CHECK(view.GetNumberOfGlyphs() > 0u);
+    };
+    checkElision();
+
+    for(unsigned int repeat = 0; repeat < 2u; ++repeat)
+    {
+      controller->KeyboardFocusGainEvent();
+      controller->Relayout(fieldSize);
+      DALI_TEST_CHECK(controller->GetFinalElisionResult() == nullptr);
+      if(test.showOnFocus)
+      {
+        DALI_TEST_CHECK(view.GetNumberOfGlyphs() > 0u);
+      }
+      else
+      {
+        DALI_TEST_EQUALS(view.GetNumberOfGlyphs(), 0u, TEST_LOCATION);
+        DALI_TEST_EQUALS(controller->GetRenderTextModel()->GetLayoutSize(), Size::ZERO, TEST_LOCATION);
+      }
+
+      controller->KeyboardFocusLostEvent();
+      controller->Relayout(fieldSize);
+      checkElision();
+    }
+  }
+
+  END_TEST;
+}
+
+int UtcDaliEndEllipsisImageOnlyReplacementLayoutP(void)
+{
+  UiTestApplication application;
+  auto              controller = Text::Controller::New();
+  auto              builder    = Text::StyledTextBuilder::New(Dali::String("x"));
+  const Vector2     imageSize(24.0f, 18.0f);
+  DALI_TEST_CHECK(builder.SetSpan(Text::ImageSpan::New(Text::ImageAttributes("image-only.png", imageSize)), 0u, 1u));
+  controller->SetStyledText(builder.Build());
+  controller->SetTextElideEnabled(true);
+  controller->Relayout(Size(100.0f, 45.0f));
+
+  auto& impl       = Text::Controller::Impl::GetImplementation(*controller);
+  auto& baseGlyphs = impl.mModel->mVisualModel->mGlyphs;
+  const auto layoutGeneration = impl.GetReplacementRenderState().layoutGeneration;
+  // The projection owns relayout even when the ordinary glyph cache is empty.
+  baseGlyphs.Clear();
+  const Size resized(120.0f, 45.0f);
+  controller->Relayout(resized);
+  DALI_TEST_EQUALS(baseGlyphs.Count(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(controller->HasValidReplacementSource());
+
+  const auto& replacement = impl.GetReplacementRenderState();
+  DALI_TEST_CHECK(replacement.processingModel);
+  DALI_TEST_CHECK(replacement.layoutGeneration > layoutGeneration);
+  DALI_TEST_EQUALS(controller->GetRenderTextModel()->GetControlSize(), resized, TEST_LOCATION);
+  DALI_TEST_EQUALS(replacement.placements.Count(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(replacement.placements[0u].visible);
+  DALI_TEST_EQUALS(replacement.placements[0u].size, imageSize, TEST_LOCATION);
+
+  const auto& glyphs = replacement.processingModel->mVisualModel->mGlyphs;
+  DALI_TEST_EQUALS(glyphs.Count(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(Text::IsSyntheticReplacementGlyph(glyphs[0u]));
+
+  END_TEST;
+}
+
 int UtcDaliEndEllipsisFinalShapeAndClusterP(void)
 {
   UiTestApplication application;

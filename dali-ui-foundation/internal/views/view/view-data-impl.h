@@ -77,6 +77,14 @@ class CoreInteractionObject;
 /// @warning Please change this value if view.h add new enum as Dali::Ui::View::ANIMATABLE_PROPERTY_START_INDEX + 500
 inline constexpr Property::Index VIEW_EFFECTIVE_SCALE_PROPERTY_INDEX = View::ANIMATABLE_PROPERTY_START_INDEX + 500;
 
+/// @brief One past the last value of each public accessibility enum.
+/// Kept internal: a count in the public enum is a value that changes whenever the enum grows.
+/// @warning Point each one at the new last value when a value is appended to its enum.
+inline constexpr uint32_t ACCESSIBILITY_STATE_COUNT         = static_cast<uint32_t>(Accessibility::State::EXPANDED) + 1u;
+inline constexpr uint32_t ACCESSIBILITY_READING_INFO_COUNT  = static_cast<uint32_t>(Accessibility::ReadingInfo::STATE) + 1u;
+inline constexpr uint32_t ACCESSIBILITY_ROLE_END            = static_cast<uint32_t>(Accessibility::Role::EMBEDDED) + 1u;
+inline constexpr uint32_t ACCESSIBILITY_RELATION_TYPE_COUNT = static_cast<uint32_t>(Accessibility::RelationType::ERROR_FOR) + 1u;
+
 class AttachmentContainer;
 
 namespace Visual
@@ -2118,7 +2126,7 @@ private:
 
   std::unique_ptr<AccessibilityData> mAccessibilityData;
   AccessibleObjectCreator            mAccessibleObjectCreator;
-  int32_t                            mAccessibilityRole : Dali::Log<static_cast<uint32_t>(Accessibility::Role::MAX_COUNT)>::value + 2; ///< Frequently touched accessibility-related value kept here to avoid AccessibilityData creation.
+  int32_t                            mAccessibilityRole : Dali::Log<ACCESSIBILITY_ROLE_END>::value + 2; ///< Frequently touched accessibility-related value kept here to avoid AccessibilityData creation.
 
   bool         mSkipChildrenUpdate : 1;                           ///< True while a ...PreservingLayout() call on a child of this view runs (ScopedSkipChildrenUpdate); suppresses OnChildOrderChanged only.
   bool         mMeasureCacheValid : 1;                            ///< True when mLastMeasureConstraint + the scale key + mMeasuredSize hold a usable cache entry. Cleared ONLY via DropMeasureCacheEntry(), which also retracts the record sharing the KEY slot.

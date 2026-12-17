@@ -22,11 +22,14 @@
 #include <dali-ui-foundation/integration-api/visuals/text-visual-properties-integ.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-base-impl.h>
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
+#include <dali-ui-foundation/integration-api/visuals/visuals-container.h>
 #include <dali-ui-foundation/internal/builder/builder-impl.h>
 #include <dali-ui-foundation/internal/builder/dictionary.h>
 #include <dali-ui-foundation/internal/builder/style.h>
 #include <dali-ui-foundation/internal/focus-manager/focus-finder.h>
 #include <dali-ui-foundation/internal/views/view/inner-shadow.h>
+#include <dali-ui-foundation/internal/views/view/view-data-impl.h>
+#include <dali-ui-foundation/internal/views/view/view-internal-depth-slots.h>
 #include <dali-ui-foundation/internal/visuals/visual-base-impl.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali.h>
@@ -318,5 +321,24 @@ int UtcDaliVisualBaseInstancePropertyMapsP(void)
   const Property::Value* animatedType = animatedMap.Find(Dali::Ui::Integration::Visual::Property::TYPE);
   DALI_TEST_CHECK(animatedType);
   DALI_TEST_EQUALS(animatedType->Get<int>(), static_cast<int>(Dali::Ui::Integration::InternalVisualType::ANIMATED_IMAGE), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliViewVisualDataInvalidDepthLayerN(void)
+{
+  UiTestApplication application;
+  tet_infoline("UtcDaliViewVisualDataInvalidDepthLayerN - a depth layer outside the View's containers is rejected");
+
+  View       view          = View::New();
+  VisualBase visual        = ColorVisual::New();
+  const auto pastLastLayer = static_cast<Visual::DepthLayer>(Dali::Ui::Internal::VISUAL_DEPTH_LAYER_COUNT);
+
+  auto& viewData = Dali::Ui::Internal::ViewDataImpl::Get(Ui::GetImpl(view));
+  DALI_TEST_EQUALS(viewData.AddShadowVisualObject(visual, Visual::DepthLayer::NONE), false, TEST_LOCATION);
+  DALI_TEST_EQUALS(viewData.AddShadowVisualObject(visual, pastLastLayer), false, TEST_LOCATION);
+
+  DALI_TEST_ASSERTION(Ui::Integration::VisualsContainer::New(view, Visual::DepthLayer::NONE), "Invalid depth layer inputed!");
+  DALI_TEST_ASSERTION(Ui::Integration::VisualsContainer::New(view, pastLastLayer), "Invalid depth layer inputed!");
+
   END_TEST;
 }

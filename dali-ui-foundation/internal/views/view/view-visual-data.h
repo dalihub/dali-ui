@@ -27,6 +27,7 @@
 #include <dali-ui-foundation/integration-api/visuals/visuals-container.h>
 #include <dali-ui-foundation/internal/builder/dictionary.h>
 #include <dali-ui-foundation/internal/builder/style.h>
+#include <dali-ui-foundation/internal/views/view/view-internal-depth-slots.h>
 #include <dali-ui-foundation/internal/visuals/visual-constraint-observer.h>
 #include <dali-ui-foundation/internal/visuals/visual-event-observer.h>
 #include <dali-ui-foundation/public-api/visuals/visual-types.h>
@@ -404,7 +405,7 @@ public:
   RegisteredVisualContainer       mRemoveVisuals; ///< List of visuals that are being replaced by another visual once ready
 
 public:
-  Ui::Integration::VisualsContainer mVisualObjectsContainer[static_cast<uint32_t>(Dali::Ui::Visual::DepthLayer::MAX_COUNT)]; ///< The containers for VisualBase class.
+  Ui::Integration::VisualsContainer mVisualObjectsContainer[VISUAL_DEPTH_LAYER_COUNT]; ///< The containers for VisualBase class.
 
 private:
   ViewDataImpl& mOuter;

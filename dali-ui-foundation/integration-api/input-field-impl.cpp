@@ -1651,7 +1651,7 @@ void InputFieldImpl::OnInitialize()
   mController->SetTextElideEnabled(false);
 
   self.LayoutDirectionChangedSignal().Connect(this, &InputFieldImpl::OnLayoutDirectionChanged);
-  self.LanguageChangedSignal().Connect(this, &InputFieldImpl::OnLanguageChanged);
+  DevelActor::LanguageChangedSignal(self).Connect(this, &InputFieldImpl::OnLanguageChanged);
   SynchronizeTextLanguage();
 
   auto viewHandle = Ui::View::DownCast(self);

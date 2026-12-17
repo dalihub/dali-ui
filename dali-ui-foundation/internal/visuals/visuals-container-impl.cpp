@@ -320,7 +320,7 @@ VisualsContainer::VisualsContainer(Dali::Ui::View view, Dali::Ui::Visual::DepthL
   mDepthLayer(depthLayer),
   mVisualIndexConverter()
 {
-  DALI_ASSERT_ALWAYS(0 <= static_cast<int>(mDepthLayer) && static_cast<int>(mDepthLayer) < static_cast<int>(Dali::Ui::Visual::DepthLayer::MAX_COUNT) && "Invalid depth layer inputed!");
+  DALI_ASSERT_ALWAYS(0 <= static_cast<int>(mDepthLayer) && static_cast<int>(mDepthLayer) < static_cast<int>(VISUAL_DEPTH_LAYER_COUNT) && "Invalid depth layer inputed!");
 }
 
 VisualsContainer::~VisualsContainer()

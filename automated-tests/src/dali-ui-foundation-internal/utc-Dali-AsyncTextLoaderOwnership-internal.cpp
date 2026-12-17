@@ -16,6 +16,7 @@
  */
 
 #include <dali-ui-test-suite-utils.h>
+#include <dali-ui/ui-environment-variable.h>
 #include <dali-ui/ui-text-abstraction.h>
 #include <dali-ui-foundation/internal/text/async-text/async-text-loader.h>
 #include <dali-ui-foundation/internal/text/async-text/async-text-manager.h>
@@ -36,6 +37,38 @@ using namespace Dali;
 namespace
 {
 namespace UiText = Dali::Ui::Text;
+}
+
+int UtcDaliAsyncTextLoaderCountFromEnvironmentP(void)
+{
+  constexpr char LOADER_COUNT_ENV[] = "DALI_TEXT_NUMBER_OF_ASYNC_TEXT_LOADER";
+  struct LoaderCountCase
+  {
+    const char* value;
+    size_t      expected;
+  };
+  constexpr LoaderCountCase cases[] = {
+    {nullptr, 4u},
+    {" \t+7suffix", 7u},
+    {"", 1u},
+    {"invalid", 1u},
+    {"999999999999999999999999999999", 16u},
+    {"-999999999999999999999999999999", 1u},
+  };
+
+  UiTestApplication application;
+  for(const auto& testCase : cases)
+  {
+    // Leave the variable unset for the first case.
+    if(testCase.value)
+    {
+      EnvironmentVariable::SetTestEnvironmentVariable(LOADER_COUNT_ENV, testCase.value);
+    }
+
+    auto manager = UiText::Internal::AsyncTextManager::New();
+    DALI_TEST_EQUALS(manager->mAvailableLoaders.size(), testCase.expected, TEST_LOCATION);
+  }
+  END_TEST;
 }
 
 int UtcDaliAsyncTextCustomFontRequestOrderP(void)

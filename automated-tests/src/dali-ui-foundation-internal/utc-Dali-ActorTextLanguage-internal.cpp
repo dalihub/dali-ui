@@ -25,6 +25,7 @@
 #include <dali-ui-foundation/public-api/views/text-controls/input-field.h>
 #include <dali-ui-foundation/public-api/views/text-controls/label.h>
 #include <dali-ui-test-suite-utils.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/adaptor-framework/adaptor.h>
 #include <dali/integration-api/core.h>
 
@@ -115,10 +116,10 @@ void FontFamilyGetterCompatibility(UiTestApplication& application)
   };
 
   checkImplicit();
-  control.SetLanguage("ja_JP.UTF-8");
+  DevelActor::SetLanguage(control, "ja_JP.UTF-8");
   checkImplicit();
-  parent.SetLanguage("ko_KR");
-  control.SetLanguage("");
+  DevelActor::SetLanguage(parent, "ko_KR");
+  DevelActor::SetLanguage(control, "");
   checkImplicit();
   Adaptor::Get().LocaleChangedSignal().Emit("zh_TW");
   checkImplicit();
@@ -131,7 +132,7 @@ void FontFamilyGetterCompatibility(UiTestApplication& application)
       control.SetFontFamily("Authored Family");
     }
     control.SetFontSize(20.0f);
-    control.SetLanguage("en_US");
+    DevelActor::SetLanguage(control, "en_US");
     if(!familyFirst)
     {
       control.SetFontFamily("Authored Family");
@@ -152,30 +153,30 @@ void SourceAndInvalid(UiTestApplication& application)
   auto parent     = Actor::New();
   parent.Add(control);
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
-  control.SetLanguage("sr_RS@latin");
+  DevelActor::SetLanguage(control, "sr_RS@latin");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
-  control.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(control, "ja_JP");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ja-jp"), TEST_LOCATION);
-  control.SetLanguage("sr_RS@latin");
+  DevelActor::SetLanguage(control, "sr_RS@latin");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ja-jp"), TEST_LOCATION);
-  control.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(control, "ko_KR");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
   auto&      model    = Ui::Text::Controller::Impl::GetImplementation(*controller);
   const auto revision = model.mRenderRevision;
-  control.SetLanguage("KO_kr.UTF-8");
-  control.SetLanguage("ko_KR.utf8");
+  DevelActor::SetLanguage(control, "KO_kr.UTF-8");
+  DevelActor::SetLanguage(control, "ko_KR.utf8");
   DALI_TEST_EQUALS(model.mRenderRevision, revision, TEST_LOCATION);
-  parent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(parent, "ja_JP");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
-  control.SetLanguage("");
+  DevelActor::SetLanguage(control, "");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ja-jp"), TEST_LOCATION);
-  parent.SetLanguage("zh_TW.UTF-8");
+  DevelActor::SetLanguage(parent, "zh_TW.UTF-8");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("zh-tw"), TEST_LOCATION);
-  parent.SetLanguage("");
+  DevelActor::SetLanguage(parent, "");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
-  control.SetLanguage("ja_JP");
-  control.SetLanguage("invalid value");
-  control.SetLanguage("");
+  DevelActor::SetLanguage(control, "ja_JP");
+  DevelActor::SetLanguage(control, "invalid value");
+  DevelActor::SetLanguage(control, "");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
 }
 
@@ -195,16 +196,16 @@ void EventDrivenMeasurementAndScene(UiTestApplication& application)
   };
 
   // An ordinary effective change applies before any off-scene measurement.
-  control.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(control, "ko_KR");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
   measure();
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
-  control.SetLanguage("");
+  DevelActor::SetLanguage(control, "");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
 
   auto parent = Actor::New();
   parent.Add(control);
-  parent.SetLanguage("ja_JP"); // Same effective language: no public signal.
+  DevelActor::SetLanguage(parent, "ja_JP"); // Same effective language: no public signal.
   // Measurements now use the applied selection, including on a cache miss.
   measure();
   impl.Measure(101.0f, 101.0f);
@@ -217,7 +218,7 @@ void EventDrivenMeasurementAndScene(UiTestApplication& application)
   measure();
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ja-jp"), TEST_LOCATION);
   auto other = Actor::New();
-  other.SetLanguage("zh_CN");
+  DevelActor::SetLanguage(other, "zh_CN");
   application.GetScene().Add(other);
   other.Add(control);
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("zh-cn"), TEST_LOCATION);
@@ -231,18 +232,18 @@ void EventDrivenMeasurementAndScene(UiTestApplication& application)
   impl.Measure(100.0f, 100.0f);
   auto& data = Ui::Internal::ViewDataImpl::Get(impl);
   DALI_TEST_CHECK(data.IsMeasureCacheValid());
-  control.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(control, "ja_JP");
   impl.Measure(100.0f, 100.0f);
   measure();
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
-  control.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(control, "ko_KR");
   DALI_TEST_CHECK(!data.IsMeasureCacheValid());
   measure();
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
 
   // The reverse same-effective transition also waits for an event, not a request.
-  control.SetLanguage("ja_JP");
-  control.SetLanguage("");
+  DevelActor::SetLanguage(control, "ja_JP");
+  DevelActor::SetLanguage(control, "");
   measure();
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ja-jp"), TEST_LOCATION);
   application.GetScene().Add(control);
@@ -253,7 +254,7 @@ template<typename Control>
 void LanguageAuthoredBeforeInitialization(UiTestApplication& application)
 {
   auto parent = Actor::New();
-  parent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(parent, "ja_JP");
   for(bool inherited : {false, true})
   {
     unsigned          created = 0u;
@@ -270,7 +271,7 @@ void LanguageAuthoredBeforeInitialization(UiTestApplication& application)
         }
         else
         {
-          control.SetLanguage("ja_JP");
+          DevelActor::SetLanguage(control, "ja_JP");
         }
       }
     });
@@ -290,8 +291,8 @@ void LocaleAndReentrancy(UiTestApplication& application)
   auto& model      = Ui::Text::Controller::Impl::GetImplementation(*controller);
   for(const char* initial : {"", "ja_JP"})
   {
-    control.SetLanguage(initial);
-    control.SetLanguage("sr_RS@latin");
+    DevelActor::SetLanguage(control, initial);
+    DevelActor::SetLanguage(control, "sr_RS@latin");
     const auto revision = model.mRenderRevision;
     Adaptor::Get().LocaleChangedSignal().Emit("ko_KR");
     DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string(*initial ? "ja-jp" : ""), TEST_LOCATION);
@@ -299,25 +300,25 @@ void LocaleAndReentrancy(UiTestApplication& application)
     application.GetCore().SetDefaultLanguage("ko_KR");
   }
   // Observe both no-signal source transitions at the locale boundary.
-  control.SetLanguage("");
-  control.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(control, "");
+  DevelActor::SetLanguage(control, "ko_KR");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
   Adaptor::Get().LocaleChangedSignal().Emit("ko_KR");
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("ko-kr"), TEST_LOCATION);
-  control.SetLanguage("");
+  DevelActor::SetLanguage(control, "");
   Adaptor::Get().LocaleChangedSignal().Emit("ko_KR");
   DALI_TEST_CHECK(controller->GetTextLanguage().empty());
 
   auto parent = Actor::New();
   auto other  = Actor::New();
-  other.SetLanguage("zh_TW");
+  DevelActor::SetLanguage(other, "zh_TW");
   ConnectionTracker tracker;
-  parent.LanguageChangedSignal().Connect(&tracker, [&](Actor, StringView)
+  DevelActor::LanguageChangedSignal(parent).Connect(&tracker, [&](Actor, StringView)
   {
     other.Add(control);
   });
   parent.Add(control);
-  parent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(parent, "ja_JP");
   DALI_TEST_EQUALS(control.GetParent(), other, TEST_LOCATION);
   DALI_TEST_EQUALS(controller->GetTextLanguage(), std::string("zh-tw"), TEST_LOCATION);
 }
@@ -444,7 +445,7 @@ void PaddingFollowsActor(UiTestApplication& application)
   control.SetText("abc אבג مرحبا");
   control.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
   control.SetLayoutDirectionMode(Ui::Text::LayoutDirectionMode::LOCALE);
-  control.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(control, "ar-SA");
   auto  controller = ControllerFor(control);
   Actor actor      = control;
   auto  check      = [&](float left, LayoutDirection::Type textDirection)
@@ -462,17 +463,17 @@ void PaddingFollowsActor(UiTestApplication& application)
   check(30.0f, LayoutDirection::RIGHT_TO_LEFT);
   // Moving the inset origin must not reverse or move the content-local glyphs.
   DALI_TEST_EQUALS(model.mModel->mVisualModel->mGlyphPositions[0u], firstGlyph, 0.001f, TEST_LOCATION);
-  control.SetLanguage("en-US");
+  DevelActor::SetLanguage(control, "en-US");
   check(30.0f, LayoutDirection::LEFT_TO_RIGHT);
   control.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
   check(10.0f, LayoutDirection::LEFT_TO_RIGHT);
-  parent.SetLanguage("ar-SA");
-  control.SetLanguage("");
+  DevelActor::SetLanguage(parent, "ar-SA");
+  DevelActor::SetLanguage(control, "");
   check(10.0f, LayoutDirection::RIGHT_TO_LEFT);
-  parent.SetLanguage("en-US");
+  DevelActor::SetLanguage(parent, "en-US");
   check(10.0f, LayoutDirection::LEFT_TO_RIGHT);
   control.SetLayoutDirectionMode(Ui::Text::LayoutDirectionMode::INHERIT);
-  control.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(control, "ar-SA");
   check(10.0f, LayoutDirection::LEFT_TO_RIGHT);
   control.SetLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
   check(30.0f, LayoutDirection::RIGHT_TO_LEFT);
@@ -486,7 +487,7 @@ void PaddingPreservesInputGeometry(UiTestApplication& application)
   control.SetRequestedHeight(80.0f);
   control.SetPadding(Insets(10.0f, 30.0f, 5.0f, 7.0f));
   control.SetText("abc אבג مرحبا");
-  control.SetLanguage("ar-SA");
+  DevelActor::SetLanguage(control, "ar-SA");
   control.SetLayoutDirectionMode(Ui::Text::LayoutDirectionMode::LOCALE);
   control.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
   application.GetScene().Add(control);

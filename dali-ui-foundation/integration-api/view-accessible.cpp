@@ -114,7 +114,7 @@ Dali::Actor CreateHighlightIndicatorActor()
 bool IsRoleV2(int32_t rawRole)
 {
   return rawRole >= static_cast<int32_t>(Accessibility::ROLE_START_INDEX) &&
-         rawRole < static_cast<int32_t>(Accessibility::Role::MAX_COUNT);
+         rawRole < static_cast<int32_t>(Internal::ACCESSIBILITY_ROLE_END);
 }
 
 #define TO_V1_ROLE_TYPE(v2RoleType, v1RoleType) \

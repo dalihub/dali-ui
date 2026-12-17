@@ -17,6 +17,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/adaptor-framework/input-method-context-integ.h>
 #include <dali/integration-api/events/key-event-integ.h>
 #include <stdlib.h>
@@ -167,6 +168,28 @@ void ExpectInputEditorConicGradient(const Gradient::Base& gradient)
   DALI_TEST_EQUALS(stops[1u].GetColor().GetRgba(), Vector4(1.0f, 1.0f, 0.0f, 0.35f), TEST_LOCATION);
 }
 
+Actor FindInputEditorTextActor(Actor parent)
+{
+  for(uint32_t index = 0u; index < parent.GetChildCount(); ++index)
+  {
+    Actor child = parent.GetChildAt(index);
+    if(child.GetRendererCount() > 0u)
+    {
+      const auto textures = child.GetRendererAt(0u).GetTextures();
+      if(textures && textures.GetTextureCount() > 0u && textures.GetTexture(0u))
+      {
+        // The glyph atlas mesh's parent carries the text scroll offset.
+        return parent;
+      }
+    }
+    if(Actor textActor = FindInputEditorTextActor(child))
+    {
+      return textActor;
+    }
+  }
+  return {};
+}
+
 } // namespace
 
 void utc_dali_input_editor_startup(void)
@@ -184,7 +207,7 @@ int UtcDaliInputEditorLanguageLocaleContractP(void)
   UiTestApplication application;
   auto              editor = InputEditor::New();
   auto&             impl   = static_cast<Dali::Ui::Integration::InputEditorImpl&>(editor.GetImplementation());
-  editor.SetLanguage("JA_jp.UTF-8");
+  DevelActor::SetLanguage(editor, "JA_jp.UTF-8");
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ja-jp"), TEST_LOCATION);
   editor.SetRequestedWidth(300.f);
   editor.SetRequestedHeight(140.f);
@@ -198,11 +221,11 @@ int UtcDaliInputEditorLanguageLocaleContractP(void)
   ConnectionTracker tracker;
   editor.LayoutFinishedSignal().Connect(&tracker, [&](View, LayoutRect)
   { ++layouts; });
-  editor.SetLanguage("ja-JP");
-  editor.SetLanguage("ja--JP");
+  DevelActor::SetLanguage(editor, "ja-JP");
+  DevelActor::SetLanguage(editor, "ja--JP");
   settle();
   DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
-  editor.SetLanguage("");
+  DevelActor::SetLanguage(editor, "");
   settle();
   DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo"), TEST_LOCATION);
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
@@ -234,7 +257,7 @@ int UtcDaliInputEditorLanguageLocalePreeditP(void)
   editor.TextChangedSignal().Connect(&tracker, [&](View)
   { ++textChanges; });
   const auto cursor = editor.GetCursorPosition();
-  editor.SetLanguage("ko-KR");
+  DevelActor::SetLanguage(editor, "ko-KR");
   settle();
   DALI_TEST_EQUALS(editor.GetText(), Dali::String("one\ntwo한"), TEST_LOCATION);
   DALI_TEST_EQUALS(editor.GetCursorPosition(), cursor, TEST_LOCATION);
@@ -2178,15 +2201,28 @@ int UtcDaliInputEditorTouchSelectionGesturesP(void)
 
   editor.SetText("first line\nsecond line\nthird line\nfourth line\nfifth line\nsixth line\nseventh line");
   editor.SetRequestedHeight(60.0f);
+  editor.SetCursorPosition(0u);
+  // Keep the glyph atlas as the only textured visual in the pan fixture.
+  editor.SetTextHandleEnabled(false);
   application.SendNotification();
   application.Render();
+
+  const Actor textActor = FindInputEditorTextActor(editor);
+  DALI_TEST_CHECK(textActor);
+  DALI_TEST_CHECK(textActor.GetCurrentProperty<float>(Actor::Property::SIZE_HEIGHT) >
+                  editor.GetCurrentProperty<float>(Actor::Property::SIZE_HEIGHT));
+  const float initialY = textActor.GetCurrentProperty<float>(Actor::Property::POSITION_Y);
+
   uint32_t panTime = 900u;
   TestStartPan(application, Vector2(40.0f, 45.0f), Vector2(40.0f, 25.0f), panTime);
   TestMovePan(application, Vector2(40.0f, 10.0f), panTime + 16u);
   TestEndPan(application, Vector2(40.0f, 10.0f), panTime + 32u);
   application.SendNotification();
   application.Render();
-  DALI_TEST_CHECK(editor.GetText().Size() > 0u);
+
+  const Actor scrolledTextActor = FindInputEditorTextActor(editor);
+  DALI_TEST_CHECK(scrolledTextActor);
+  DALI_TEST_CHECK(scrolledTextActor.GetCurrentProperty<float>(Actor::Property::POSITION_Y) < initialY);
   END_TEST;
 }
 
