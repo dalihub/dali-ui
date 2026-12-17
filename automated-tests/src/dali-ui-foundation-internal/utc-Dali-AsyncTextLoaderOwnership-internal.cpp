@@ -56,6 +56,7 @@ int UtcDaliAsyncTextLoaderCountFromEnvironmentP(void)
     {"-999999999999999999999999999999", 1u},
   };
 
+  UiTestApplication application;
   for(const auto& testCase : cases)
   {
     // Leave the variable unset for the first case.
@@ -64,10 +65,8 @@ int UtcDaliAsyncTextLoaderCountFromEnvironmentP(void)
       EnvironmentVariable::SetTestEnvironmentVariable(LOADER_COUNT_ENV, testCase.value);
     }
 
-    UiTestApplication application;
-    auto              manager = UiText::AsyncTextManager::Get();
-    DALI_TEST_CHECK(manager);
-    DALI_TEST_EQUALS(UiText::GetImplementation(manager).mAvailableLoaders.size(), testCase.expected, TEST_LOCATION);
+    auto manager = UiText::Internal::AsyncTextManager::New();
+    DALI_TEST_EQUALS(manager->mAvailableLoaders.size(), testCase.expected, TEST_LOCATION);
   }
   END_TEST;
 }
