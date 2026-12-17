@@ -19,7 +19,6 @@
 #include <dali/devel-api/adaptor-framework/actor-accessible.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-back-forward-list-item.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-back-forward-list.h>
-#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-certificate.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-console-message.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-context-menu-item.h>
@@ -388,7 +387,7 @@ private:
   float                              mockZoomFactor;
 };
 
-class MockConfiguredWebEngineContext : public MockWebEngineContext, public Dali::WebEngineBrowserContext, public Dali::WebEngineContextConfiguration, public Dali::WebEngineAsyncRequestContext, public Dali::Integration::WebEngineNativeHandleProvider
+class MockConfiguredWebEngineContext : public MockWebEngineContext, public Dali::WebEngineContextConfiguration, public Dali::WebEngineAsyncRequestContext, public Dali::Integration::WebEngineNativeHandleProvider
 {
 public:
   Dali::Any nativeHandle;
@@ -412,27 +411,6 @@ public:
   void SetRequestOrigin(Dali::WebEnginePlugin*, uint32_t id) override
   {
     asyncRequests.viewId = id;
-  }
-
-  void RegisterMimeOverriddenCallback(Dali::WebEngineContext::WebEngineMimeOverriddenCallback callback) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.mimeCallbackCalls;
-    controls.mimeOverride = std::move(callback);
-  }
-
-  uint32_t StartInspectorServer(uint32_t port) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    controls.inspectorPort = port;
-    return controls.inspectorResult;
-  }
-
-  bool StopInspectorServer() override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.inspectorStopCalls;
-    return controls.inspectorStopResult;
   }
 
 
@@ -652,23 +630,17 @@ public:
 class MockWebEngineCertificate : public Dali::WebEngineCertificate
 {
 public:
-  explicit MockWebEngineCertificate(Test::WebEngine::CertificateConfirmationState* state = nullptr)
-  : mState(state)
+  MockWebEngineCertificate()
   {
   }
 
   void Allow(bool allowed) override
   {
-    if(mState)
-    {
-      ++mState->decisions;
-      mState->allowed = allowed;
-    }
   }
 
   bool IsFromMainFrame() const override
   {
-    return mState ? mState->fromMainFrame : true;
+    return true;
   }
 
   std::string GetPem() const override
@@ -683,16 +655,13 @@ public:
 
   int GetPolicyDecisionError() const override
   {
-    return mState ? mState->error : 1;
+    return 1;
   }
 
   bool SuspendPolicyDecision() const override
   {
     return true;
   }
-
-private:
-  Test::WebEngine::CertificateConfirmationState* mState;
 };
 
 class MockWebEngineHttpAuthHandler : public Dali::WebEngineHttpAuthHandler
@@ -1298,9 +1267,6 @@ public:
 
   void EnableDoNotTrack(bool enabled) override
   {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.doNotTrackCalls;
-    controls.lastSettingValue = enabled;
   }
 
   void AllowFileAccessFromExternalUrl(bool allowed) override
@@ -1309,9 +1275,6 @@ public:
 
   void AllowScriptsOpenWindows(bool allowed) override
   {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.javaScriptPopupCalls;
-    controls.lastSettingValue = allowed;
   }
 
   bool SetViewportMetaTag(bool enable) override
@@ -1360,9 +1323,6 @@ public:
 
   void EnableDragAndDrop(bool enable) override
   {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.dragDropCalls;
-    controls.lastSettingValue = enable;
   }
 
   void SetDefaultAudioInputDevice(const std::string& deviceId) const override
@@ -1399,7 +1359,7 @@ private:
   int         mockImeStyle;
 };
 
-class MockWebEnginePlugin : public Dali::WebEnginePlugin, public Dali::WebEngineBrowserView
+class MockWebEnginePlugin : public Dali::WebEnginePlugin
 {
 public:
   MockWebEnginePlugin()
@@ -1836,57 +1796,6 @@ public:
 
   void SetVideoHole(bool enabled, bool isWaylandWindow) override
   {
-  }
-
-  bool RequestPageVisibility(PageVisibilityState state) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.pageVisibilityCalls;
-    controls.lastPageVisibility = static_cast<int>(state);
-    return controls.pageVisibilityResult;
-  }
-
-  void SetAtkUsageAllowed(bool allowed) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.atkCalls;
-    controls.atkAllowed = allowed;
-  }
-
-  void SetCloseRequestedCallback(std::function<void()> callback) override
-  {
-    Test::WebEngine::GetBrowserControlsState().closeRequested = std::move(callback);
-  }
-
-  void SetImeOpenedCallback(std::function<void()> callback) override
-  {
-    Test::WebEngine::GetBrowserControlsState().imeOpened = std::move(callback);
-  }
-
-  void SetImeClosedCallback(std::function<void()> callback) override
-  {
-    Test::WebEngine::GetBrowserControlsState().imeClosed = std::move(callback);
-  }
-
-  void SetSubtitleNotificationsEnabled(bool enabled) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.subtitleCalls;
-    controls.lastSettingValue = enabled;
-  }
-
-  void SetSoftwareAudioDecodingEnabled(bool enabled) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.softwareAudioCalls;
-    controls.lastSettingValue = enabled;
-  }
-
-  void SetMousePointerSupportEnabled(bool enabled) override
-  {
-    auto& controls = Test::WebEngine::GetBrowserControlsState();
-    ++controls.mousePointerCalls;
-    controls.lastSettingValue = enabled;
   }
 
 private:
@@ -3437,9 +3346,7 @@ bool WebEngine::SendTouchEvent(const TouchEvent& touch)
 
 bool WebEngine::SendKeyEvent(const KeyEvent& event)
 {
-  auto& state = Test::WebEngine::GetRuntimeState();
-  ++state.keyEventsSent;
-  return state.keyEventResult;
+  return true;
 }
 
 bool WebEngine::SendHoverEvent(const HoverEvent& event)
@@ -3733,12 +3640,6 @@ std::function<void(ResponsePolicyState&)> CaptureResponsePolicyCallback(Dali::We
   };
 }
 
-void RequestCertificateConfirmation(Dali::WebEngine engine, CertificateConfirmationState& state)
-{
-  auto callback = Dali::Internal::Adaptor::GetImplementation(engine).mCertificateConfirmCallback;
-  callback(std::make_unique<Dali::Internal::Adaptor::MockWebEngineCertificate>(&state));
-}
-
 std::function<void(int)> CaptureConsoleMessageCallback(Dali::WebEngine engine)
 {
   auto callback = Dali::Internal::Adaptor::GetImplementation(engine).mConsoleMessageCallback;
@@ -3875,12 +3776,6 @@ RuntimeState& GetRuntimeState()
   return state;
 }
 
-BrowserControlsState& GetBrowserControlsState()
-{
-  static BrowserControlsState state;
-  return state;
-}
-
 CookieState& GetCookieState(Dali::WebEngineCookieManager* manager)
 {
   return dynamic_cast<Dali::Internal::Adaptor::MockWebEngineCookieManager&>(*manager).state;
@@ -3992,25 +3887,6 @@ bool WebEngineRuntime::SelectType(int32_t type)
 bool WebEngineRuntime::HasInitializationStarted()
 {
   return Test::WebEngine::GetRuntimeState().started;
-}
-
-bool WebEngineRuntime::IsReady()
-{
-  return Test::WebEngine::GetBrowserControlsState().ready;
-}
-
-bool WebEngineRuntime::WaitForReady(uint32_t timeoutMs)
-{
-  auto& controls = Test::WebEngine::GetBrowserControlsState();
-  controls.lastWaitTimeout = timeoutMs;
-  return controls.waitResult;
-}
-
-void WebEngineRuntime::SetWebSdiEnabled(bool enabled)
-{
-  auto& controls = Test::WebEngine::GetBrowserControlsState();
-  ++controls.webSdiCalls;
-  controls.webSdiEnabled = enabled;
 }
 
 WebEngineArgumentsResult WebEngineRuntime::SetArguments(uint32_t argc, char** argv)
