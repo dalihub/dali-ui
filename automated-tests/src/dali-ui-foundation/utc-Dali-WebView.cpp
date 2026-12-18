@@ -22,6 +22,7 @@
 #include <type_traits>
 #include <vector>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-console-message.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-context.h>
 #include <dali-ui-test-suite-utils.h>
 #include <test-native-image.h>
 #include <ui-event-thread-callback.h>
@@ -3214,6 +3215,11 @@ int UtcDaliWebProfileBrowserControlsP(void)
   auto& controls = Test::WebEngine::GetBrowserControlsState();
 
   WebProfileExtension::SetApplicationType(profile, WebProfileExtension::ApplicationType::HBB_TV);
+  DALI_TEST_EQUALS(controls.applicationTypeCalls, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(controls.lastApplicationType, static_cast<int>(Dali::WebEngineContext::ApplicationType::HBB_TV), TEST_LOCATION);
+  WebProfileExtension::SetApplicationType(profile, WebProfileExtension::ApplicationType::HBB_TV_UPSTREAM);
+  DALI_TEST_EQUALS(controls.applicationTypeCalls, 2, TEST_LOCATION);
+  DALI_TEST_EQUALS(controls.lastApplicationType, static_cast<int>(Dali::WebEngineContext::ApplicationType::HBB_TV_UPSTREAM), TEST_LOCATION);
 
   controls.inspectorResult = 9222u;
   DALI_TEST_EQUALS(WebProfileExtension::StartInspectorServer(profile, 9222u), 9222u, TEST_LOCATION);

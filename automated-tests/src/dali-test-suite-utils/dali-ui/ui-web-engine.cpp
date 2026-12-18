@@ -316,6 +316,9 @@ public:
 
   void SetApplicationType(const Dali::WebEngineContext::ApplicationType applicationType) override
   {
+    auto& controls = Test::WebEngine::GetBrowserControlsState();
+    ++controls.applicationTypeCalls;
+    controls.lastApplicationType = static_cast<int>(applicationType);
   }
 
   void SetTimeOffset(float timeOffset) override

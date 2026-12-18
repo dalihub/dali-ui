@@ -98,6 +98,8 @@ struct BrowserControlsState
   uint32_t lastWaitTimeout = 0;
   int webSdiCalls = 0;
   bool webSdiEnabled = false;
+  int applicationTypeCalls = 0;
+  int lastApplicationType = -1;
   int pageVisibilityCalls = 0;
   int lastPageVisibility = -1;
   bool pageVisibilityResult = true;

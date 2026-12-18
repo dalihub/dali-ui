@@ -252,10 +252,11 @@ DALI_UI_API bool SetRequestCancelledCallback(Ui::WebProfile profile, RequestCanc
  */
 enum class ApplicationType
 {
-  WEB_BROWSER, ///< Web browser application.
-  HBB_TV,      ///< Hybrid Broadcast Broadband TV application.
-  WEB_RUNTIME, ///< Tizen Web Runtime application.
-  OTHER        ///< Other application type.
+  WEB_BROWSER,    ///< Web browser application.
+  HBB_TV,         ///< Hybrid Broadcast Broadband TV application.
+  WEB_RUNTIME,    ///< Tizen Web Runtime application.
+  OTHER,          ///< Other application type.
+  HBB_TV_UPSTREAM ///< Hybrid Broadcast Broadband TV application that uses the upstream mode.
 };
 
 /**
