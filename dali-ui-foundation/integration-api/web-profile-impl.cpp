@@ -79,10 +79,43 @@ bool WebProfileImpl::SetRequestCancelledCallback(Extension::WebProfile::RequestC
 
 void WebProfileImpl::SetApplicationType(Extension::WebProfile::ApplicationType type)
 {
-  if(auto* context = mProfile->GetContext())
+  auto* context = mProfile->GetContext();
+  if(!context)
   {
-    context->SetApplicationType(static_cast<Dali::WebEngineContext::ApplicationType>(type));
+    return;
   }
+
+  using EngineType      = Dali::WebEngineContext::ApplicationType;
+  EngineType engineType = EngineType::OTHER;
+  switch(type)
+  {
+    case Extension::WebProfile::ApplicationType::WEB_BROWSER:
+    {
+      engineType = EngineType::WEB_BROWSER;
+      break;
+    }
+    case Extension::WebProfile::ApplicationType::HBB_TV:
+    {
+      engineType = EngineType::HBB_TV;
+      break;
+    }
+    case Extension::WebProfile::ApplicationType::WEB_RUNTIME:
+    {
+      engineType = EngineType::WEB_RUNTIME;
+      break;
+    }
+    case Extension::WebProfile::ApplicationType::OTHER:
+    {
+      engineType = EngineType::OTHER;
+      break;
+    }
+    case Extension::WebProfile::ApplicationType::HBB_TV_UPSTREAM:
+    {
+      engineType = EngineType::HBB_TV_UPSTREAM;
+      break;
+    }
+  }
+  context->SetApplicationType(engineType);
 }
 
 uint32_t WebProfileImpl::StartInspectorServer(uint32_t port)

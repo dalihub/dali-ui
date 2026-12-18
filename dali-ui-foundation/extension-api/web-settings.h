@@ -44,7 +44,7 @@ DALI_UI_API void SetSubtitleNotificationsEnabled(Ui::WebSettings settings, bool 
  * @param[in] settings The settings of the web view to configure
  * @param[in] enabled Whether media playback notifications are enabled
  * @pre The settings handle is initialized.
- * @note This has no effect on the WV-based Chromium engine yet.
+ * @note This is not implemented on the WV-based Chromium engine yet. Enabling it does not deliver the notifications there.
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void SetMediaPlaybackNotificationsEnabled(Ui::WebSettings settings, bool enabled);

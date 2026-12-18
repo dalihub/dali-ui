@@ -129,11 +129,9 @@ public:
    * If this is not set, the value is false and the player does not acquire the media resources.
    * @SINCE_3_0.6
    * @param[in] acquired True if the media resources are acquired for the player
-   * @note The current web engine reads this value in the video ready and ready callbacks.
+   * @note The value is used only when it is set in the video ready or ready callback.
    * To let the player acquire the resources, set true in both callbacks.
-   * The value is ignored without error in the following cases:
-   * - It is set in the load callback, where the web engine only logs it, or in the start, finish or stop callback.
-   * - It is set in a ready event that the web engine sends only as a notification.
+   * A value set in any other callback is ignored.
    * @supported TIZEN_CHROMIUM
    */
   void SetMediaResourceAcquired(bool acquired);
