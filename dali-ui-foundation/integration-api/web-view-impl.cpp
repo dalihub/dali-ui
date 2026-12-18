@@ -48,6 +48,7 @@
 #include <mutex>
 
 // INTERNAL INCLUDES
+#include <dali-ui-foundation/extension-api/focus-manager.h>
 #include <dali-ui-foundation/extension-api/view.h>
 #include <dali-ui-foundation/integration-api/view-depth-index-ranges.h>
 #include <dali-ui-foundation/integration-api/visual-factory/visual-factory.h>
@@ -1787,7 +1788,18 @@ Ui::Extension::WebView::ImeClosedSignalType& WebViewImpl::ImeClosedSignal()
 bool WebViewImpl::RequestPageVisibility(Ui::Extension::WebView::PageVisibilityState state)
 {
   auto* controls = IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserView*>(mWebEngine.GetPlugin()) : nullptr;
-  return controls && controls->RequestPageVisibility(static_cast<Dali::WebEngineBrowserView::PageVisibilityState>(state));
+  if(!controls || !controls->RequestPageVisibility(static_cast<Dali::WebEngineBrowserView::PageVisibilityState>(state)))
+  {
+    return false;
+  }
+
+  // The engine drops its own focus while the page is hidden, and the key-input target
+  // does not change, so OnFocusChanged() does not restore it.
+  if(state == Ui::Extension::WebView::PageVisibilityState::VISIBLE && Ui::Extension::FocusManager::IsKeyInputTarget(Ui::View::DownCast(Self())))
+  {
+    mWebEngine.SetFocus(true);
+  }
+  return true;
 }
 
 void WebViewImpl::SetAtkUsageAllowed(bool allowed)

@@ -130,6 +130,8 @@ enum class PageVisibilityState
  * @brief Requests a page visibility change independent of the DALi actor's visibility.
  *
  * The web engine may change page visibility after this call.
+ * When a VISIBLE request is applied while @p view is the key-input target,
+ * the page receives key input again.
  * @SINCE_3_0.6
  * @param[in] view The web view
  * @param[in] state Requested page visibility

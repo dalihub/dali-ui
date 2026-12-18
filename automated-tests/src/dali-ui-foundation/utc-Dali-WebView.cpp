@@ -3091,6 +3091,48 @@ int UtcDaliWebViewCertificateConfirmationP(void)
   END_TEST;
 }
 
+int UtcDaliWebViewRequestPageVisibilityRestoresFocusP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  view.SetFocusable(true);
+  application.GetScene().Add(view);
+  View other = View::New();
+  other.SetFocusable(true);
+  application.GetScene().Add(other);
+
+  auto& impl = GetWebViewImpl(view);
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  controls.pageVisibilityResult = true;
+
+  DALI_TEST_CHECK(Ui::Extension::FocusManager::SetKeyInputTarget(view));
+  DALI_TEST_CHECK(Ui::Extension::FocusManager::IsKeyInputTarget(view));
+  const int focusCalls = Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine);
+
+  DALI_TEST_CHECK(WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::HIDDEN));
+  DALI_TEST_EQUALS(Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine), focusCalls, TEST_LOCATION);
+
+  DALI_TEST_CHECK(WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::VISIBLE));
+  DALI_TEST_EQUALS(Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine), focusCalls + 1, TEST_LOCATION);
+  DALI_TEST_CHECK(Test::WebEngine::GetLastFocus(impl.mWebEngine));
+
+  // A failed request does not touch the engine focus.
+  controls.pageVisibilityResult = false;
+  DALI_TEST_CHECK(!WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::VISIBLE));
+  DALI_TEST_EQUALS(Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine), focusCalls + 1, TEST_LOCATION);
+  controls.pageVisibilityResult = true;
+
+  // A view that is not the key-input target does not take the engine focus.
+  DALI_TEST_CHECK(Ui::Extension::FocusManager::SetKeyInputTarget(other));
+  const int unfocusedCalls = Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine);
+  DALI_TEST_CHECK(!Test::WebEngine::GetLastFocus(impl.mWebEngine));
+  DALI_TEST_CHECK(WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::VISIBLE));
+  DALI_TEST_EQUALS(Test::WebEngine::GetFocusSetCallCount(impl.mWebEngine), unfocusedCalls, TEST_LOCATION);
+  DALI_TEST_CHECK(!Test::WebEngine::GetLastFocus(impl.mWebEngine));
+
+  END_TEST;
+}
+
 int UtcDaliWebViewBrowserControlsP(void)
 {
   UiTestApplication application;
