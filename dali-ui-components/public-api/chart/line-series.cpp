@@ -48,7 +48,7 @@ LineSeries::LineSeries(const LineSeries& rhs)
 {
 }
 
-LineSeries::LineSeries(LineSeries&& rhs)
+LineSeries::LineSeries(LineSeries&& rhs) noexcept
 : ChartSeries(std::move(rhs))
 {
 }
@@ -62,7 +62,7 @@ LineSeries& LineSeries::operator=(const LineSeries& rhs)
   return *this;
 }
 
-LineSeries& LineSeries::operator=(LineSeries&& rhs)
+LineSeries& LineSeries::operator=(LineSeries&& rhs) noexcept
 {
   if(this != &rhs)
   {

@@ -49,7 +49,7 @@ ChartAxis::ChartAxis(const ChartAxis& rhs)
 {
 }
 
-ChartAxis::ChartAxis(ChartAxis&& rhs)
+ChartAxis::ChartAxis(ChartAxis&& rhs) noexcept
 : BaseHandle(std::move(rhs))
 {
 }
@@ -63,7 +63,7 @@ ChartAxis& ChartAxis::operator=(const ChartAxis& rhs)
   return *this;
 }
 
-ChartAxis& ChartAxis::operator=(ChartAxis&& rhs)
+ChartAxis& ChartAxis::operator=(ChartAxis&& rhs) noexcept
 {
   if(this != &rhs)
   {

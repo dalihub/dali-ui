@@ -102,7 +102,7 @@ public:
    * @SINCE_3_0.0
    * @param[in] rhs The handle to move
    */
-  ChartAxis(ChartAxis&& rhs);
+  ChartAxis(ChartAxis&& rhs) noexcept;
 
   /**
    * @brief Copy assignment operator.
@@ -120,7 +120,7 @@ public:
    * @param[in] rhs The handle to move
    * @return A reference to this handle
    */
-  ChartAxis& operator=(ChartAxis&& rhs);
+  ChartAxis& operator=(ChartAxis&& rhs) noexcept;
 
   /**
    * @brief Creates a new ChartAxis.

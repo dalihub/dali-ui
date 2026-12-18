@@ -43,7 +43,7 @@ ChartSeries::ChartSeries(const ChartSeries& rhs)
 {
 }
 
-ChartSeries::ChartSeries(ChartSeries&& rhs)
+ChartSeries::ChartSeries(ChartSeries&& rhs) noexcept
 : BaseHandle(std::move(rhs))
 {
 }
@@ -57,7 +57,7 @@ ChartSeries& ChartSeries::operator=(const ChartSeries& rhs)
   return *this;
 }
 
-ChartSeries& ChartSeries::operator=(ChartSeries&& rhs)
+ChartSeries& ChartSeries::operator=(ChartSeries&& rhs) noexcept
 {
   if(this != &rhs)
   {

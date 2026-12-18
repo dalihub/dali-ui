@@ -79,7 +79,7 @@ public:
    * @SINCE_3_0.0
    * @param[in] rhs The handle to move
    */
-  PieSeries(PieSeries&& rhs);
+  PieSeries(PieSeries&& rhs) noexcept;
 
   /**
    * @brief Copy assignment operator.
@@ -97,7 +97,7 @@ public:
    * @param[in] rhs The handle to move
    * @return A reference to this handle
    */
-  PieSeries& operator=(PieSeries&& rhs);
+  PieSeries& operator=(PieSeries&& rhs) noexcept;
 
   /**
    * @brief Creates a new PieSeries.

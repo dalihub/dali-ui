@@ -26,12 +26,12 @@ namespace DALI_NAMESPACE
 namespace Ui
 {
 
-PieSeries::PieSeries()                                = default;
-PieSeries::~PieSeries()                               = default;
-PieSeries::PieSeries(const PieSeries& rhs)            = default;
-PieSeries::PieSeries(PieSeries&& rhs)                 = default;
-PieSeries& PieSeries::operator=(const PieSeries& rhs) = default;
-PieSeries& PieSeries::operator=(PieSeries&& rhs)      = default;
+PieSeries::PieSeries()                                    = default;
+PieSeries::~PieSeries()                                   = default;
+PieSeries::PieSeries(const PieSeries& rhs)                = default;
+PieSeries::PieSeries(PieSeries&& rhs) noexcept            = default;
+PieSeries& PieSeries::operator=(const PieSeries& rhs)     = default;
+PieSeries& PieSeries::operator=(PieSeries&& rhs) noexcept = default;
 
 PieSeries PieSeries::New()
 {

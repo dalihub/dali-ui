@@ -89,7 +89,7 @@ public:
    * @SINCE_3_0.0
    * @param[in] rhs The handle to move
    */
-  ChartSeries(ChartSeries&& rhs);
+  ChartSeries(ChartSeries&& rhs) noexcept;
 
   /**
    * @brief Copy assignment operator.
@@ -107,7 +107,7 @@ public:
    * @param[in] rhs The handle to move
    * @return A reference to this handle
    */
-  ChartSeries& operator=(ChartSeries&& rhs);
+  ChartSeries& operator=(ChartSeries&& rhs) noexcept;
 
   /**
    * @brief Downcasts a handle to a ChartSeries handle.

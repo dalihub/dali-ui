@@ -95,7 +95,7 @@ public:
    * @SINCE_3_0.0
    * @param[in] rhs The handle to move
    */
-  LineSeries(LineSeries&& rhs);
+  LineSeries(LineSeries&& rhs) noexcept;
 
   /**
    * @brief Copy assignment operator.
@@ -113,7 +113,7 @@ public:
    * @param[in] rhs The handle to move
    * @return A reference to this handle
    */
-  LineSeries& operator=(LineSeries&& rhs);
+  LineSeries& operator=(LineSeries&& rhs) noexcept;
 
   /**
    * @brief Creates a new LineSeries.

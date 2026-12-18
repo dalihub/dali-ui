@@ -81,6 +81,32 @@ int UtcDaliPieSeriesMoveConstructor(void)
   END_TEST;
 }
 
+int UtcDaliPieSeriesAssignmentOperatorP(void)
+{
+  UiTestApplication application(Components::UiConfig::New());
+  PieSeries         pieSeries = PieSeries::New();
+  PieSeries         copy;
+  copy = pieSeries;
+  DALI_TEST_CHECK(copy);
+  DALI_TEST_CHECK(pieSeries == copy);
+  DALI_TEST_EQUALS(2, pieSeries.GetBaseObject().ReferenceCount(), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliPieSeriesMoveAssignment(void)
+{
+  UiTestApplication application(Components::UiConfig::New());
+  PieSeries         pieSeries = PieSeries::New();
+  DALI_TEST_EQUALS(1, pieSeries.GetBaseObject().ReferenceCount(), TEST_LOCATION);
+
+  PieSeries moved;
+  moved = std::move(pieSeries);
+  DALI_TEST_CHECK(moved);
+  DALI_TEST_EQUALS(1, moved.GetBaseObject().ReferenceCount(), TEST_LOCATION);
+  DALI_TEST_CHECK(!pieSeries);
+  END_TEST;
+}
+
 int UtcDaliPieSeriesDownCastP(void)
 {
   UiTestApplication application(Components::UiConfig::New());
