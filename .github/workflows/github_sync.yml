@@ -7,6 +7,9 @@ on:
       - wiki
     tags:
       - '**'
+      - '!tizen/**'
+      - '!tizen_10.1/**'
+      - '!tizen_10.1_mr/**'
   workflow_dispatch:
     inputs:
       source_branch:
@@ -101,4 +104,8 @@ jobs:
         env:
           PUBLIC_PAT: ${{ secrets.PAT_TOKEN }}
         run: |
+          set -euo pipefail
+
+          # Release tags of the tizen branches stay in this repository.
+          git tag -l 'tizen/*' 'tizen_10.1/*' 'tizen_10.1_mr/*' | xargs -r git tag -d > /dev/null
           git push public --prune 'refs/tags/*:refs/tags/*'

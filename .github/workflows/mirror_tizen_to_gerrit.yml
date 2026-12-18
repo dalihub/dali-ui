@@ -1,0 +1,80 @@
+name: "Mirror tizen to Gerrit"
+run-name: "Mirror ${{ inputs.target }} to Gerrit"
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        description: "Branch to mirror"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Branch to mirror"
+        required: true
+        type: choice
+        options:
+          - tizen
+          - tizen_10.1_mr
+          - tizen_10.1
+
+concurrency:
+  group: mirror-gerrit-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: code-linux
+    steps:
+      - name: Validate target
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          case "$TARGET" in
+            tizen|tizen_10.1_mr|tizen_10.1) ;;
+            *)
+              echo "::error::Unsupported target branch: $TARGET"
+              exit 1
+              ;;
+          esac
+
+      - name: Checkout ${{ inputs.target }}
+        uses: code-actions/checkout@v3
+        with:
+          ref: ${{ inputs.target }}
+          fetch-depth: 0
+
+      - name: Setup SSH
+        uses: code-actions/webfactory-ssh-agent@v0.7.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Configure known hosts
+        env:
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Fast-forward Gerrit ${{ inputs.target }}
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+
+          REMOTE_URL="ssh://jiyang@review.tizen.org:29418/platform/core/uifw/dali-ui"
+          git remote add gerrit "$REMOTE_URL"
+          git fetch --no-tags gerrit "refs/heads/$TARGET"
+
+          if [ "$(git rev-parse FETCH_HEAD)" = "$(git rev-parse HEAD)" ]; then
+            echo "Gerrit $TARGET is already up to date."
+            exit 0
+          fi
+
+          if ! git merge-base --is-ancestor FETCH_HEAD HEAD; then
+            echo "::error::Gerrit $TARGET has commits that origin $TARGET does not contain; fast-forward is not possible."
+            exit 1
+          fi
+
+          git push gerrit "HEAD:refs/heads/$TARGET"

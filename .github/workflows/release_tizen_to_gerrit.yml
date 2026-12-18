@@ -1,0 +1,186 @@
+name: "Release tizen to Gerrit"
+run-name: "Release ${{ inputs.target }} to Gerrit${{ inputs.dry_run && ' (dry-run)' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Branch to release"
+        required: true
+        type: choice
+        options:
+          - tizen
+          - tizen_10.1_mr
+          - tizen_10.1
+      dry_run:
+        description: "Compute the release without pushing it"
+        required: true
+        type: boolean
+        default: true
+
+concurrency:
+  group: release-${{ inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: code-linux
+    permissions:
+      contents: write
+    outputs:
+      released: ${{ steps.publish.outputs.released }}
+    steps:
+      - name: Configure git
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -t rsa github.sec.samsung.net >> ~/.ssh/known_hosts
+          git config --global user.name "github-action[bot]"
+          git config --global user.email "github-action[bot]@users.noreply.com"
+
+      - name: Checkout ${{ inputs.target }}
+        uses: code-actions/checkout@v3
+        with:
+          ref: ${{ inputs.target }}
+          ssh-key: ${{ secrets.JY_SSH_PRIVATE_KEY }}
+          fetch-depth: 0
+
+      - name: Compute release version
+        id: version
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+
+          case "$TARGET" in
+            tizen) LABEL="" ;;
+            tizen_10.1_mr) LABEL="_10_1_mr" ;;
+            tizen_10.1) LABEL="_10_1" ;;
+            *)
+              echo "::error::Unsupported target branch: $TARGET"
+              exit 1
+              ;;
+          esac
+
+          if git log -1 --format=%B HEAD | grep -q '^Release-Version: '; then
+            echo "$TARGET has no commits after its last release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "- $TARGET has no commits after its last release." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # Version comes from the last devel commit merged into the target, so
+          # branches integrated from the same devel commit share it.
+          git fetch --no-tags origin "+refs/heads/devel:refs/remotes/origin/devel"
+          BASE=$(git merge-base HEAD origin/devel)
+          BASE_SUBJECT=$(git log -1 --format=%s "$BASE")
+
+          spec_version() {
+            git show "$1:packaging/dali-ui.spec" |
+              sed -n -e 's/^Version:[[:space:]]*%{?dali_ui_version}%{!?dali_ui_version:\([^}]*\)}[[:space:]]*$/\1/p' \
+                     -e 's/^Version:[[:space:]]*\([0-9][0-9.]*\)[[:space:]]*$/\1/p' |
+              head -n 1
+          }
+
+          # Version-up and legacy release commits carry the spec version they
+          # were generated with, which counts one commit fewer than the commit
+          # itself.
+          if [[ $BASE_SUBJECT =~ ^Release\ [0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ||
+                $BASE_SUBJECT =~ ^DALi\ Version\ [0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            BASE_VERSION=$(spec_version "$BASE")
+          else
+            XYZ=$(git show "$BASE:version.txt" | grep -Ev '^[[:space:]]*(#|$)')
+            BASE_VERSION="$XYZ.$((10000 + $(git rev-list --count "$BASE")))"
+          fi
+
+          if [[ ! $BASE_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Failed to compute the base version from devel commit $BASE: '$BASE_VERSION'"
+            exit 1
+          fi
+          VERSION="$BASE_VERSION$LABEL"
+
+          RELEASE=0
+          while read -r _ ref; do
+            k=${ref##*-}
+            if [[ $k =~ ^[0-9]+$ ]] && (( k > RELEASE )); then
+              RELEASE=$k
+            fi
+          done < <(git ls-remote --tags origin "refs/tags/$TARGET/$VERSION-*")
+          RELEASE=$((RELEASE + 1))
+
+          TAG="$TARGET/$VERSION-$RELEASE"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists."
+            exit 1
+          fi
+
+          {
+            echo "skip=false"
+            echo "version=$VERSION"
+            echo "release=$RELEASE"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### $TARGET release"
+            echo "- Devel base: \`$BASE\` $BASE_SUBJECT"
+            echo "- Version: \`$VERSION\`"
+            echo "- Release: \`$RELEASE\`"
+            echo "- Tag: \`$TAG\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create release commit and tag
+        if: steps.version.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          RELEASE: ${{ steps.version.outputs.release }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          SPEC=packaging/dali-ui.spec
+          if ! grep -q '^Version:[[:space:]]*%{?dali_ui_version}%{!?dali_ui_version:' "$SPEC" ||
+             ! grep -q '^Release:[[:space:]]*%{?dali_ui_release}%{!?dali_ui_release:' "$SPEC"; then
+            echo "::error::$SPEC must take Version and Release from the dali_ui_version and dali_ui_release macros."
+            exit 1
+          fi
+
+          sed -i -e '/^%define dali_ui_version /d' -e '/^%define dali_ui_release /d' "$SPEC"
+          {
+            echo "%define dali_ui_version $VERSION"
+            echo "%define dali_ui_release $RELEASE"
+            cat "$SPEC"
+          } > "$SPEC.new"
+          mv "$SPEC.new" "$SPEC"
+
+          git commit -q -m "Release $VERSION-$RELEASE" -m "Release-Version: $VERSION-$RELEASE" -- "$SPEC"
+          git tag -a "$TAG" -m "Release $VERSION-$RELEASE"
+          git show --stat HEAD
+
+      - name: Publish release
+        id: publish
+        if: steps.version.outputs.skip == 'false'
+        env:
+          TARGET: ${{ inputs.target }}
+          TAG: ${{ steps.version.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "Dry run: $TAG was not pushed."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "- Dry run: nothing was pushed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          # The release commit and its tag land together or not at all.
+          git push --atomic origin "HEAD:refs/heads/$TARGET" "refs/tags/$TAG"
+          echo "released=true" >> "$GITHUB_OUTPUT"
+
+  mirror:
+    needs: release
+    if: needs.release.outputs.released == 'true'
+    uses: ./.github/workflows/mirror_tizen_to_gerrit.yml
+    with:
+      target: ${{ inputs.target }}
+    secrets: inherit
