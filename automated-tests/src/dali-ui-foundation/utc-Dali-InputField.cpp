@@ -17,7 +17,6 @@
 
 // EXTERNAL INCLUDES
 #include <dali.h>
-#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/adaptor-framework/input-method-context-integ.h>
 #include <dali/integration-api/events/key-event-integ.h>
 #include <stdlib.h>
@@ -184,8 +183,8 @@ int UtcDaliInputFieldLanguageLocaleContractP(void)
   auto              peer  = InputField::New();
   auto&             impl  = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
   auto&             other = static_cast<Dali::Ui::Integration::InputFieldImpl&>(peer.GetImplementation());
-  DevelActor::SetLanguage(field, "KO_kr.UTF-8");
-  DevelActor::SetLanguage(peer, "zh-TW");
+  field.SetLanguage("KO_kr.UTF-8");
+  peer.SetLanguage("zh-TW");
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
   field.SetPlaceholder("Placeholder");
   field.SetRequestedWidth(300.f);
@@ -202,18 +201,18 @@ int UtcDaliInputFieldLanguageLocaleContractP(void)
   { ++layouts; });
   field.TextChangedSignal().Connect(&tracker, [&](View)
   { ++textChanges; });
-  DevelActor::SetLanguage(field, "ko-KR");
-  DevelActor::SetLanguage(field, "ko--KR");
+  field.SetLanguage("ko-KR");
+  field.SetLanguage("ko--KR");
   settle();
   DALI_TEST_EQUALS(layouts, 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String("ko-kr"), TEST_LOCATION);
-  DevelActor::SetLanguage(field, "ja-JP");
+  field.SetLanguage("ja-JP");
   settle();
   DALI_TEST_EQUALS(field.GetText(), Dali::String(""), TEST_LOCATION);
   DALI_TEST_EQUALS(other.GetTextLanguage(), Dali::String("zh-tw"), TEST_LOCATION);
-  DevelActor::SetLanguage(field, "");
-  DevelActor::SetLanguage(field, "");
+  field.SetLanguage("");
+  field.SetLanguage("");
   settle();
   DALI_TEST_EQUALS(impl.GetTextLanguage(), Dali::String(""), TEST_LOCATION);
   DALI_TEST_EQUALS(textChanges, 0u, TEST_LOCATION);
@@ -244,7 +243,7 @@ int UtcDaliInputFieldLanguageLocaleSelectionAndEditP(void)
   { ++textChanges; });
   field.SelectionChangedSignal().Connect(&tracker, [&](View, uint32_t, uint32_t)
   { ++selectionChanges; });
-  DevelActor::SetLanguage(field, "ja-JP");
+  field.SetLanguage("ja-JP");
   settle();
   DALI_TEST_EQUALS(field.GetText(), Dali::String("abcde"), TEST_LOCATION);
   DALI_TEST_EQUALS(field.GetSelectedText(), Dali::String("bcd"), TEST_LOCATION);

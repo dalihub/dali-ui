@@ -2246,7 +2246,7 @@ void LabelImpl::OnInitialize()
 
   self.OnSceneVisibilityChangedSignal().Connect(this, &LabelImpl::OnViewEffectiveVisibilityChanged);
   self.LayoutDirectionChangedSignal().Connect(this, &LabelImpl::OnLayoutDirectionChanged);
-  DevelActor::LanguageChangedSignal(self).Connect(this, &LabelImpl::OnLanguageChanged);
+  self.LanguageChangedSignal().Connect(this, &LabelImpl::OnLanguageChanged);
   SynchronizeTextLanguage();
 
   if(Dali::Adaptor::IsAvailable())
