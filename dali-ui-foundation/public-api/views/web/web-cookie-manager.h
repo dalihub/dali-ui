@@ -157,8 +157,8 @@ public:
   /**
    * @brief Clears all cookies in this manager's cookie store.
    *
-   * Call on the DALi event thread. Logs an error and does nothing when the
-   * profile has been destroyed or the cookie store is unavailable.
+   * Logs an error and does nothing when the profile has been destroyed or the
+   * cookie store is unavailable.
    * @SINCE_3_0.0
    * @supported TIZEN_CHROMIUM
    * @supported WINDOWS_LWE
@@ -168,8 +168,8 @@ public:
   /**
    * @brief Sets the cookie acceptance policy for this profile.
    *
-   * Call on the DALi event thread. Logs an error and does nothing when the
-   * profile has been destroyed or the cookie store is unavailable.
+   * Logs an error and does nothing when the profile has been destroyed or the
+   * cookie store is unavailable.
    * @SINCE_3_0.3
    * @param[in] policy The policy applied to all views sharing this profile
    * @pre policy is a valid WebCookieAcceptPolicy enumerator

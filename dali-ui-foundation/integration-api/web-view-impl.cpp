@@ -17,8 +17,16 @@
 
 // CLASS HEADER
 #include "web-view-impl.h"
+
+#include <dali-ui-foundation/integration-api/view-accessibility.h>
+#include <dali-ui-foundation/integration-api/view-accessible.h>
+#include <dali/devel-api/adaptor-framework/proxy-accessible.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-async-request.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-browser-controls.h>
+#include <dali/devel-api/adaptor-framework/web-engine/web-engine-certificate.h>
 #include <dali/devel-api/adaptor-framework/web-engine/web-engine-context.h>
+#include <dali/integration-api/adaptor-framework/accessibility/accessibility-bridge.h>
+#include <dali/integration-api/adaptor-framework/accessibility/accessibility-integ.h>
 #include <dali/integration-api/adaptor-framework/web-engine-native-handle-provider.h>
 #include <dali/integration-api/scene.h>
 
@@ -74,6 +82,65 @@ namespace Integration
 namespace
 {
 
+class WebViewAccessible : public ViewAccessible
+{
+public:
+  explicit WebViewAccessible(Dali::Actor self)
+  : ViewAccessible(self)
+  {
+    mRemoteChild.SetParent(this);
+    Dali::Integration::Accessibility::Bridge::EnabledSignal().Connect(this, &WebViewAccessible::RefreshChildren);
+    Dali::Integration::Accessibility::Bridge::DisabledSignal().Connect(this, &WebViewAccessible::RefreshChildren);
+  }
+
+  void RefreshChildren()
+  {
+    mRemoteChild.SetAddress({});
+    ViewAccessible::OnChildrenChanged();
+  }
+
+protected:
+  void DoGetChildren(std::vector<Dali::Accessibility::Accessible*>& children) override
+  {
+    ViewAccessible::DoGetChildren(children);
+    if(!Dali::Integration::Accessibility::IsUp())
+    {
+      return;
+    }
+
+    if(!mRemoteChild.GetAddress())
+    {
+      auto view = Ui::WebView::DownCast(Self());
+      if(view)
+      {
+        auto address = static_cast<WebViewImpl&>(view.GetImplementation()).GetWebAccessibilityAddress();
+        if(auto bridge = Dali::Integration::Accessibility::Bridge::GetCurrentBridge(); bridge && address)
+        {
+          bridge->EmbedSocket(GetAddress(), address);
+          mRemoteChild.SetAddress(std::move(address));
+        }
+      }
+    }
+    if(mRemoteChild.GetAddress())
+    {
+      children.push_back(&mRemoteChild);
+    }
+  }
+
+  Dali::Devel::Accessibility::Attributes GetAttributes() const override
+  {
+    auto attributes = ViewAccessible::GetAttributes();
+    if(mRemoteChild.GetAddress())
+    {
+      attributes.insert_or_assign("child_bus", mRemoteChild.GetAddress().GetBus());
+    }
+    return attributes;
+  }
+
+private:
+  Dali::Accessibility::ProxyAccessible mRemoteChild;
+};
+
 WebConsoleMessageLevel ToUiConsoleMessageLevel(Dali::WebEngineConsoleMessage::SeverityLevel level)
 {
   using EngineLevel = Dali::WebEngineConsoleMessage::SeverityLevel;
@@ -93,6 +160,17 @@ WebConsoleMessageLevel ToUiConsoleMessageLevel(Dali::WebEngineConsoleMessage::Se
       return WebConsoleMessageLevel::UNKNOWN;
   }
   return WebConsoleMessageLevel::UNKNOWN;
+}
+
+Ui::Extension::WebCertificateError ToCertificateError(int error)
+{
+  // Native certificate policy decision errors run from COMMON_NAME_INVALID (0) to VALIDITY_TOO_LONG (12).
+  constexpr int lastKnownError = static_cast<int>(Ui::Extension::WebCertificateError::VALIDITY_TOO_LONG) - 1;
+  if(error < 0 || error > lastKnownError)
+  {
+    return Ui::Extension::WebCertificateError::UNKNOWN;
+  }
+  return static_cast<Ui::Extension::WebCertificateError>(error + 1);
 }
 
 #if defined(DEBUG_ENABLED)
@@ -458,6 +536,10 @@ void WebViewImpl::OnInitialize()
   DALI_LOG_INFO(gWebViewLogFilter, Debug::Concise, "[WebViewImpl] OnInitialize()\n");
 
   ViewImpl::OnInitialize();
+  ViewAccessibility::SetAccessibleObjectCreator(*this, [](Ui::View view) -> Ui::ViewAccessible*
+  {
+    return new WebViewAccessible(view);
+  });
 
   Actor self = Self();
   if(auto* requests = dynamic_cast<Dali::WebEngineAsyncRequestContext*>(GetImpl(mWebProfile).GetEngineProfile()->GetContext()))
@@ -533,6 +615,14 @@ void WebViewImpl::OnInitialize()
     }));
     mWebEngine.RegisterPageLoadFinishedCallback(GuardCallback([this](const std::string& url)
     {
+      if(Dali::Integration::Accessibility::IsUp())
+      {
+        auto accessible = Dali::DynamicPointerCast<WebViewAccessible>(Dali::Accessibility::Accessible::GetOwningPtr(Self()));
+        if(accessible)
+        {
+          accessible->RefreshChildren();
+        }
+      }
       EmitPageLoadFinished(ToDaliString(url));
     }));
     mWebEngine.RegisterPageLoadErrorCallback(GuardCallback([this](std::unique_ptr<Dali::WebEngineLoadError> error)
@@ -549,6 +639,38 @@ void WebViewImpl::OnInitialize()
                                    cancellation && cancellation->IsCancellation());
       EmitPageLoadError(uiError);
     }));
+    if(auto* controls = dynamic_cast<Dali::WebEngineBrowserView*>(mWebEngine.GetPlugin()))
+    {
+      controls->SetCloseRequestedCallback(GuardCallbackDeferRelease([this]
+      {
+        mCloseRequestedSignal.Emit(Ui::WebView::DownCast(Self()));
+      }));
+      controls->SetImeOpenedCallback(GuardCallbackDeferRelease([this]
+      {
+        mImeOpenedSignal.Emit(Ui::WebView::DownCast(Self()));
+      }));
+      controls->SetImeClosedCallback(GuardCallbackDeferRelease([this]
+      {
+        mImeClosedSignal.Emit(Ui::WebView::DownCast(Self()));
+      }));
+    }
+
+    mWebEngine.RegisterCertificateConfirmedCallback(GuardCallbackDeferRelease([this](std::unique_ptr<Dali::WebEngineCertificate> certificate)
+    {
+      auto callback = mCertificateConfirmationCallback;
+      if(!callback || !certificate)
+      {
+        return;
+      }
+
+      Ui::Extension::WebCertificatePolicyDecision decision(
+        certificate->IsFromMainFrame(),
+        ToCertificateError(certificate->GetPolicyDecisionError()),
+        Callback<void(bool)>::New([&certificate](bool allowed)
+      { certificate->Allow(allowed); }));
+      callback->Invoke(Ui::WebView::DownCast(Self()), decision);
+    }));
+
     mWebEngine.RegisterResponsePolicyDecidedCallback(GuardCallbackDeferRelease([this](std::unique_ptr<Dali::WebEnginePolicyDecision> policy)
     {
       auto callback = mResponsePolicyCallback;
@@ -1512,8 +1634,10 @@ bool WebViewImpl::OnKeyEvent(const Dali::KeyEvent& event)
 {
   if(mKeyEventsEnabled && IsWebEngineAvailable())
   {
-    return mWebEngine.SendKeyEvent(event);
+    mWebEngine.SendKeyEvent(event);
   }
+  // Preserve DALi key propagation. A native delivery result can be true
+  // even when it does not report that the page consumed the event.
   return false;
 }
 
@@ -1638,6 +1762,45 @@ void WebViewImpl::DeferViewReleaseIfLast(Dali::CustomActor view)
     });
     Dali::Adaptor::Get().AddIdle(release.Release(), false);
   }
+}
+
+void WebViewImpl::SetCertificateConfirmationCallback(Ui::Extension::WebView::CertificateConfirmationCallback callback)
+{
+  mCertificateConfirmationCallback = callback ? std::make_shared<Ui::Extension::WebView::CertificateConfirmationCallback>(std::move(callback)) : nullptr;
+}
+
+Ui::Extension::WebView::CloseRequestedSignalType& WebViewImpl::CloseRequestedSignal()
+{
+  return mCloseRequestedSignal;
+}
+
+Ui::Extension::WebView::ImeOpenedSignalType& WebViewImpl::ImeOpenedSignal()
+{
+  return mImeOpenedSignal;
+}
+
+Ui::Extension::WebView::ImeClosedSignalType& WebViewImpl::ImeClosedSignal()
+{
+  return mImeClosedSignal;
+}
+
+bool WebViewImpl::RequestPageVisibility(Ui::Extension::WebView::PageVisibilityState state)
+{
+  auto* controls = IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserView*>(mWebEngine.GetPlugin()) : nullptr;
+  return controls && controls->RequestPageVisibility(static_cast<Dali::WebEngineBrowserView::PageVisibilityState>(state));
+}
+
+void WebViewImpl::SetAtkUsageAllowed(bool allowed)
+{
+  if(auto* controls = IsWebEngineAvailable() ? dynamic_cast<Dali::WebEngineBrowserView*>(mWebEngine.GetPlugin()) : nullptr)
+  {
+    controls->SetAtkUsageAllowed(allowed);
+  }
+}
+
+Dali::Devel::Accessibility::Address WebViewImpl::GetWebAccessibilityAddress()
+{
+  return IsWebEngineAvailable() ? mWebEngine.GetAccessibilityAddress() : Dali::Devel::Accessibility::Address{};
 }
 
 void WebViewImpl::SetResponsePolicyCallback(Ui::WebView::ResponsePolicyCallback callback)

@@ -28,9 +28,12 @@
 #include <ui-lifecycle-controller.h>
 #include <ui-web-engine.h>
 #include <dali.h>
+#include <dali/devel-api/atspi-interfaces/accessible.h>
 #include <dali/devel-api/object/type-info.h>
 #include <dali/devel-api/object/type-registry.h>
+#include <dali/integration-api/adaptor-framework/accessibility/accessibility-bridge.h>
 #include <dali/integration-api/debug.h>
+#include <dali/public-api/object/weak-handle.h>
 #include <dali-ui-foundation/dali-ui-foundation-extension.h>
 #include <dali-ui-foundation/public-api/views/web/web-view.h>
 #include <dali-ui-foundation/internal/web-profile-registry.h>
@@ -50,6 +53,8 @@ using namespace Dali;
 using namespace Dali::Ui;
 
 namespace WebProfileExtension = Dali::Ui::Extension::WebProfile;
+namespace WebViewExtension = Dali::Ui::Extension::WebView;
+namespace WebSettingsExtension = Dali::Ui::Extension::WebSettings;
 namespace WebCookieManagerExtension = Dali::Ui::Extension::WebCookieManager;
 
 namespace Test
@@ -1316,16 +1321,23 @@ int UtcDaliWebViewLayoutAndInputFallbackP(void)
   impl.OnFrameRendered();
   DALI_TEST_EQUALS(frameCount, 1u, TEST_LOCATION);
 
+  auto& runtime = Test::WebEngine::GetRuntimeState();
+  const int keysSent = runtime.keyEventsSent;
   view.SetKeyEventsEnabled(false);
   view.SetMouseEventsEnabled(false);
   DALI_TEST_CHECK(!impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent, TEST_LOCATION);
   DALI_TEST_CHECK(!impl.OnTouchEvent(TouchEvent::New(0u)));
   DALI_TEST_CHECK(impl.HasIntrinsicTouchHandling());
   view.SetKeyEventsEnabled(true);
   view.SetMouseEventsEnabled(true);
   DALI_TEST_CHECK(view.FeedKeyEvent(KeyEvent::New()));
   DALI_TEST_CHECK(view.FeedTouchEvent(TouchEvent::New(0u)));
-  DALI_TEST_CHECK(impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_CHECK(!impl.OnKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent + 2, TEST_LOCATION);
+  runtime.keyEventResult = false;
+  DALI_TEST_CHECK(!view.FeedKeyEvent(KeyEvent::New()));
+  DALI_TEST_EQUALS(runtime.keyEventsSent, keysSent + 3, TEST_LOCATION);
   DALI_TEST_CHECK(impl.OnTouchEvent(TouchEvent::New(0u)));
 
   END_TEST;
@@ -3007,5 +3019,328 @@ int UtcDaliWebRequestCancellationInfoValueSemanticsP(void)
   DALI_TEST_EQUALS(moved.GetWebViewId(), 0u, TEST_LOCATION);
   DALI_TEST_CHECK(moved.GetMethod().Empty());
   DALI_TEST_EQUALS(moved.GetHeaders().Count(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewCertificateConfirmationP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto engine = GetWebViewImpl(view).mWebEngine;
+  using Error = Dali::Ui::Extension::WebCertificateError;
+  enum class Action
+  {
+    ALLOW,
+    DENY,
+    NONE
+  };
+  Test::WebEngine::CertificateConfirmationState state;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 0, TEST_LOCATION);
+
+  Action action = Action::DENY;
+  bool fromMainFrame = false;
+  Error error = Error::UNKNOWN;
+  WebViewExtension::SetCertificateConfirmationCallback(view, WebViewExtension::CertificateConfirmationCallback::New([&](WebView source, Dali::Ui::Extension::WebCertificatePolicyDecision& decision)
+  {
+    DALI_TEST_CHECK(source == view);
+    fromMainFrame = decision.IsFromMainFrame();
+    error = decision.GetError();
+    if(action == Action::ALLOW)
+    {
+      decision.Allow();
+    }
+    else if(action == Action::DENY)
+    {
+      decision.Deny();
+    }
+  }));
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!state.allowed);
+  DALI_TEST_CHECK(fromMainFrame);
+  DALI_TEST_CHECK(error == Error::DATE_INVALID);
+
+  action = Action::ALLOW;
+  state.fromMainFrame = false;
+  state.error = 0;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(state.allowed);
+  DALI_TEST_CHECK(!fromMainFrame);
+  DALI_TEST_CHECK(error == Error::COMMON_NAME_INVALID);
+
+  action = Action::NONE;
+  state.error = 12;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(error == Error::VALIDITY_TOO_LONG);
+
+  state.error = 1000;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_CHECK(error == Error::UNKNOWN);
+
+  state.error = -1;
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_CHECK(error == Error::UNKNOWN);
+
+  WebViewExtension::SetCertificateConfirmationCallback(view, {});
+  Test::WebEngine::RequestCertificateConfirmation(engine, state);
+  DALI_TEST_EQUALS(state.decisions, 2, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewBrowserControlsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+
+  DALI_TEST_CHECK(WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::PRERENDER));
+  DALI_TEST_EQUALS(controls.pageVisibilityCalls, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(controls.lastPageVisibility, static_cast<int>(WebViewExtension::PageVisibilityState::PRERENDER), TEST_LOCATION);
+  controls.pageVisibilityResult = false;
+  DALI_TEST_CHECK(!WebViewExtension::RequestPageVisibility(view, WebViewExtension::PageVisibilityState::HIDDEN));
+  DALI_TEST_EQUALS(controls.lastPageVisibility, static_cast<int>(WebViewExtension::PageVisibilityState::HIDDEN), TEST_LOCATION);
+
+  WebViewExtension::SetAtkUsageAllowed(view, true);
+  DALI_TEST_EQUALS(controls.atkCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.atkAllowed);
+  WebViewExtension::SetAtkUsageAllowed(view, false);
+  DALI_TEST_EQUALS(controls.atkCalls, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.atkAllowed);
+  END_TEST;
+}
+
+int UtcDaliWebViewBrowserSignalsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  int closeCount = 0;
+  int imeOpenedCount = 0;
+  int imeClosedCount = 0;
+  Dali::ConnectionTracker tracker;
+  WebViewExtension::CloseRequestedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    ++closeCount;
+  });
+  WebViewExtension::ImeOpenedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    ++imeOpenedCount;
+  });
+  WebViewExtension::ImeClosedSignal(view).Connect(&tracker, [&](WebView source)
+  {
+    DALI_TEST_CHECK(source == view);
+    ++imeClosedCount;
+  });
+
+  DALI_TEST_CHECK(controls.closeRequested);
+  DALI_TEST_CHECK(controls.imeOpened);
+  DALI_TEST_CHECK(controls.imeClosed);
+  controls.closeRequested();
+  controls.imeOpened();
+  controls.imeClosed();
+  controls.imeOpened();
+  DALI_TEST_EQUALS(closeCount, 1, TEST_LOCATION);
+  DALI_TEST_EQUALS(imeOpenedCount, 2, TEST_LOCATION);
+  DALI_TEST_EQUALS(imeClosedCount, 1, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewEngineReadyP(void)
+{
+  UiTestApplication application;
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  DALI_TEST_CHECK(WebViewExtension::IsWebEngineReady());
+  controls.ready = false;
+  DALI_TEST_CHECK(!WebViewExtension::IsWebEngineReady());
+
+  DALI_TEST_CHECK(WebViewExtension::WaitForWebEngineReady(100u));
+  DALI_TEST_EQUALS(controls.lastWaitTimeout, 100u, TEST_LOCATION);
+  controls.waitResult = false;
+  DALI_TEST_CHECK(!WebViewExtension::WaitForWebEngineReady(5u));
+  DALI_TEST_EQUALS(controls.lastWaitTimeout, 5u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebViewEngineReadyTypeSelectionFailureN(void)
+{
+  UiTestApplication application;
+  auto& runtime = Test::WebEngine::GetRuntimeState();
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  runtime.started = true;
+  runtime.type = 1000;
+  DALI_TEST_CHECK(!WebViewExtension::IsWebEngineReady());
+  DALI_TEST_CHECK(!WebViewExtension::WaitForWebEngineReady(10u));
+  DALI_TEST_EQUALS(controls.lastWaitTimeout, 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebSettingsBrowserControlsP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  WebSettings settings = view.GetSettings();
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+
+  WebSettingsExtension::SetSubtitleNotificationsEnabled(settings, true);
+  DALI_TEST_EQUALS(controls.subtitleCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.lastSettingValue);
+  WebSettingsExtension::SetSoftwareAudioDecodingEnabled(settings, false);
+  DALI_TEST_EQUALS(controls.softwareAudioCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.lastSettingValue);
+  WebSettingsExtension::SetMousePointerSupportEnabled(settings, true);
+  DALI_TEST_EQUALS(controls.mousePointerCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.lastSettingValue);
+  WebSettingsExtension::SetAutomaticJavaScriptPopupsAllowed(settings, false);
+  DALI_TEST_EQUALS(controls.javaScriptPopupCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.lastSettingValue);
+  WebSettingsExtension::SetDragDropEnabled(settings, true);
+  DALI_TEST_EQUALS(controls.dragDropCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.lastSettingValue);
+  WebSettingsExtension::SetDoNotTrackEnabled(settings, false);
+  DALI_TEST_EQUALS(controls.doNotTrackCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.lastSettingValue);
+  END_TEST;
+}
+
+int UtcDaliWebProfileBrowserControlsP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Browser");
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+
+  WebProfileExtension::SetApplicationType(profile, WebProfileExtension::ApplicationType::HBB_TV);
+
+  controls.inspectorResult = 9222u;
+  DALI_TEST_EQUALS(WebProfileExtension::StartInspectorServer(profile, 9222u), 9222u, TEST_LOCATION);
+  DALI_TEST_EQUALS(controls.inspectorPort, 9222u, TEST_LOCATION);
+  controls.inspectorResult = 0u;
+  DALI_TEST_EQUALS(WebProfileExtension::StartInspectorServer(profile, 1u), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(WebProfileExtension::StopInspectorServer(profile));
+  controls.inspectorStopResult = false;
+  DALI_TEST_CHECK(!WebProfileExtension::StopInspectorServer(profile));
+  DALI_TEST_EQUALS(controls.inspectorStopCalls, 2, TEST_LOCATION);
+
+  WebProfileExtension::SetWebSdiEnabled(true);
+  DALI_TEST_EQUALS(controls.webSdiCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.webSdiEnabled);
+  WebProfileExtension::SetWebSdiEnabled(false);
+  DALI_TEST_EQUALS(controls.webSdiCalls, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.webSdiEnabled);
+  END_TEST;
+}
+
+int UtcDaliWebProfileMimeOverrideCallbackP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Mime");
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  int calls = 0;
+  bool overrideMime = true;
+  WebProfileExtension::SetMimeOverrideCallback(profile, WebProfileExtension::MimeOverrideCallback::New([&](const Dali::String& url, const Dali::String& mime, Dali::String& replacement)
+  {
+    ++calls;
+    DALI_TEST_EQUALS(url, Dali::String("https://example.com/data"), TEST_LOCATION);
+    DALI_TEST_EQUALS(mime, Dali::String("text/plain"), TEST_LOCATION);
+    replacement = "application/json";
+    return overrideMime;
+  }));
+  DALI_TEST_EQUALS(controls.mimeCallbackCalls, 1, TEST_LOCATION);
+  DALI_TEST_CHECK(controls.mimeOverride);
+
+  std::string replacement;
+  DALI_TEST_CHECK(controls.mimeOverride("https://example.com/data", "text/plain", replacement));
+  DALI_TEST_EQUALS(replacement, std::string("application/json"), TEST_LOCATION);
+  overrideMime = false;
+  replacement.clear();
+  DALI_TEST_CHECK(!controls.mimeOverride("https://example.com/data", "text/plain", replacement));
+  DALI_TEST_CHECK(replacement.empty());
+  DALI_TEST_EQUALS(calls, 2, TEST_LOCATION);
+
+  auto bridge = controls.mimeOverride;
+  WebProfileExtension::SetMimeOverrideCallback(profile, {});
+  DALI_TEST_EQUALS(controls.mimeCallbackCalls, 2, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.mimeOverride);
+
+  profile.Reset();
+  DALI_TEST_CHECK(!bridge("https://example.com/data", "text/plain", replacement));
+  DALI_TEST_EQUALS(calls, 2, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebProfileMimeOverrideCallbackTerminatedN(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Mime terminated");
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  Test::WebEngine::TerminateRuntime();
+  WebProfileExtension::SetMimeOverrideCallback(profile, WebProfileExtension::MimeOverrideCallback::New([](const Dali::String&, const Dali::String&, Dali::String&)
+  {
+    return false;
+  }));
+  DALI_TEST_EQUALS(controls.mimeCallbackCalls, 0, TEST_LOCATION);
+  DALI_TEST_CHECK(!controls.mimeOverride);
+  END_TEST;
+}
+
+int UtcDaliWebProfileMimeOverrideCallbackReleasesProfileP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("MimeRelease");
+  Dali::WeakHandle<WebProfile> weakProfile(profile);
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  WebProfileExtension::SetMimeOverrideCallback(profile, WebProfileExtension::MimeOverrideCallback::New([&](const Dali::String&, const Dali::String&, Dali::String& replacement)
+  {
+    profile.Reset();
+    replacement = "text/html";
+    return true;
+  }));
+  auto bridge = controls.mimeOverride;
+  DALI_TEST_CHECK(bridge);
+
+  std::string replacement;
+  DALI_TEST_CHECK(bridge("https://example.com/page", "text/plain", replacement));
+  DALI_TEST_EQUALS(replacement, std::string("text/html"), TEST_LOCATION);
+  DALI_TEST_CHECK(!profile);
+  DALI_TEST_CHECK(weakProfile.GetHandle());
+
+  application.RunIdles();
+  DALI_TEST_CHECK(!weakProfile.GetHandle());
+  END_TEST;
+}
+
+int UtcDaliWebViewAccessibleWithoutBridgeP(void)
+{
+  UiTestApplication application;
+  WebView view = WebView::New();
+  auto* accessible = Dali::Accessibility::Accessible::Get(view);
+  DALI_TEST_CHECK(accessible);
+  DALI_TEST_CHECK(accessible->GetChildren().empty());
+  DALI_TEST_CHECK(accessible->GetAttributes().count("child_bus") == 0u);
+
+  Dali::Integration::Accessibility::Bridge::EnabledSignal().Emit();
+  DALI_TEST_CHECK(accessible->GetChildren().empty());
+  Dali::Integration::Accessibility::Bridge::DisabledSignal().Emit();
+  DALI_TEST_CHECK(accessible->GetChildren().empty());
+  DALI_TEST_CHECK(accessible->GetAttributes().count("child_bus") == 0u);
+  END_TEST;
+}
+
+int UtcDaliWebProfileBrowserControlsLegacyBackendN(void)
+{
+  UiTestApplication application;
+  Test::WebEngine::GetRuntimeState().legacyContext = true;
+  auto profile = WebProfile::New("Legacy");
+  auto& controls = Test::WebEngine::GetBrowserControlsState();
+  controls.inspectorResult = 9222u;
+  DALI_TEST_EQUALS(WebProfileExtension::StartInspectorServer(profile, 9222u), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(!WebProfileExtension::StopInspectorServer(profile));
+  WebProfileExtension::SetMimeOverrideCallback(profile, {});
+  DALI_TEST_EQUALS(controls.inspectorStopCalls, 0, TEST_LOCATION);
+  DALI_TEST_EQUALS(controls.mimeCallbackCalls, 0, TEST_LOCATION);
   END_TEST;
 }
