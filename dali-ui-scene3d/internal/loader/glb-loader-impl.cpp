@@ -133,7 +133,7 @@ bool GlbLoaderImpl::LoadModel(const Dali::String& url, LoadResult& result)
     --jsonLength;
   }
 
-  uint64_t              currentOffset = sizeof(GlbHeader) + sizeof(GlbChunkHeader) + jsonBytes.Count();
+  uint64_t              currentOffset = sizeof(GlbHeader) + sizeof(GlbChunkHeader) + static_cast<uint64_t>(jsonBytes.Count());
   uint32_t              chunkIndex    = 1u;
   bool                  hasBinChunk   = false;
   Dali::Vector<uint8_t> binaryChunkBuffer;
