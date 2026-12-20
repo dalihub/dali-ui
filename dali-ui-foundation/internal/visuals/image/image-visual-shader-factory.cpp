@@ -21,6 +21,7 @@
 #include <dali/devel-api/rendering/texture-devel.h>
 
 // INTERNAL INCLUDES
+#include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
 #include <dali-ui-foundation/internal/graphics/builtin-shader-extern-gen.h>
 #include <dali-ui-foundation/internal/visuals/image/image-visual-shader-debug.h>
 #include <dali-ui-foundation/internal/visuals/visual-string-constants.h>
@@ -157,7 +158,10 @@ Shader ImageVisualShaderFactory::GetShader(VisualFactoryCache&                  
 
   shader = factoryCache.GenerateAndSaveShader(shaderType, vertexShader, fragmentShader);
 
-  shader.ReserveCustomProperties(CUSTOM_PROPERTY_COUNT + ((featureBuilder.IsEnabledAlphaMaskingOnRendering() ? 1 : 0)) + 2);
+  shader.ReserveCustomProperties(CUSTOM_PROPERTY_COUNT +
+                                 ((featureBuilder.IsAlphaMaskingOnRenderingEnabled() ? 1 : 0)) +
+                                 ((featureBuilder.IsBorderlineEnabled() ? 1 : 0)) +
+                                 2);
 
   shader.RegisterProperty(PIXEL_AREA_UNIFORM_NAME, FULL_TEXTURE_RECT);
 
@@ -165,9 +169,14 @@ Shader ImageVisualShaderFactory::GetShader(VisualFactoryCache&                  
   // If the visual dont want to using pre-multiplied alpha, it should be set as 0.0f as renderer side.
   shader.RegisterProperty(PRE_MULTIPLIED_ALPHA, ALPHA_VALUE_PREMULTIPLIED);
 
-  if(featureBuilder.IsEnabledAlphaMaskingOnRendering())
+  if(featureBuilder.IsAlphaMaskingOnRenderingEnabled())
   {
     shader.RegisterProperty(ToDaliStringView(Y_FLIP_MASK_TEXTURE), NOT_FLIP_MASK_TEXTURE);
+  }
+
+  if(featureBuilder.IsBorderlineEnabled())
+  {
+    shader.RegisterUniqueProperty(BORDERLINE_TEXTURE_POLICY, static_cast<float>(Ui::Integration::Visual::BorderlineTexturePolicy::BORDERLINE_COLOR_WITH_VISUAL_INTERIOR));
   }
 
   shader.RegisterUniqueProperty("viewEffectiveScale", 1.0f);

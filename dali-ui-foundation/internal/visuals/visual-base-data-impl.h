@@ -532,6 +532,7 @@ public:
   const DecorationCapability                 mDecorationCapabilities;
 
   bool mAlwaysUsingBorderline : 1;         ///< Whether we need the borderline in shader always.
+  bool mBorderlineUsesTexture : 1;         ///< Whether the borderline uses the visual texture.
   bool mAlwaysUsingCornerRadius : 1;       ///< Whether we need the corner radius in shader always.
   bool mAlwaysUsingCornerSquareness : 1;   ///< Whether we need the corner squareness in shader always.
   bool mFittingModeRequired : 1;           ///< Whether the owner View should apply fitting mode.
