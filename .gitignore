@@ -89,3 +89,6 @@ dali.info
 # Developer-local AI-SDLC workflow state and generated artifacts
 /ai-sdlc-docs/
 /build/tizen/**/query-interfaces/
+
+# Python bytecode of the tests under scripts/
+__pycache__/

@@ -413,6 +413,10 @@ IF( ENABLE_COVERAGE )
   ENDIF()
 ENDIF()
 
+# Check the public headers against the ABI-safe type design rules while building.
+INCLUDE(${CMAKE_CURRENT_SOURCE_DIR}/abi-type-design-check.cmake)
+dali_abi_type_design_check(${DALI_UI_PREFIX}abi_type_design_check ${ROOT_SRC_DIR})
+
 # Configuration Messages
 MESSAGE( STATUS "Configuration:\n" )
 MESSAGE( STATUS "Prefix:                        " ${PREFIX} )

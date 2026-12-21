@@ -1,0 +1,91 @@
+# Findings of check-abi-safe-type-design.py in this repository that are accepted.
+#
+# One finding per line: <check> <path> <symbol>  # reason
+#
+# An entry is either a recorded decision, or a type that was already released
+# when the rule was written and therefore keeps its shape. Give the reason.
+# Do not add an entry to make a new type pass: fix the type, or record why the
+# rule does not apply to it.
+#
+# An entry of a check that compares with an earlier commit accepts one change,
+# and is added in the commit that makes the change. It counts only while the
+# commit that is compared with does not have the entry. After that it accepts
+# nothing, and can be removed.
+#
+# The symbol of such an entry is the name in the reported line. A function
+# has its signature as well, as the line has it in brackets and with _ for
+# each space, such as Actor::SetSize_[void_(float,_float)]: an entry accepts
+# one function, not every function of that name.
+#
+# An entry without a reason, or with a reason that still starts with TODO,
+# accepts nothing.
+
+extension-slot dali-ui-foundation/extension-api/progress-view-impl.h ProgressViewImpl  # released in 3.0.0 without a slot; a virtual function cannot be added to a released class (decision 2026-12-21)
+extension-slot dali-ui-foundation/extension-api/theme-loader-interface.h ThemeLoaderInterface  # released in 3.0.0 without a slot; a virtual function cannot be added to a released class (decision 2026-12-21)
+extension-slot dali-ui-foundation/extension-api/ui-config-impl.h UiConfigImpl  # released in 3.0.0 without a slot; a virtual function cannot be added to a released class (decision 2026-12-21)
+extension-slot dali-ui-foundation/public-api/types/unique-any.h HolderBase  # private holder of UniqueAny; its set of virtual functions is closed
+special-members dali-ui-components/public-api/chart/bar-series.h BarSeries  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/chart/chart-section.h ChartSection  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/chart/scatter-series.h ScatterSeries  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/components-ui-config.h UiConfig  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/alert-dialog-style.h AlertDialogStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/check-box-style.h CheckBoxStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/dialog-container-style.h DialogContainerStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/dialog-style.h DialogStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/icon-button-style.h IconButtonStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/markdown-view-style.h MarkdownViewStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/progress-bar-style.h ProgressBarStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/switch-style.h SwitchStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/text-button-style.h TextButtonStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-components/public-api/styles/toast-style.h ToastStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/extension-api/layout-scale-manager.h LayoutScaleManager::~LayoutScaleManager  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/animation/input-editor-animation-spec.autogen.h InputEditorAnimationSpec  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/animation/input-field-animation-spec.autogen.h InputFieldAnimationSpec  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/animation/label-animation-spec.autogen.h LabelAnimationSpec  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/configuration/ui-color-manager.h UiColorManager::~UiColorManager  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/configuration/ui-config.h UiConfig::~UiConfig  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/configuration/ui-localization-manager.h UiLocalizationManager::~UiLocalizationManager  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/configuration/ui-theme-manager.h UiThemeManager::~UiThemeManager  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/drag-and-drop/drag-and-drop-detector.h DragAndDropDetector  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/focus-manager/focus-manager.h FocusManager  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/focus-manager/focus-navigation-context.h FocusNavigationContext  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/input/input-event.h InputEvent::~InputEvent  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/layouts/layout-transition-types.h LayoutAnimatorContext  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/styles/ui-style-sheet.h UiStyleSheet  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/styles/ui-style.h UiStyle  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/anchor-span.h AnchorSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/annotation-span.h AnnotationSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/background-color-span.h BackgroundColorSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/font-span.h FontSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/foreground-color-span.h ForegroundColorSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/gradient-span.h GradientSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/image-span.h ImageSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/line-through-span.h LineThroughSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/replacement-span.h ReplacementSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/span.h Span  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/styled-text-builder.h StyledTextBuilder  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/styled-text.h StyledText  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/text/styled-text/underline-span.h UnderlineSpan  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/types/unique-any.h Holder  # private holder of UniqueAny; released in 3.0.0
+special-members dali-ui-foundation/public-api/types/unique-any.h HolderBase  # private holder of UniqueAny; released in 3.0.0
+special-members dali-ui-foundation/public-api/views/effects/overlay-effect.h OverlayEffect  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/effects/state-effect.h StateEffect  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/image/selectable-image-interface.h SelectableImageInterface  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/image/selectable-lottie-animation-view.h SelectableLottieAnimationView  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/scroll/bounce-edge-effect.h BounceEdgeEffect::~BounceEdgeEffect  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/scroll/edge-effect.h EdgeEffect::~EdgeEffect  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/views/state-event.h StateEvent::~StateEvent  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/animated-image-visual.h AnimatedImageVisual::~AnimatedImageVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/border-visual.h BorderVisual::~BorderVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/color-visual.h ColorVisual::~ColorVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/gradient-visual.h GradientVisual::~GradientVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/image-visual.h ImageVisual::~ImageVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/lottie-animation-visual.h LottieAnimationVisual::~LottieAnimationVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/text-visual.h TextVisual::~TextVisual  # released in 3.0.0; a released class keeps its special member functions
+special-members dali-ui-foundation/public-api/visuals/visual-base.h VisualBase::~VisualBase  # released in 3.0.0; a released class keeps its special member functions
+std-include dali-ui-components/public-api/dummy-component.h <functional>  # unused, but application code relies on it for std::function; removal needs a decision
+std-include dali-ui-foundation/public-api/layouts/grid-layout-manager.h <vector>  # unused, but application code relies on it for std::vector; removal needs a decision
+std-include dali-ui-foundation/public-api/types/unique-any.h <typeinfo>  # UniqueAny uses typeid(); released in 3.0.0
+std-include dali-ui-foundation/public-api/views/text-controls/input-editor.h <functional>  # unused, but application code relies on it for std::function; removal needs a decision
+std-include dali-ui-foundation/public-api/views/text-controls/input-field.h <functional>  # unused, but application code relies on it for std::function; removal needs a decision
+std-include dali-ui-foundation/public-api/views/text-controls/label.h <functional>  # unused, but application code relies on it for std::function; removal needs a decision

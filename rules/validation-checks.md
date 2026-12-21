@@ -111,3 +111,21 @@ rg -n '#include <dali-ui-foundation/(integration-api|internal)/' dali-ui-compone
 
 Hits should usually be treated as violations unless there is an explicit design
 decision.
+
+## ABI-Safe Type Design Checks
+
+The ABI-safe type design rules and their check script are kept in dali-core:
+`rules/abi-safe-type-design.md` and `scripts/check-abi-safe-type-design.py`
+there. dali-core installs the script. Run it from the root of this repository:
+
+```sh
+dali3-check-abi-safe-type-design
+```
+
+When it is not installed, `../dali-core/scripts/check-abi-safe-type-design.py`
+is the same script, in a dali-core source tree beside this repository.
+
+What to do with each line of the result is in The Result of the Type Design
+Check of [AGENTS.md](../AGENTS.md). What each check reports, the build option
+and the baseline are described in `rules/running-abi-safe-type-design-check.md`
+of dali-core.

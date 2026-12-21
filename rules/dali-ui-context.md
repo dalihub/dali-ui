@@ -69,8 +69,16 @@ Load the rules relevant to the selected work:
 - Component feature reference: [OneUIComponents Reference](oneui-components-reference.md)
 - Ubuntu build and validation: [Build and Test](build-and-test.md)
 - API and ABI design: [Public API and ABI](public-api-abi.md)
+- Design of new public and extension types: ABI-Safe Type Design, `rules/abi-safe-type-design.md` in dali-core
+- Running the ABI-safe type design check: `rules/running-abi-safe-type-design-check.md` in dali-core
 - Public handle and implementation structure: [Handle-Body Pattern](handle-body-pattern.md)
+- Enums stored in bit-fields: [Bit-field Enums](bitfield-enums.md)
+- Numeric formatting and parsing: [Locale-Safe Numeric Formatting and Parsing](locale-safe-numeric-formatting.md)
 - Foundation dependency surfaces: [Component Boundaries](component-boundaries.md)
 - API naming: [API Naming](api-naming.md)
+- Tests and samples: [Test and Sample Development](test-and-sample-development.md)
 - User-facing documentation: [Docs and Wiki](docs-and-wiki.md)
 - Validation searches: [Validation Checks](validation-checks.md)
+
+[AGENTS.md](../AGENTS.md) at the repository root gives coding agents the same
+routing by the files a change touches.
