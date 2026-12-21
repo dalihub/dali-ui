@@ -84,14 +84,36 @@ VisualGeometrySnapshot SnapshotVisualGeometry(const Text::VisualModel& visual)
 
 bool IsSameVisualGeometry(const VisualGeometrySnapshot& snapshot, const Text::VisualModel& visual)
 {
-  if(snapshot.glyphs.Count() != visual.mGlyphs.Count() ||
-     snapshot.positions.Count() != visual.mGlyphPositions.Count() ||
-     snapshot.lines.Count() != visual.mLines.Count() ||
-     snapshot.layoutSize != visual.GetLayoutSize())
+  bool same = true;
+  if(snapshot.glyphs.Count() != visual.mGlyphs.Count())
   {
-    return false;
+    tet_printf("IsSameVisualGeometry: glyph count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.glyphs.Count()),
+               static_cast<unsigned int>(visual.mGlyphs.Count()));
+    same = false;
   }
-  for(Text::GlyphIndex index = 0u; index < snapshot.glyphs.Count(); ++index)
+  if(snapshot.positions.Count() != visual.mGlyphPositions.Count())
+  {
+    tet_printf("IsSameVisualGeometry: position count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.positions.Count()),
+               static_cast<unsigned int>(visual.mGlyphPositions.Count()));
+    same = false;
+  }
+  if(snapshot.lines.Count() != visual.mLines.Count())
+  {
+    tet_printf("IsSameVisualGeometry: line count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.lines.Count()),
+               static_cast<unsigned int>(visual.mLines.Count()));
+    same = false;
+  }
+  const Size layoutSize = visual.GetLayoutSize();
+  if(snapshot.layoutSize != layoutSize)
+  {
+    tet_printf("IsSameVisualGeometry: layout size: snapshot=(%.9g, %.9g) visual=(%.9g, %.9g)\n",
+               snapshot.layoutSize.width, snapshot.layoutSize.height, layoutSize.width, layoutSize.height);
+    same = false;
+  }
+  for(Text::GlyphIndex index = 0u; index < std::min(snapshot.glyphs.Count(), visual.mGlyphs.Count()); ++index)
   {
     const Text::GlyphInfo& left  = snapshot.glyphs[index];
     const Text::GlyphInfo& right = visual.mGlyphs[index];
@@ -99,12 +121,34 @@ bool IsSameVisualGeometry(const VisualGeometrySnapshot& snapshot, const Text::Vi
        left.height != right.height || left.xBearing != right.xBearing || left.yBearing != right.yBearing ||
        left.advance != right.advance || left.scaleFactor != right.scaleFactor ||
        left.isItalicRequired != right.isItalicRequired || left.isBoldRequired != right.isBoldRequired ||
-       left.isShaped != right.isShaped || snapshot.positions[index] != visual.mGlyphPositions[index])
+       left.isShaped != right.isShaped)
     {
-      return false;
+      auto PrintGlyph = [index](const char* source, const Text::GlyphInfo& glyph)
+      {
+        tet_printf("IsSameVisualGeometry: glyph[%u] %s: fontId=%u index=%u width=%.9g height=%.9g xBearing=%.9g yBearing=%.9g advance=%.9g scaleFactor=%.9g italic=%d bold=%d shaped=%d\n",
+                   static_cast<unsigned int>(index), source,
+                   static_cast<unsigned int>(glyph.fontId), static_cast<unsigned int>(glyph.index),
+                   glyph.width, glyph.height, glyph.xBearing, glyph.yBearing, glyph.advance, glyph.scaleFactor,
+                   static_cast<int>(glyph.isItalicRequired), static_cast<int>(glyph.isBoldRequired),
+                   static_cast<int>(glyph.isShaped));
+      };
+      PrintGlyph("snapshot", left);
+      PrintGlyph("visual", right);
+      same = false;
     }
   }
-  for(Text::LineIndex index = 0u; index < snapshot.lines.Count(); ++index)
+  for(Text::GlyphIndex index = 0u; index < std::min(snapshot.positions.Count(), visual.mGlyphPositions.Count()); ++index)
+  {
+    const Vector2& left  = snapshot.positions[index];
+    const Vector2& right = visual.mGlyphPositions[index];
+    if(left != right)
+    {
+      tet_printf("IsSameVisualGeometry: position[%u]: snapshot=(%.9g, %.9g) visual=(%.9g, %.9g)\n",
+                 static_cast<unsigned int>(index), left.x, left.y, right.x, right.y);
+      same = false;
+    }
+  }
+  for(Text::LineIndex index = 0u; index < std::min(snapshot.lines.Count(), visual.mLines.Count()); ++index)
   {
     const Text::LineRun& left  = snapshot.lines[index];
     const Text::LineRun& right = visual.mLines[index];
@@ -116,29 +160,66 @@ bool IsSameVisualGeometry(const VisualGeometrySnapshot& snapshot, const Text::Vi
        left.extraLength != right.extraLength || left.alignmentOffset != right.alignmentOffset ||
        left.lineSpacing != right.lineSpacing || left.direction != right.direction || left.ellipsis != right.ellipsis)
     {
-      return false;
+      auto PrintLine = [index](const char* source, const Text::LineRun& line)
+      {
+        tet_printf("IsSameVisualGeometry: line[%u] %s: glyphRun=(%u, %u) characterRun=(%u, %u) width=%.9g ascender=%.9g descender=%.9g extraLength=%.9g alignmentOffset=%.9g lineSpacing=%.9g direction=%d ellipsis=%d\n",
+                   static_cast<unsigned int>(index), source,
+                   static_cast<unsigned int>(line.glyphRun.glyphIndex), static_cast<unsigned int>(line.glyphRun.numberOfGlyphs),
+                   static_cast<unsigned int>(line.characterRun.characterIndex), static_cast<unsigned int>(line.characterRun.numberOfCharacters),
+                   line.width, line.ascender, line.descender, line.extraLength, line.alignmentOffset, line.lineSpacing,
+                   static_cast<int>(line.direction), static_cast<int>(line.ellipsis));
+      };
+      PrintLine("snapshot", left);
+      PrintLine("visual", right);
+      same = false;
     }
   }
-  return true;
+  return same;
 }
 
 bool IsSameVisualLayoutGeometry(const VisualGeometrySnapshot& snapshot, const Text::VisualModel& visual)
 {
-  if(snapshot.glyphs.Count() != visual.mGlyphs.Count() ||
-     snapshot.positions.Count() != visual.mGlyphPositions.Count() ||
-     snapshot.lines.Count() != visual.mLines.Count() ||
-     snapshot.layoutSize != visual.GetLayoutSize())
+  bool same = true;
+  if(snapshot.glyphs.Count() != visual.mGlyphs.Count())
   {
-    return false;
+    tet_printf("IsSameVisualLayoutGeometry: glyph count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.glyphs.Count()),
+               static_cast<unsigned int>(visual.mGlyphs.Count()));
+    same = false;
   }
-  for(Text::GlyphIndex index = 0u; index < snapshot.positions.Count(); ++index)
+  if(snapshot.positions.Count() != visual.mGlyphPositions.Count())
   {
-    if(snapshot.positions[index] != visual.mGlyphPositions[index])
+    tet_printf("IsSameVisualLayoutGeometry: position count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.positions.Count()),
+               static_cast<unsigned int>(visual.mGlyphPositions.Count()));
+    same = false;
+  }
+  if(snapshot.lines.Count() != visual.mLines.Count())
+  {
+    tet_printf("IsSameVisualLayoutGeometry: line count: snapshot=%u visual=%u\n",
+               static_cast<unsigned int>(snapshot.lines.Count()),
+               static_cast<unsigned int>(visual.mLines.Count()));
+    same = false;
+  }
+  const Size layoutSize = visual.GetLayoutSize();
+  if(snapshot.layoutSize != layoutSize)
+  {
+    tet_printf("IsSameVisualLayoutGeometry: layout size: snapshot=(%.9g, %.9g) visual=(%.9g, %.9g)\n",
+               snapshot.layoutSize.width, snapshot.layoutSize.height, layoutSize.width, layoutSize.height);
+    same = false;
+  }
+  for(Text::GlyphIndex index = 0u; index < std::min(snapshot.positions.Count(), visual.mGlyphPositions.Count()); ++index)
+  {
+    const Vector2& left  = snapshot.positions[index];
+    const Vector2& right = visual.mGlyphPositions[index];
+    if(left != right)
     {
-      return false;
+      tet_printf("IsSameVisualLayoutGeometry: position[%u]: snapshot=(%.9g, %.9g) visual=(%.9g, %.9g)\n",
+                 static_cast<unsigned int>(index), left.x, left.y, right.x, right.y);
+      same = false;
     }
   }
-  for(Text::LineIndex index = 0u; index < snapshot.lines.Count(); ++index)
+  for(Text::LineIndex index = 0u; index < std::min(snapshot.lines.Count(), visual.mLines.Count()); ++index)
   {
     const Text::LineRun& left  = snapshot.lines[index];
     const Text::LineRun& right = visual.mLines[index];
@@ -150,10 +231,21 @@ bool IsSameVisualLayoutGeometry(const VisualGeometrySnapshot& snapshot, const Te
        left.extraLength != right.extraLength || left.alignmentOffset != right.alignmentOffset ||
        left.lineSpacing != right.lineSpacing || left.direction != right.direction || left.ellipsis != right.ellipsis)
     {
-      return false;
+      auto PrintLine = [index](const char* source, const Text::LineRun& line)
+      {
+        tet_printf("IsSameVisualLayoutGeometry: line[%u] %s: glyphRun=(%u, %u) characterRun=(%u, %u) width=%.9g ascender=%.9g descender=%.9g extraLength=%.9g alignmentOffset=%.9g lineSpacing=%.9g direction=%d ellipsis=%d\n",
+                   static_cast<unsigned int>(index), source,
+                   static_cast<unsigned int>(line.glyphRun.glyphIndex), static_cast<unsigned int>(line.glyphRun.numberOfGlyphs),
+                   static_cast<unsigned int>(line.characterRun.characterIndex), static_cast<unsigned int>(line.characterRun.numberOfCharacters),
+                   line.width, line.ascender, line.descender, line.extraLength, line.alignmentOffset, line.lineSpacing,
+                   static_cast<int>(line.direction), static_cast<int>(line.ellipsis));
+      };
+      PrintLine("snapshot", left);
+      PrintLine("visual", right);
+      same = false;
     }
   }
-  return true;
+  return same;
 }
 
 Text::CharacterIndex GetRetainedCharacterEnd(const Text::FinalElisionResult& result)
