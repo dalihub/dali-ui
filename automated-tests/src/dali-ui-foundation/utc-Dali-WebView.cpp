@@ -3411,12 +3411,12 @@ int UtcDaliWebViewMediaPlaybackCallbacksP(void)
       receivedIds.push_back(info.GetMediaId());
     });
   };
-  WebViewExtension::SetMediaPlaybackLoadCallback(view, makeCallback(1));
+  WebViewExtension::SetMediaPlaybackLoadStartedCallback(view, makeCallback(1));
   WebViewExtension::SetMediaPlaybackVideoReadyCallback(view, makeCallback(2));
   WebViewExtension::SetMediaPlaybackReadyCallback(view, makeCallback(3));
-  WebViewExtension::SetMediaPlaybackStartCallback(view, makeCallback(4));
-  WebViewExtension::SetMediaPlaybackFinishCallback(view, makeCallback(5));
-  WebViewExtension::SetMediaPlaybackStopCallback(view, makeCallback(6));
+  WebViewExtension::SetMediaPlaybackStartedCallback(view, makeCallback(4));
+  WebViewExtension::SetMediaPlaybackFinishedCallback(view, makeCallback(5));
+  WebViewExtension::SetMediaPlaybackStoppedCallback(view, makeCallback(6));
 
   std::vector<std::function<void(Dali::WebEngineMediaPlaybackInfo&)>*> engineCallbacks = {
     &media.playbackLoad, &media.playbackVideoReady, &media.playbackReady, &media.playbackStart, &media.playbackFinish, &media.playbackStop};
@@ -3442,7 +3442,7 @@ int UtcDaliWebViewMediaPlaybackInfoP(void)
   WebView view = WebView::New();
   auto& media = Test::WebEngine::GetBrowserMediaState();
   std::vector<Dali::Ui::Extension::WebHardwareDecoder> decoders;
-  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  WebViewExtension::SetMediaPlaybackLoadStartedCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
   {
     DALI_TEST_EQUALS(std::string(info.GetUrl().CStr()), std::string("http://media/video.mpd"), TEST_LOCATION);
     DALI_TEST_EQUALS(std::string(info.GetMimeType().CStr()), std::string("application/dash+xml"), TEST_LOCATION);
@@ -3583,7 +3583,7 @@ int UtcDaliWebViewDrmInitCompletedCallbackP(void)
   WebView view = WebView::New();
   auto& media = Test::WebEngine::GetBrowserMediaState();
   int count = 0;
-  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView source, Dali::Ui::Extension::WebDrmInitCompleteInfo& info)
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView source, Dali::Ui::Extension::WebDrmInitCompletionInfo& info)
   {
     DALI_TEST_CHECK(source == view);
     DALI_TEST_EQUALS(info.GetPsshDataSize(), 2u, TEST_LOCATION);
@@ -3804,12 +3804,12 @@ int UtcDaliWebViewBrowserMediaCallbacksAfterViewDestroyedN(void)
   WebView view = WebView::New();
   auto& media = Test::WebEngine::GetBrowserMediaState();
   int count = 0;
-  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  WebViewExtension::SetMediaPlaybackLoadStartedCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
   {
     info.SetMediaResourceAcquired(true);
     ++count;
   }));
-  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView, Dali::Ui::Extension::WebDrmInitCompleteInfo& info)
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&](WebView, Dali::Ui::Extension::WebDrmInitCompletionInfo& info)
   {
     info.SetDecryptor(1u);
     ++count;
@@ -3848,7 +3848,7 @@ int UtcDaliWebViewMediaPlaybackCallbackReleaseViewP(void)
   Dali::WeakHandle<WebView> weakView(view);
   auto& media = Test::WebEngine::GetBrowserMediaState();
   int count = 0;
-  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
+  WebViewExtension::SetMediaPlaybackLoadStartedCallback(view, WebViewExtension::MediaPlaybackCallback::New([&](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo& info)
   {
     view.Reset();
     DALI_TEST_CHECK(source);
@@ -3879,9 +3879,9 @@ int UtcDaliWebViewMediaPlaybackCallbackReplacedDuringCallP(void)
   auto& media = Test::WebEngine::GetBrowserMediaState();
   std::vector<std::string> calls;
   std::string firstName("first");
-  WebViewExtension::SetMediaPlaybackStartCallback(view, WebViewExtension::MediaPlaybackCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo&)
+  WebViewExtension::SetMediaPlaybackStartedCallback(view, WebViewExtension::MediaPlaybackCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebMediaPlaybackInfo&)
   {
-    WebViewExtension::SetMediaPlaybackStartCallback(source, WebViewExtension::MediaPlaybackCallback::New([&calls](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&)
+    WebViewExtension::SetMediaPlaybackStartedCallback(source, WebViewExtension::MediaPlaybackCallback::New([&calls](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&)
     {
       calls.push_back("second");
     }));
@@ -3895,7 +3895,7 @@ int UtcDaliWebViewMediaPlaybackCallbackReplacedDuringCallP(void)
   std::vector<std::string> expected = {"first", "second"};
   DALI_TEST_CHECK(calls == expected);
 
-  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebDrmInitCompleteInfo& drmInfo)
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([&calls, firstName](WebView source, Dali::Ui::Extension::WebDrmInitCompletionInfo& drmInfo)
   {
     WebViewExtension::SetDrmInitCompletedCallback(source, {});
     drmInfo.SetDecryptor(7u);
@@ -3917,8 +3917,8 @@ int UtcDaliWebViewBrowserMediaUnsupportedN(void)
   WebView view = WebView::New();
   DALI_TEST_CHECK(view);
 
-  WebViewExtension::SetMediaPlaybackLoadCallback(view, WebViewExtension::MediaPlaybackCallback::New([](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&) {}));
-  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([](WebView, Dali::Ui::Extension::WebDrmInitCompleteInfo&) {}));
+  WebViewExtension::SetMediaPlaybackLoadStartedCallback(view, WebViewExtension::MediaPlaybackCallback::New([](WebView, Dali::Ui::Extension::WebMediaPlaybackInfo&) {}));
+  WebViewExtension::SetDrmInitCompletedCallback(view, WebViewExtension::DrmInitCompletedCallback::New([](WebView, Dali::Ui::Extension::WebDrmInitCompletionInfo&) {}));
   Dali::ConnectionTracker tracker;
   WebViewExtension::SubtitleDataReceivedSignal(view).Connect(&tracker, [](WebView, const Dali::Ui::Extension::WebSubtitleData&) {});
   WebViewExtension::SetSubtitleLanguages(view, "eng");

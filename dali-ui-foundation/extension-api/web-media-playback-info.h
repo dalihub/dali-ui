@@ -103,10 +103,10 @@ public:
    * @brief Sets the translated URL that the player uses instead of the original media URL.
    * @SINCE_3_0.6
    * @param[in] url The translated URL
-   * @note The current web engine reads this value only in the load callback.
+   * @note The current web engine reads this value only in the load started callback.
    * The value is ignored without error in the following cases:
-   * - It is set in the video ready, ready, start, finish or stop callback.
-   * - The player implementation does not accept the value even in the load callback.
+   * - It is set in the video ready, ready, started, finished or stopped callback.
+   * - The player implementation does not accept the value even in the load started callback.
    * @supported TIZEN_CHROMIUM
    */
   void SetTranslatedUrl(const Dali::String& url);
@@ -115,10 +115,10 @@ public:
    * @brief Sets the DRM information that the player uses for the media.
    * @SINCE_3_0.6
    * @param[in] drmInfo The DRM information string
-   * @note The current web engine reads this value only in the load callback.
+   * @note The current web engine reads this value only in the load started callback.
    * The value is ignored without error in the following cases:
-   * - It is set in the video ready, ready, start, finish or stop callback.
-   * - The player implementation does not accept the value even in the load callback.
+   * - It is set in the video ready, ready, started, finished or stopped callback.
+   * - The player implementation does not accept the value even in the load started callback.
    * @supported TIZEN_CHROMIUM
    */
   void SetDrmInfo(const Dali::String& drmInfo);

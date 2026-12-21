@@ -1824,7 +1824,7 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
 {
   media.SetMediaPlaybackLoadCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
-    InvokeMediaPlaybackCallback(mMediaPlaybackLoadCallback, info);
+    InvokeMediaPlaybackCallback(mMediaPlaybackLoadStartedCallback, info);
   }));
   media.SetMediaPlaybackVideoReadyCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
@@ -1836,15 +1836,15 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
   }));
   media.SetMediaPlaybackStartCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
-    InvokeMediaPlaybackCallback(mMediaPlaybackStartCallback, info);
+    InvokeMediaPlaybackCallback(mMediaPlaybackStartedCallback, info);
   }));
   media.SetMediaPlaybackFinishCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
-    InvokeMediaPlaybackCallback(mMediaPlaybackFinishCallback, info);
+    InvokeMediaPlaybackCallback(mMediaPlaybackFinishedCallback, info);
   }));
   media.SetMediaPlaybackStopCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
-    InvokeMediaPlaybackCallback(mMediaPlaybackStopCallback, info);
+    InvokeMediaPlaybackCallback(mMediaPlaybackStoppedCallback, info);
   }));
   media.SetAudioTracksChangedCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineAudioTracksInfo& info)
   {
@@ -1863,7 +1863,7 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
     {
       return;
     }
-    Ui::Extension::WebDrmInitCompleteInfo completeInfo(new Ui::Extension::WebDrmInitCompleteInfo::Impl{info});
+    Ui::Extension::WebDrmInitCompletionInfo completeInfo(new Ui::Extension::WebDrmInitCompletionInfo::Impl{info});
     callback->Invoke(Ui::WebView::DownCast(Self()), completeInfo);
   }));
   media.SetDrmErrorCallback(GuardCallbackDeferRelease([this](const Dali::WebEngineDrmError& error)
@@ -1931,9 +1931,9 @@ void WebViewImpl::InvokeMediaPlaybackCallback(std::shared_ptr<Ui::Extension::Web
   callback->Invoke(Ui::WebView::DownCast(Self()), playbackInfo);
 }
 
-void WebViewImpl::SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+void WebViewImpl::SetMediaPlaybackLoadStartedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
 {
-  mMediaPlaybackLoadCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+  mMediaPlaybackLoadStartedCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
 }
 
 void WebViewImpl::SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
@@ -1946,19 +1946,19 @@ void WebViewImpl::SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPla
   mMediaPlaybackReadyCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
 }
 
-void WebViewImpl::SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+void WebViewImpl::SetMediaPlaybackStartedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
 {
-  mMediaPlaybackStartCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+  mMediaPlaybackStartedCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
 }
 
-void WebViewImpl::SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+void WebViewImpl::SetMediaPlaybackFinishedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
 {
-  mMediaPlaybackFinishCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+  mMediaPlaybackFinishedCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
 }
 
-void WebViewImpl::SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
+void WebViewImpl::SetMediaPlaybackStoppedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback)
 {
-  mMediaPlaybackStopCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
+  mMediaPlaybackStoppedCallback = callback ? std::make_shared<Ui::Extension::WebView::MediaPlaybackCallback>(std::move(callback)) : nullptr;
 }
 
 Ui::Extension::WebView::AudioTracksChangedSignalType& WebViewImpl::AudioTracksChangedSignal()
@@ -2096,6 +2096,10 @@ Ui::Extension::WebHardwareDecoderCapability WebViewImpl::GetHardwareDecoderCapab
 
   switch(media->GetHardwareDecoderCapability())
   {
+    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::UNKNOWN:
+    {
+      break;
+    }
     case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::SINGLE:
     {
       return Ui::Extension::WebHardwareDecoderCapability::SINGLE;
@@ -2107,10 +2111,6 @@ Ui::Extension::WebHardwareDecoderCapability WebViewImpl::GetHardwareDecoderCapab
     case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::FHD_AND_UHD:
     {
       return Ui::Extension::WebHardwareDecoderCapability::FHD_AND_UHD;
-    }
-    case Dali::WebEngineBrowserMediaView::HardwareDecoderCapability::UNKNOWN:
-    {
-      break;
     }
   }
   return Ui::Extension::WebHardwareDecoderCapability::UNKNOWN;

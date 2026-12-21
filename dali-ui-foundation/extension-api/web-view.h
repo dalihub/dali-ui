@@ -21,7 +21,7 @@
 #include <dali-ui-foundation/extension-api/web-certificate-policy-decision.h>
 #include <dali-ui-foundation/extension-api/web-downloadable-font-descriptor.h>
 #include <dali-ui-foundation/extension-api/web-drm-error.h>
-#include <dali-ui-foundation/extension-api/web-drm-init-complete-info.h>
+#include <dali-ui-foundation/extension-api/web-drm-init-completion-info.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-data.h>
 #include <dali-ui-foundation/extension-api/web-hardware-decoder.h>
 #include <dali-ui-foundation/extension-api/web-media-playback-info.h>
@@ -212,7 +212,7 @@ using MediaPlaybackCallback = Dali::Callback<void(Ui::WebView, WebMediaPlaybackI
  * @note The callback is called only when media playback notifications are enabled with Extension::WebSettings::SetMediaPlaybackNotificationsEnabled().
  * @supported TIZEN_CHROMIUM
  */
-DALI_UI_API void SetMediaPlaybackLoadCallback(Ui::WebView view, MediaPlaybackCallback callback);
+DALI_UI_API void SetMediaPlaybackLoadStartedCallback(Ui::WebView view, MediaPlaybackCallback callback);
 
 /**
  * @brief Sets or replaces this view's synchronous callback for when a video-only media player prepares its video resource.
@@ -261,7 +261,7 @@ DALI_UI_API void SetMediaPlaybackReadyCallback(Ui::WebView view, MediaPlaybackCa
  * @note The callback is called only when media playback notifications are enabled with Extension::WebSettings::SetMediaPlaybackNotificationsEnabled().
  * @supported TIZEN_CHROMIUM
  */
-DALI_UI_API void SetMediaPlaybackStartCallback(Ui::WebView view, MediaPlaybackCallback callback);
+DALI_UI_API void SetMediaPlaybackStartedCallback(Ui::WebView view, MediaPlaybackCallback callback);
 
 /**
  * @brief Sets or replaces this view's synchronous callback for when media playback reaches the end of the media.
@@ -277,7 +277,7 @@ DALI_UI_API void SetMediaPlaybackStartCallback(Ui::WebView view, MediaPlaybackCa
  * @note The callback is called only when media playback notifications are enabled with Extension::WebSettings::SetMediaPlaybackNotificationsEnabled().
  * @supported TIZEN_CHROMIUM
  */
-DALI_UI_API void SetMediaPlaybackFinishCallback(Ui::WebView view, MediaPlaybackCallback callback);
+DALI_UI_API void SetMediaPlaybackFinishedCallback(Ui::WebView view, MediaPlaybackCallback callback);
 
 /**
  * @brief Sets or replaces this view's synchronous callback for when media playback stops.
@@ -294,7 +294,7 @@ DALI_UI_API void SetMediaPlaybackFinishCallback(Ui::WebView view, MediaPlaybackC
  * @note The callback is called only when media playback notifications are enabled with Extension::WebSettings::SetMediaPlaybackNotificationsEnabled().
  * @supported TIZEN_CHROMIUM
  */
-DALI_UI_API void SetMediaPlaybackStopCallback(Ui::WebView view, MediaPlaybackCallback callback);
+DALI_UI_API void SetMediaPlaybackStoppedCallback(Ui::WebView view, MediaPlaybackCallback callback);
 
 /**
  * @brief Signal emitted when the number of audio tracks of a media player changes.
@@ -343,13 +343,13 @@ DALI_UI_API DrmInitDataReceivedSignalType& DrmInitDataReceivedSignal(Ui::WebView
  * @SINCE_3_0.6
  * @supported TIZEN_CHROMIUM
  */
-using DrmInitCompletedCallback = Dali::Callback<void(Ui::WebView, WebDrmInitCompleteInfo&)>;
+using DrmInitCompletedCallback = Dali::Callback<void(Ui::WebView, WebDrmInitCompletionInfo&)>;
 
 /**
  * @brief Sets or replaces this view's synchronous callback for when a media player requests a DRM decryptor.
  *
  * The web engine calls the callback when the platform DRM system is about to start decryption and needs
- * a decryptor handle. Set the handle with WebDrmInitCompleteInfo::SetDecryptor() in the callback.
+ * a decryptor handle. Set the handle with WebDrmInitCompletionInfo::SetDecryptor() in the callback.
  * A callback already executing may finish after replacement or removal.
  * @SINCE_3_0.6
  * @param[in] view The web view
@@ -691,6 +691,7 @@ DALI_UI_API void ReleaseMediaPlayers(Ui::WebView view);
  * @param[in] view The web view
  * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
  * @pre The web view is initialized.
+ * @note This has an effect only when software audio decoding is enabled with Extension::WebSettings::SetSoftwareAudioDecodingEnabled().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void SetNextMediaForMediaSwitch(Ui::WebView view, int32_t mediaId);
@@ -701,6 +702,7 @@ DALI_UI_API void SetNextMediaForMediaSwitch(Ui::WebView view, int32_t mediaId);
  * @param[in] view The web view
  * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
  * @pre The web view is initialized.
+ * @note This has an effect only when software audio decoding is enabled with Extension::WebSettings::SetSoftwareAudioDecodingEnabled().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void PlayMedia(Ui::WebView view, int32_t mediaId);
@@ -711,6 +713,7 @@ DALI_UI_API void PlayMedia(Ui::WebView view, int32_t mediaId);
  * @param[in] view The web view
  * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
  * @pre The web view is initialized.
+ * @note This has an effect only when software audio decoding is enabled with Extension::WebSettings::SetSoftwareAudioDecodingEnabled().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void PauseMedia(Ui::WebView view, int32_t mediaId);
@@ -722,6 +725,7 @@ DALI_UI_API void PauseMedia(Ui::WebView view, int32_t mediaId);
  * @param[in] mediaId The ID of the media, as returned by WebMediaPlaybackInfo::GetMediaId()
  * @param[in] visible True to show the video, false to hide it
  * @pre The web view is initialized.
+ * @note This has an effect only when software audio decoding is enabled with Extension::WebSettings::SetSoftwareAudioDecodingEnabled().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void SetMediaVisibility(Ui::WebView view, int32_t mediaId, bool visible);
@@ -733,16 +737,22 @@ DALI_UI_API void SetMediaVisibility(Ui::WebView view, int32_t mediaId, bool visi
  * @param[in] geometry The video output area (x, y, width, height) in pixels
  * @pre The web view is initialized.
  * @note The area applies to all media used for media switch, not to a specific media.
+ * @note This has an effect only when software audio decoding is enabled with Extension::WebSettings::SetSoftwareAudioDecodingEnabled().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API void SetMediaGeometry(Ui::WebView view, const Dali::Rect<int32_t>& geometry);
 
 /**
- * @brief Returns the current playback time of the media in the view.
+ * @brief Returns the latest playback time reported by the media in the view.
  * @SINCE_3_0.6
  * @param[in] view The web view
- * @return The current media time in seconds
+ * @return The media time in seconds, or 0 if no media has reported its time
  * @pre The web view is initialized.
+ * @note A media player reports its playback time periodically while it plays, and when a seek completes,
+ * playback reaches the end or playback resumes. If several media play at the same time, the value comes
+ * from the media that reported last.
+ * @note The value is kept after the media pauses, stops or is released.
+ * @note Media played through Media Source Extensions does not report its playback time.
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API double GetMediaCurrentTime(Ui::WebView view);
@@ -759,13 +769,14 @@ DALI_UI_API double GetMediaCurrentTime(Ui::WebView view);
 DALI_UI_API bool SetActiveDrmSystem(Ui::WebView view, const Dali::String& drmSystemId);
 
 /**
- * @brief Delivers the URL to play to the media in this web view that waits for a translated URL.
+ * @brief Delivers the URL to play to the media in this web view.
  * @SINCE_3_0.6
  * @param[in] view The web view
  * @param[in] url The translated URL to play
  * @return True on success, false otherwise
  * @pre The web view is initialized.
- * @note To set the translated URL when the media starts loading, use WebMediaPlaybackInfo::SetTranslatedUrl().
+ * @note The URL is delivered to all media in the page, and each media reloads with the URL.
+ * @note To set the translated URL for one media when it starts loading, use WebMediaPlaybackInfo::SetTranslatedUrl().
  * @supported TIZEN_CHROMIUM
  */
 DALI_UI_API bool SetMediaTranslatedUrl(Ui::WebView view, const Dali::String& url);

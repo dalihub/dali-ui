@@ -550,12 +550,12 @@ public: // Signal emission helpers (called by WebView to emit signals)
   void                                              SetAtkUsageAllowed(bool allowed);
   Dali::Devel::Accessibility::Address               GetWebAccessibilityAddress();
 
-  void                                                                  SetMediaPlaybackLoadCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackLoadStartedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
   void                                                                  SetMediaPlaybackVideoReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
   void                                                                  SetMediaPlaybackReadyCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                                  SetMediaPlaybackStartCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                                  SetMediaPlaybackFinishCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
-  void                                                                  SetMediaPlaybackStopCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackStartedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackFinishedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
+  void                                                                  SetMediaPlaybackStoppedCallback(Ui::Extension::WebView::MediaPlaybackCallback callback);
   Ui::Extension::WebView::AudioTracksChangedSignalType&                 AudioTracksChangedSignal();
   Ui::Extension::WebView::DrmInitDataReceivedSignalType&                DrmInitDataReceivedSignal();
   void                                                                  SetDrmInitCompletedCallback(Ui::Extension::WebView::DrmInitCompletedCallback callback);
@@ -851,12 +851,12 @@ private:                                 // Data — Engine
   Ui::Extension::WebView::ImeOpenedSignalType                              mImeOpenedSignal;
   Ui::Extension::WebView::ImeClosedSignalType                              mImeClosedSignal;
 
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackLoadCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackLoadStartedCallback;
   std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackVideoReadyCallback;
   std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackReadyCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStartCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackFinishCallback;
-  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStopCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStartedCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackFinishedCallback;
+  std::shared_ptr<Ui::Extension::WebView::MediaPlaybackCallback>       mMediaPlaybackStoppedCallback;
   std::shared_ptr<Ui::Extension::WebView::DrmInitCompletedCallback>    mDrmInitCompletedCallback;
   Ui::Extension::WebView::AudioTracksChangedSignalType                 mAudioTracksChangedSignal;
   Ui::Extension::WebView::DrmInitDataReceivedSignalType                mDrmInitDataReceivedSignal;

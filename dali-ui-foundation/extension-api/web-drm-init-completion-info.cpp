@@ -23,24 +23,24 @@ namespace Ui
 {
 namespace Extension
 {
-WebDrmInitCompleteInfo::~WebDrmInitCompleteInfo() = default;
+WebDrmInitCompletionInfo::~WebDrmInitCompletionInfo() = default;
 
-WebDrmInitCompleteInfo::WebDrmInitCompleteInfo(Impl* implementation)
+WebDrmInitCompletionInfo::WebDrmInitCompletionInfo(Impl* implementation)
 : mImpl(implementation)
 {
 }
 
-const uint8_t* WebDrmInitCompleteInfo::GetPsshData() const
+const uint8_t* WebDrmInitCompletionInfo::GetPsshData() const
 {
   return mImpl->info.GetPsshData();
 }
 
-uint32_t WebDrmInitCompleteInfo::GetPsshDataSize() const
+uint32_t WebDrmInitCompletionInfo::GetPsshDataSize() const
 {
   return mImpl->info.GetPsshDataSize();
 }
 
-void WebDrmInitCompleteInfo::SetDecryptor(uint64_t decryptor)
+void WebDrmInitCompletionInfo::SetDecryptor(uint64_t decryptor)
 {
   mImpl->info.SetDecryptor(decryptor);
 }

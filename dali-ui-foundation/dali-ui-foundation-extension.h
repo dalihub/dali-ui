@@ -39,7 +39,7 @@
 #include <dali-ui-foundation/extension-api/web-cookie-manager.h>
 #include <dali-ui-foundation/extension-api/web-downloadable-font-descriptor.h>
 #include <dali-ui-foundation/extension-api/web-drm-error.h>
-#include <dali-ui-foundation/extension-api/web-drm-init-complete-info.h>
+#include <dali-ui-foundation/extension-api/web-drm-init-completion-info.h>
 #include <dali-ui-foundation/extension-api/web-drm-init-data.h>
 #include <dali-ui-foundation/extension-api/web-hardware-decoder.h>
 #include <dali-ui-foundation/extension-api/web-media-playback-info.h>

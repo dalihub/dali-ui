@@ -48,10 +48,10 @@ enum class WebHardwareDecoder
  */
 enum class WebHardwareDecoderCapability
 {
-  SINGLE,      ///< One hardware decoder, either FHD or UHD. Dual decoding is not available.
-  DOUBLE_FHD,  ///< Two FHD hardware decoders.
-  FHD_AND_UHD, ///< One UHD hardware decoder and one FHD hardware decoder.
-  UNKNOWN      ///< The decoder configuration is unknown.
+  UNKNOWN,    ///< The decoder configuration is unknown.
+  SINGLE,     ///< One hardware decoder, either FHD or UHD. Dual decoding is not available.
+  DOUBLE_FHD, ///< Two FHD hardware decoders.
+  FHD_AND_UHD ///< One UHD hardware decoder and one FHD hardware decoder.
 };
 
 } // namespace Extension

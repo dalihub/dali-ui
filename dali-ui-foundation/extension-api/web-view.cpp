@@ -76,9 +76,9 @@ bool WaitForWebEngineReady(uint32_t timeoutMs)
   return Integration::WebViewImpl::EnsureEngineType() && Dali::WebEngineRuntime::WaitForReady(timeoutMs);
 }
 
-void SetMediaPlaybackLoadCallback(Ui::WebView view, MediaPlaybackCallback callback)
+void SetMediaPlaybackLoadStartedCallback(Ui::WebView view, MediaPlaybackCallback callback)
 {
-  GetImpl(view).SetMediaPlaybackLoadCallback(std::move(callback));
+  GetImpl(view).SetMediaPlaybackLoadStartedCallback(std::move(callback));
 }
 
 void SetMediaPlaybackVideoReadyCallback(Ui::WebView view, MediaPlaybackCallback callback)
@@ -91,19 +91,19 @@ void SetMediaPlaybackReadyCallback(Ui::WebView view, MediaPlaybackCallback callb
   GetImpl(view).SetMediaPlaybackReadyCallback(std::move(callback));
 }
 
-void SetMediaPlaybackStartCallback(Ui::WebView view, MediaPlaybackCallback callback)
+void SetMediaPlaybackStartedCallback(Ui::WebView view, MediaPlaybackCallback callback)
 {
-  GetImpl(view).SetMediaPlaybackStartCallback(std::move(callback));
+  GetImpl(view).SetMediaPlaybackStartedCallback(std::move(callback));
 }
 
-void SetMediaPlaybackFinishCallback(Ui::WebView view, MediaPlaybackCallback callback)
+void SetMediaPlaybackFinishedCallback(Ui::WebView view, MediaPlaybackCallback callback)
 {
-  GetImpl(view).SetMediaPlaybackFinishCallback(std::move(callback));
+  GetImpl(view).SetMediaPlaybackFinishedCallback(std::move(callback));
 }
 
-void SetMediaPlaybackStopCallback(Ui::WebView view, MediaPlaybackCallback callback)
+void SetMediaPlaybackStoppedCallback(Ui::WebView view, MediaPlaybackCallback callback)
 {
-  GetImpl(view).SetMediaPlaybackStopCallback(std::move(callback));
+  GetImpl(view).SetMediaPlaybackStoppedCallback(std::move(callback));
 }
 
 AudioTracksChangedSignalType& AudioTracksChangedSignal(Ui::WebView view)

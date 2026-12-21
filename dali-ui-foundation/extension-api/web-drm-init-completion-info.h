@@ -42,7 +42,7 @@ namespace Extension
  * @SINCE_3_0.6
  * @supported TIZEN_CHROMIUM
  */
-class DALI_UI_API WebDrmInitCompleteInfo
+class DALI_UI_API WebDrmInitCompletionInfo
 {
 public:
   /**
@@ -50,12 +50,12 @@ public:
    * @SINCE_3_0.6
    * @supported TIZEN_CHROMIUM
    */
-  ~WebDrmInitCompleteInfo();
+  ~WebDrmInitCompletionInfo();
 
-  WebDrmInitCompleteInfo(const WebDrmInitCompleteInfo&)            = delete;
-  WebDrmInitCompleteInfo(WebDrmInitCompleteInfo&&)                 = delete;
-  WebDrmInitCompleteInfo& operator=(const WebDrmInitCompleteInfo&) = delete;
-  WebDrmInitCompleteInfo& operator=(WebDrmInitCompleteInfo&&)      = delete;
+  WebDrmInitCompletionInfo(const WebDrmInitCompletionInfo&)            = delete;
+  WebDrmInitCompletionInfo(WebDrmInitCompletionInfo&&)                 = delete;
+  WebDrmInitCompletionInfo& operator=(const WebDrmInitCompletionInfo&) = delete;
+  WebDrmInitCompletionInfo& operator=(WebDrmInitCompletionInfo&&)      = delete;
 
   /**
    * @brief Returns the PSSH (Protection System Specific Header) data.
@@ -91,7 +91,7 @@ public:
 private:
   friend class Integration::WebViewImpl;
   struct Impl;
-  explicit DALI_INTERNAL WebDrmInitCompleteInfo(Impl* implementation);
+  explicit DALI_INTERNAL WebDrmInitCompletionInfo(Impl* implementation);
 
   Dali::UniquePtr<Impl> mImpl;
 };
