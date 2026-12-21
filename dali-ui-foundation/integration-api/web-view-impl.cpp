@@ -1822,7 +1822,7 @@ Dali::Devel::Accessibility::Address WebViewImpl::GetWebAccessibilityAddress()
 
 void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& media)
 {
-  media.SetMediaPlaybackLoadCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  media.SetMediaPlaybackLoadStartedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
     InvokeMediaPlaybackCallback(mMediaPlaybackLoadStartedCallback, info);
   }));
@@ -1834,15 +1834,15 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
   {
     InvokeMediaPlaybackCallback(mMediaPlaybackReadyCallback, info);
   }));
-  media.SetMediaPlaybackStartCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  media.SetMediaPlaybackStartedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
     InvokeMediaPlaybackCallback(mMediaPlaybackStartedCallback, info);
   }));
-  media.SetMediaPlaybackFinishCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  media.SetMediaPlaybackFinishedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
     InvokeMediaPlaybackCallback(mMediaPlaybackFinishedCallback, info);
   }));
-  media.SetMediaPlaybackStopCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
+  media.SetMediaPlaybackStoppedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineMediaPlaybackInfo& info)
   {
     InvokeMediaPlaybackCallback(mMediaPlaybackStoppedCallback, info);
   }));
@@ -1856,7 +1856,7 @@ void WebViewImpl::ConnectBrowserMediaCallbacks(Dali::WebEngineBrowserMediaView& 
     Ui::Extension::WebDrmInitData initData(new Ui::Extension::WebDrmInitData::Impl{data});
     mDrmInitDataReceivedSignal.Emit(Ui::WebView::DownCast(Self()), initData);
   }));
-  media.SetDrmInitCompletedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineDrmInitCompleteInfo& info)
+  media.SetDrmInitCompletedCallback(GuardCallbackDeferRelease([this](Dali::WebEngineDrmInitCompletionInfo& info)
   {
     auto callback = mDrmInitCompletedCallback;
     if(!callback)

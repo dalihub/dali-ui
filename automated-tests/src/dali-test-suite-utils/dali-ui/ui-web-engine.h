@@ -166,7 +166,7 @@ struct MockMediaPlaybackInfo : public Dali::WebEngineMediaPlaybackInfo
   bool resourceAcquired = false;
 };
 
-struct MockDrmInitCompleteInfo : public Dali::WebEngineDrmInitCompleteInfo
+struct MockDrmInitCompletionInfo : public Dali::WebEngineDrmInitCompletionInfo
 {
   const uint8_t* GetPsshData() const override
   {
@@ -195,7 +195,7 @@ struct BrowserMediaState
   std::function<void(Dali::WebEngineMediaPlaybackInfo&)> playbackStop;
   std::function<void(const Dali::WebEngineAudioTracksInfo&)> audioTracksChanged;
   std::function<void(const Dali::WebEngineDrmInitData&)> drmInitDataReceived;
-  std::function<void(Dali::WebEngineDrmInitCompleteInfo&)> drmInitCompleted;
+  std::function<void(Dali::WebEngineDrmInitCompletionInfo&)> drmInitCompleted;
   std::function<void(const Dali::WebEngineDrmError&)> drmError;
   std::function<void(const std::string&)> mediaPlayerMessageReceived;
   std::function<void(const Dali::WebEngineSubtitleTrackInfo&)> subtitlePlaybackStarted;

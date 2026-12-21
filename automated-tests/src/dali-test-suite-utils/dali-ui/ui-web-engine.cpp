@@ -1909,7 +1909,7 @@ private:
 class MockBrowserMediaWebEnginePlugin : public MockWebEnginePlugin, public Dali::WebEngineBrowserMediaView
 {
 public:
-  void SetMediaPlaybackLoadCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  void SetMediaPlaybackLoadStartedCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
   {
     Test::WebEngine::GetBrowserMediaState().playbackLoad = std::move(callback);
   }
@@ -1924,17 +1924,17 @@ public:
     Test::WebEngine::GetBrowserMediaState().playbackReady = std::move(callback);
   }
 
-  void SetMediaPlaybackStartCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  void SetMediaPlaybackStartedCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
   {
     Test::WebEngine::GetBrowserMediaState().playbackStart = std::move(callback);
   }
 
-  void SetMediaPlaybackFinishCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  void SetMediaPlaybackFinishedCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
   {
     Test::WebEngine::GetBrowserMediaState().playbackFinish = std::move(callback);
   }
 
-  void SetMediaPlaybackStopCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
+  void SetMediaPlaybackStoppedCallback(std::function<void(Dali::WebEngineMediaPlaybackInfo&)> callback) override
   {
     Test::WebEngine::GetBrowserMediaState().playbackStop = std::move(callback);
   }
@@ -1949,7 +1949,7 @@ public:
     Test::WebEngine::GetBrowserMediaState().drmInitDataReceived = std::move(callback);
   }
 
-  void SetDrmInitCompletedCallback(std::function<void(Dali::WebEngineDrmInitCompleteInfo&)> callback) override
+  void SetDrmInitCompletedCallback(std::function<void(Dali::WebEngineDrmInitCompletionInfo&)> callback) override
   {
     Test::WebEngine::GetBrowserMediaState().drmInitCompleted = std::move(callback);
   }

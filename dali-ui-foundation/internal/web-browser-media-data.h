@@ -42,7 +42,7 @@ struct WebMediaPlaybackInfo::Impl
 
 struct WebDrmInitCompletionInfo::Impl
 {
-  Dali::WebEngineDrmInitCompleteInfo& info;
+  Dali::WebEngineDrmInitCompletionInfo& info;
 };
 
 // Value objects own a deep copy of the engine data.

@@ -3593,7 +3593,7 @@ int UtcDaliWebViewDrmInitCompletedCallbackP(void)
     ++count;
   }));
 
-  Test::WebEngine::MockDrmInitCompleteInfo info;
+  Test::WebEngine::MockDrmInitCompletionInfo info;
   info.pssh = {0x00, 0xAB};
   DALI_TEST_CHECK(media.drmInitCompleted);
   media.drmInitCompleted(info);
@@ -3832,7 +3832,7 @@ int UtcDaliWebViewBrowserMediaCallbacksAfterViewDestroyedN(void)
 
   Test::WebEngine::MockMediaPlaybackInfo info;
   playbackLoad(info);
-  Test::WebEngine::MockDrmInitCompleteInfo drmInfo;
+  Test::WebEngine::MockDrmInitCompletionInfo drmInfo;
   drmInitCompleted(drmInfo);
   subtitleDataReceived(Dali::WebEngineSubtitleData());
   DALI_TEST_EQUALS(count, 0, TEST_LOCATION);
@@ -3901,7 +3901,7 @@ int UtcDaliWebViewMediaPlaybackCallbackReplacedDuringCallP(void)
     drmInfo.SetDecryptor(7u);
     calls.push_back(firstName);
   }));
-  Test::WebEngine::MockDrmInitCompleteInfo drmInfo;
+  Test::WebEngine::MockDrmInitCompletionInfo drmInfo;
   media.drmInitCompleted(drmInfo);
   media.drmInitCompleted(drmInfo);
   DALI_TEST_EQUALS(calls.size(), 3u, TEST_LOCATION);
