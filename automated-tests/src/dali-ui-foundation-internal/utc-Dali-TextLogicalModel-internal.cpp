@@ -550,27 +550,34 @@ int UtcDaliMultilanguageICULineBreakP(void)
   END_TEST;
 }
 
-int UtcDaliTextLanguageHyphenationLocaleP(void)
+int UtcDaliTextLanguageHyphenationDefaultDictionaryP(void)
 {
   UiTestApplication application;
-  auto              hyphenation = TextAbstraction::Hyphenation::New();
-  struct LocaleCase
+  auto              controller  = Controller::New();
+  auto&             logical     = *Controller::Impl::GetImplementation(*controller.Get()).mModel->mLogicalModel;
+  auto              hyphenation = TextAbstraction::Hyphenation::Get();
+  controller->SetMultiLineEnabled(true);
+  controller->SetText("internationalisation");
+
+  for(const auto mode : {LineWrapMode::HYPHENATION, LineWrapMode::MIXED})
   {
-    const char* language;
-    const char* dictionary;
-  };
-  for(const auto& input : {LocaleCase{"en-us", "en_US"},
-                           LocaleCase{"en-latn-us", "en_Latn_US"},
-                           LocaleCase{"sr-latn-rs", "sr_Latn_RS"},
-                           LocaleCase{"es-419", "es_419"}})
-  {
-    // Dictionary installation varies by platform; no external resource is required.
-    const std::string expected = hyphenation.GetDictionaryEncoding(input.dictionary) ? input.dictionary : "";
-    DALI_TEST_EQUALS(GetHyphenationLocale(hyphenation, input.language), expected, TEST_LOCATION);
+    controller->SetLineWrapMode(mode);
+    controller->Relayout(Size(180.0f, 105.0f));
+    DALI_TEST_CHECK(!logical.mText.Empty());
+    // Use the backend's actual default dictionary so the test also works without dictionaries.
+    const auto expected = GetWordHyphens(hyphenation, logical.mText.Begin(), logical.mText.Count(), nullptr);
+    for(const char* language : {"", "en-us", "fr-fr", "fr", "de-de", ""})
+    {
+      controller->SetTextLanguage(language);
+      controller->Relayout(Size(180.0f, 105.0f));
+      DALI_TEST_EQUALS(logical.mLineBreakInfo.Count(), logical.mText.Count(), TEST_LOCATION);
+      for(CharacterIndex index = 0u; index < logical.mLineBreakInfo.Count(); ++index)
+      {
+        const bool hasHyphen = logical.mLineBreakInfo[index] == TextAbstraction::LINE_HYPHENATION_BREAK;
+        DALI_TEST_EQUALS(hasHyphen, index < expected.Count() && expected[index], TEST_LOCATION);
+      }
+    }
   }
-  const std::string english = hyphenation.GetDictionaryEncoding("en") ? "en" : hyphenation.GetDictionaryEncoding("en_US") ? "en_US"
-                                                                                                                          : "";
-  DALI_TEST_EQUALS(GetHyphenationLocale(hyphenation, "en"), english, TEST_LOCATION);
   END_TEST;
 }
 

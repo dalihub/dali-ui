@@ -2686,7 +2686,6 @@ int UtcDaliTextViewLateEllipsisFailurePreservesPrefixP(void)
     glyph.advance = advances[i];
     glyph.width   = widths[i];
     glyph.height  = 10.0f;
-    // The UTC GlyphInfo constructor does not initialize metrics or flags.
     glyph.xBearing         = 0.0f;
     glyph.yBearing         = 8.0f;
     glyph.scaleFactor      = 1.0f;

@@ -707,11 +707,6 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
     CharacterIndex end                 = numberOfCharacters;
     LineBreakInfo* lineBreakInfoBuffer = lineBreakInfo.Begin();
 
-    const std::string dictionaryLocale = parameters.language.empty()
-                                           ? std::string()
-                                           : GetHyphenationLocale(mModule.GetHyphenation(), parameters.language);
-    const char*       dictionary       = parameters.language.empty() ? nullptr : dictionaryLocale.c_str();
-
     for(CharacterIndex index = startIndex; index < end; index++)
     {
       CharacterIndex wordEnd = index;
@@ -726,8 +721,7 @@ void AsyncTextLoader::Update(AsyncTextParameters& parameters)
         wordEnd++;
       }
 
-      Vector<bool> hyphens =
-        GetWordHyphens(mModule.GetHyphenation(), utf32Characters.Begin() + index, wordEnd - index, dictionary);
+      Vector<bool> hyphens = GetWordHyphens(mModule.GetHyphenation(), utf32Characters.Begin() + index, wordEnd - index, nullptr);
 
       for(CharacterIndex i = 0; i < (wordEnd - index) && i < hyphens.Size(); i++)
       {

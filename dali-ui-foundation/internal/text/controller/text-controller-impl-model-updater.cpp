@@ -238,10 +238,7 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
       CharacterIndex end                 = startIndex + requestedNumberOfCharacters;
       LineBreakInfo* lineBreakInfoBuffer = lineBreakInfo.Begin();
 
-      TextAbstraction::Hyphenation hyphenation      = TextAbstraction::Hyphenation::Get();
-      const auto&                  language         = impl.GetTextLanguage();
-      const std::string            dictionaryLocale = language.empty() ? std::string() : GetHyphenationLocale(hyphenation, language);
-      const char*                  dictionary       = language.empty() ? nullptr : dictionaryLocale.c_str();
+      TextAbstraction::Hyphenation hyphenation = TextAbstraction::Hyphenation::Get();
 
       for(CharacterIndex index = startIndex; index < end; index++)
       {
@@ -257,7 +254,7 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
           wordEnd++;
         }
 
-        Vector<bool> hyphens = GetWordHyphens(hyphenation, utf32Characters.Begin() + index, wordEnd - index, dictionary);
+        Vector<bool> hyphens = GetWordHyphens(hyphenation, utf32Characters.Begin() + index, wordEnd - index, nullptr);
 
         for(CharacterIndex i = 0; i < (wordEnd - index) && i < hyphens.Size(); i++)
         {
