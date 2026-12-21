@@ -490,6 +490,7 @@ int32_t SceneView::Capture(Dali::CameraActor camera, const Vector2& size)
 
     RenderTaskList taskList   = mSceneHolder.GetHandle().GetRenderTaskList();
     captureData->mCaptureTask = taskList.CreateTask();
+    captureData->mCaptureTask.SetInputEnabled(false);
     captureData->mCaptureTask.SetSourceActor(mRootLayer);
     captureData->mCaptureTask.SetExclusive(true);
     captureData->mCaptureTask.SetCullMode(false);
@@ -513,6 +514,7 @@ int32_t SceneView::Capture(Dali::CameraActor camera, const Vector2& size)
 
     Dali::Ui::Integration::View::AllowToAddActorToChildBegin(captureData->mCaptureImageView);
     captureData->mCaptureInvertTask = taskList.CreateTask();
+    captureData->mCaptureInvertTask.SetInputEnabled(false);
     captureData->mCaptureInvertTask.SetSourceActor(captureData->mCaptureImageView);
     captureData->mCaptureInvertTask.SetExclusive(true);
     captureData->mCaptureInvertTask.SetCullMode(false);

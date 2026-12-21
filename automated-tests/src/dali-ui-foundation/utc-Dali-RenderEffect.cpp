@@ -20,6 +20,7 @@
 #include <dali-ui-test-suite-utils.h>
 #include <dali.h>
 #include <dali/devel-api/adaptor-framework/image-loading-devel.h>
+#include <dali/integration-api/events/touch-event-integ.h>
 
 #include <dali-ui-foundation/integration-api/visuals/visual-properties-integ.h>
 #include <algorithm>
@@ -44,6 +45,65 @@ namespace
 constexpr uint32_t DEFAULT_BLUR_RENDER_TASK_COUNT            = 3u;
 constexpr uint32_t INTERMEDIATE_DOWNSAMPLE_RENDER_TASK_COUNT = 4u;
 constexpr uint32_t MASK_RENDER_TASK_COUNT                    = 2u; ///< Target and source render tasks.
+
+enum class ChildHitTestEffect
+{
+  GAUSSIAN_BLUR,
+  MASK,
+  OFFSCREEN_RENDERING
+};
+
+void CheckRenderEffectChildTouch(ChildHitTestEffect effect)
+{
+  UiTestApplication application;
+  View              owner = View::New();
+  owner.SetParentOrigin(ParentOrigin::TOP_LEFT);
+  owner.SetPivot(Pivot::TOP_LEFT);
+  owner.SetRequestedWidth(200.0f);
+  owner.SetRequestedHeight(200.0f);
+
+  View child = View::New();
+  child.SetParentOrigin(ParentOrigin::TOP_LEFT);
+  child.SetPivot(Pivot::TOP_LEFT);
+  child.SetRequestedWidth(100.0f);
+  child.SetRequestedHeight(100.0f);
+  owner.Add(child);
+  application.GetScene().Add(owner);
+
+  switch(effect)
+  {
+    case ChildHitTestEffect::GAUSSIAN_BLUR:
+      owner.SetRenderEffect(GaussianBlurEffect::New());
+      break;
+    case ChildHitTestEffect::MASK:
+      owner.SetRenderEffect(MaskEffect::New(View::New()));
+      break;
+    case ChildHitTestEffect::OFFSCREEN_RENDERING:
+      owner.SetOffscreenRenderingEnabled(true);
+      break;
+  }
+
+  bool              touched = false;
+  ConnectionTracker touchConnection;
+  child.TouchEventSignal().Connect(&touchConnection, [&](Actor actor, TouchEvent)
+  {
+    touched = actor == child;
+    return true;
+  });
+  application.SendNotification();
+  application.Render();
+  application.RunIdles();
+  application.SendNotification();
+  application.Render();
+
+  Dali::Integration::TouchEvent event;
+  Dali::Integration::Point      point;
+  point.SetState(PointState::DOWN);
+  point.SetScreenPosition(Vector2(20.0f, 20.0f));
+  event.AddPoint(point);
+  application.ProcessEvent(event);
+  DALI_TEST_CHECK(touched);
+}
 
 uint32_t GetRenderTaskCount(UiTestApplication& application)
 {
@@ -196,6 +256,24 @@ View CreateChildView(UiTestApplication& application, View parent, const UiColor&
   return view;
 }
 } // namespace
+
+int UtcDaliRenderEffectGaussianBlurChildHitTest(void)
+{
+  CheckRenderEffectChildTouch(ChildHitTestEffect::GAUSSIAN_BLUR);
+  END_TEST;
+}
+
+int UtcDaliRenderEffectMaskChildHitTest(void)
+{
+  CheckRenderEffectChildTouch(ChildHitTestEffect::MASK);
+  END_TEST;
+}
+
+int UtcDaliRenderEffectOffscreenChildHitTest(void)
+{
+  CheckRenderEffectChildTouch(ChildHitTestEffect::OFFSCREEN_RENDERING);
+  END_TEST;
+}
 
 int UtcDaliUiRenderEffectHandleCopyMove(void)
 {
