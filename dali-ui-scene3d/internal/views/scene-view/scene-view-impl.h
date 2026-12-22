@@ -83,9 +83,9 @@ public:
   void SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl);
 
   /**
-   * @copydoc Scene3D::SceneView::SetImageBasedLightScaleFactor()
+   * @copydoc Scene3D::SceneView::SetImageBasedLightIntensity()
    */
-  void SetImageBasedLightScaleFactor(float scaleFactor);
+  void SetImageBasedLightIntensity(float intensity);
 
   /**
    * @brief Returns the active diffuse IBL cubemap texture, or the default white fallback cubemap.
@@ -109,9 +109,9 @@ public:
   uint32_t GetEffectiveSpecularIblMipmapLevels() const;
 
   /**
-   * @copydoc Scene3D::SceneView::GetImageBasedLightScaleFactor()
+   * @copydoc Scene3D::SceneView::GetImageBasedLightIntensity()
    */
-  float GetImageBasedLightScaleFactor() const;
+  float GetImageBasedLightIntensity() const;
 
   /**
    * @copydoc Scene3D::SceneView::SetCamera()
@@ -346,9 +346,9 @@ private:
    * @param[in] diffuse Diffuse IBL cubemap texture
    * @param[in] specular Specular IBL cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
-   * @param[in] scaleFactor IBL intensity scale factor
+   * @param[in] intensity IBL intensity
    */
-  void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float scaleFactor);
+  void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float intensity);
 
 private: // Implementation of Processor
   /**
@@ -403,7 +403,7 @@ private: // Implementation of Processor
   Dali::Texture             mDiffuseIblTexture;
   Dali::Texture             mSpecularIblTexture;
   uint32_t                  mSpecularIblMipmapLevels{1u};
-  float                     mIblScaleFactor{1.0f};
+  float                     mIblIntensity{1.0f};
   EnvironmentMapLoadTaskPtr mIblDiffuseLoadTask;
   EnvironmentMapLoadTaskPtr mIblSpecularLoadTask;
   bool                      mIblLoadPending{false};

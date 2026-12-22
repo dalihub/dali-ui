@@ -93,7 +93,7 @@ void ModelNode3D::AddModelPrimitive(Scene3D::ModelPrimitive3D primitive)
   }
   if(mHasIbl)
   {
-    primImpl.SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+    primImpl.SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
   }
 
   AttachRendererIfNeeded(primImpl.GetRenderer());
@@ -149,17 +149,17 @@ void ModelNode3D::SetShaderManager(ShaderManagerPtr shaderManager)
   }
 }
 
-void ModelNode3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor)
+void ModelNode3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float intensity)
 {
   mDiffuseIblTexture       = diffuse;
   mSpecularIblTexture      = specular;
   mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
-  mIblScaleFactor          = scaleFactor;
+  mIblIntensity            = intensity;
   mHasIbl                  = true;
 
   for(auto& primitive : mPrimitives)
   {
-    GetImpl(primitive).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+    GetImpl(primitive).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
   }
 
   Actor          self       = Self();
@@ -169,7 +169,7 @@ void ModelNode3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture 
     Scene3D::ModelNode3D childNode = Scene3D::ModelNode3D::DownCast(self.GetChildAt(i));
     if(childNode)
     {
-      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
     }
   }
 }
@@ -195,7 +195,7 @@ void ModelNode3D::OnChildAdd(Actor& child)
     }
     if(mHasIbl)
     {
-      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+      GetImpl(childNode).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
     }
   }
 }

@@ -189,12 +189,12 @@ void ModelPrimitive3D::SetMeshAttributes(bool hasNormals, bool hasTexCoords, boo
   }
 }
 
-void ModelPrimitive3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor)
+void ModelPrimitive3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float intensity)
 {
   mDiffuseIblTexture       = diffuse;
   mSpecularIblTexture      = specular;
   mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
-  mIblScaleFactor          = scaleFactor;
+  mIblIntensity            = intensity;
 
   if(mRenderer && mTextureSet)
   {
@@ -212,7 +212,7 @@ void ModelPrimitive3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Tex
     }
 
     SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
-    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblScaleFactor);
+    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblIntensity);
   }
 }
 
@@ -295,7 +295,7 @@ void ModelPrimitive3D::UpdateRenderer(MaterialModifyFlag flags, bool fullRebuild
     mRenderer = Dali::Renderer::New(mGeometry, mShader);
     mRenderer.SetTextures(mTextureSet);
     materialImpl.ApplyRendererUniforms(mRenderer);
-    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblScaleFactor);
+    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblIntensity);
     SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
     SetOrRegisterUniform(mRenderer, "uYDirection", Dali::Vector3(1.0f, -1.0f, 1.0f));
     materialImpl.ApplyRendererState(mRenderer);
@@ -314,7 +314,7 @@ void ModelPrimitive3D::UpdateRenderer(MaterialModifyFlag flags, bool fullRebuild
   if(fullRebuild || (flags & (MaterialModifyFlag::UNIFORM | MaterialModifyFlag::SHADER)))
   {
     materialImpl.ApplyRendererUniforms(mRenderer);
-    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblScaleFactor);
+    SetOrRegisterUniform(mRenderer, "uIblIntensity", mIblIntensity);
     SetOrRegisterUniform(mRenderer, "uMaxLOD", static_cast<float>(mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u));
     SetOrRegisterUniform(mRenderer, "uYDirection", Dali::Vector3(1.0f, -1.0f, 1.0f));
   }

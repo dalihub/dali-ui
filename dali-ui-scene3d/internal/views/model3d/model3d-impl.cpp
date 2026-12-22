@@ -422,17 +422,17 @@ Scene3D::ModelNode3D Model3D::GetModelRoot() const
   return mModelRoot;
 }
 
-void Model3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor)
+void Model3D::SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float intensity)
 {
   mDiffuseIblTexture       = diffuse;
   mSpecularIblTexture      = specular;
   mSpecularIblMipmapLevels = (specularMipmapLevels > 0u) ? specularMipmapLevels : 1u;
-  mIblScaleFactor          = scaleFactor;
+  mIblIntensity            = intensity;
   mHasIbl                  = true;
 
   if(mModelRoot)
   {
-    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
   }
 }
 
@@ -468,7 +468,7 @@ void Model3D::OnSceneConnection(int32_t depth)
       SetImageBasedLightSource(sceneViewImpl.GetEffectiveDiffuseIblTexture(),
                                sceneViewImpl.GetEffectiveSpecularIblTexture(),
                                sceneViewImpl.GetEffectiveSpecularIblMipmapLevels(),
-                               sceneViewImpl.GetImageBasedLightScaleFactor());
+                               sceneViewImpl.GetImageBasedLightIntensity());
       break;
     }
     parent = parent.GetParent();
@@ -555,7 +555,7 @@ void Model3D::InstantiateModelTree(const CachedModel& cachedModel)
 
   if(mHasIbl && mModelRoot)
   {
-    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblScaleFactor);
+    GetImpl(mModelRoot).SetImageBasedLightSource(mDiffuseIblTexture, mSpecularIblTexture, mSpecularIblMipmapLevels, mIblIntensity);
   }
 
   Vector3 aabbMin = Vector3::ZERO;

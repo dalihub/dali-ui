@@ -111,9 +111,9 @@ public:
    * @param[in] diffuse Diffuse irradiance cubemap texture
    * @param[in] specular Specular pre-filtered cubemap texture
    * @param[in] specularMipmapLevels Specular cubemap mipmap level count
-   * @param[in] scaleFactor IBL intensity scale factor
+   * @param[in] intensity IBL intensity
    */
-  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float scaleFactor);
+  void SetImageBasedLightSource(Dali::Texture diffuse, Dali::Texture specular, uint32_t specularMipmapLevels, float intensity);
 
   /**
    * @brief Registers an observer to be notified when this primitive's Renderer changes.
@@ -179,7 +179,7 @@ private:
   Dali::Texture                              mDiffuseIblTexture{};
   Dali::Texture                              mSpecularIblTexture{};
   uint32_t                                   mSpecularIblMipmapLevels{1u};
-  float                                      mIblScaleFactor{1.0f};
+  float                                      mIblIntensity{1.0f};
   uint32_t                                   mIblBaseSlot{0u};
 };
 

@@ -141,7 +141,7 @@ public: // 3D Scene Management
    * @brief Sets the diffuse and specular Image-Based Lighting (IBL) environment map URLs for this SceneView.
    *
    * If either @p diffuseUrl or @p specularUrl is empty, IBL is reset to the default white fallback cubemap.
-   * The current IBL intensity scale factor is preserved.
+   * The current IBL intensity is preserved.
    *
    * @SINCE_3_0.4
    * @param[in] diffuseUrl Path to the diffuse irradiance environment map image
@@ -150,25 +150,25 @@ public: // 3D Scene Management
   void SetImageBasedLightSource(const Dali::String& diffuseUrl, const Dali::String& specularUrl);
 
   /**
-   * @brief Sets the IBL intensity scale factor for models in this SceneView.
+   * @brief Sets the IBL intensity for models in this SceneView.
    *
    * The recommended range is [0.0f, 1.0f], but values outside this range are not clamped.
    * A value of 0.0f removes the IBL contribution, while 1.0f uses the environment maps
    * at their original intensity. The default value is 1.0f.
-   * Changing the factor does not reload the environment maps.
+   * Changing the intensity does not reload the environment maps.
    *
-   * @SINCE_3_0.6
-   * @param[in] scaleFactor Scale factor for IBL intensity
+   * @SINCE_3_0.7
+   * @param[in] intensity Intensity multiplier for IBL
    */
-  void SetImageBasedLightScaleFactor(float scaleFactor);
+  void SetImageBasedLightIntensity(float intensity);
 
   /**
-   * @brief Gets the IBL intensity scale factor for models in this SceneView.
+   * @brief Gets the IBL intensity for models in this SceneView.
    *
-   * @SINCE_3_0.6
-   * @return The current scale factor, initially 1.0f
+   * @SINCE_3_0.7
+   * @return The current IBL intensity, initially 1.0f
    */
-  float GetImageBasedLightScaleFactor() const;
+  float GetImageBasedLightIntensity() const;
 
 public: // Camera Management
   /**

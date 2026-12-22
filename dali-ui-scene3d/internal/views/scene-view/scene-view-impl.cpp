@@ -145,7 +145,7 @@ void SceneView::AddView3D(Scene3D::View3D view3d)
   if(view3d)
   {
     mRootLayer.Add(view3d);
-    PropagateIblToSubtree(view3d, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels(), mIblScaleFactor);
+    PropagateIblToSubtree(view3d, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels(), mIblIntensity);
   }
   else
   {
@@ -199,11 +199,11 @@ void SceneView::SetImageBasedLightSource(const Dali::String& diffuseUrl, const D
   StartIblLoad();
 }
 
-void SceneView::SetImageBasedLightScaleFactor(float scaleFactor)
+void SceneView::SetImageBasedLightIntensity(float intensity)
 {
-  if(!Dali::Equals(mIblScaleFactor, scaleFactor))
+  if(!Dali::Equals(mIblIntensity, intensity))
   {
-    mIblScaleFactor = scaleFactor;
+    mIblIntensity = intensity;
     PropagateIblToScene();
   }
 }
@@ -233,9 +233,9 @@ uint32_t SceneView::GetEffectiveSpecularIblMipmapLevels() const
   return mSpecularIblTexture ? mSpecularIblMipmapLevels : 1u;
 }
 
-float SceneView::GetImageBasedLightScaleFactor() const
+float SceneView::GetImageBasedLightIntensity() const
 {
-  return mIblScaleFactor;
+  return mIblIntensity;
 }
 
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
@@ -426,10 +426,10 @@ void SceneView::PropagateIblToScene()
   {
     return;
   }
-  PropagateIblToSubtree(mRootLayer, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels(), mIblScaleFactor);
+  PropagateIblToSubtree(mRootLayer, GetEffectiveDiffuseIblTexture(), GetEffectiveSpecularIblTexture(), GetEffectiveSpecularIblMipmapLevels(), mIblIntensity);
 }
 
-void SceneView::PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float scaleFactor)
+void SceneView::PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float intensity)
 {
   if(!root)
   {
@@ -439,13 +439,13 @@ void SceneView::PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& dif
   Scene3D::Model3D model = Scene3D::Model3D::DownCast(root);
   if(model)
   {
-    GetImpl(model).SetImageBasedLightSource(diffuse, specular, specularMipmapLevels, scaleFactor);
+    GetImpl(model).SetImageBasedLightSource(diffuse, specular, specularMipmapLevels, intensity);
   }
 
   const uint32_t childCount = root.GetChildCount();
   for(uint32_t i = 0u; i < childCount; ++i)
   {
-    PropagateIblToSubtree(root.GetChildAt(i), diffuse, specular, specularMipmapLevels, scaleFactor);
+    PropagateIblToSubtree(root.GetChildAt(i), diffuse, specular, specularMipmapLevels, intensity);
   }
 }
 
