@@ -1357,8 +1357,9 @@ private:
       rollback.BeginTurn(index);
 
       // Verify the view is still tracked and alive
-      auto it = mAllLayoutRoots.find(view);
-      if(view && it != mAllLayoutRoots.end() && it->second.weakHandle.GetHandle())
+      Dali::BaseHandle handle; ///< Keep a strong handle until layout completes.
+      auto             it = mAllLayoutRoots.find(view);
+      if(view && it != mAllLayoutRoots.end() && (handle = it->second.weakHandle.GetHandle()))
       {
         if(mTransitionDispatcher)
         {
