@@ -25,6 +25,7 @@ public:
       auto s         = NewState(r);
       s->extraWindow = Window::New(PositionSize(50, 50, 320, 240), "TC141 lifetime");
       s->window      = s->extraWindow;
+      s->extraWindow.Show();
       s->extraWindow.Add(s->root);
       r.AfterLayout(s->window, {s->root}, [s](Run& v)
       { v.Rect("lifetime.first", v.Snapshot(s->root), {0, 0, 300, 200}); });
@@ -64,6 +65,7 @@ public:
     {
       auto s         = r.State<State>();
       s->extraWindow = Window::New(PositionSize(70, 70, 200, 160), "TC141 isolation");
+      s->extraWindow.Show();
       s->extraWindow.Add(s->other);
       r.AfterLayout(s->extraWindow, {s->other}, [s](Run& v)
       {

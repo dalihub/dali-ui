@@ -78,6 +78,7 @@ public:
       // exercise the documented root path through a dedicated Window.
       s->extraWindow = Window::New(PositionSize(20, 20, 320, 240), "TC131 self root");
       s->window      = s->extraWindow;
+      s->extraWindow.Show();
       s->root.SetSelfLayoutTransition(s->transition);
       s->extraWindow.Add(s->root);
       LayoutController::Get(s->window).ProcessLayouts();

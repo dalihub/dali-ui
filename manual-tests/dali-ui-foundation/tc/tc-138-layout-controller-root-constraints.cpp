@@ -28,6 +28,7 @@ public:
         s->extraWindow = Window::New(PositionSize(30, 30, 320, 240), "TC138 root constraints");
         s->window      = s->extraWindow;
         s->root        = View::New();
+        s->extraWindow.Show();
         s->root.SetBackgroundColor(FixtureColor(3));
         s->root.SetMeasureCallback(MeasureCallback::New(s.get(), &State::Measure));
         s->root.SetRequestedWidth(mode == 0 ? 300 : MATCH_PARENT);
@@ -66,6 +67,7 @@ public:
       auto s         = NewState(r);
       s->extraWindow = Window::New(PositionSize(40, 40, 320, 240), "TC138 resize");
       s->window      = s->extraWindow;
+      s->extraWindow.Show();
       s->root.SetRequestedWidth(MATCH_PARENT);
       s->root.SetRequestedHeight(MATCH_PARENT);
       s->extraWindow.Add(s->root);
@@ -90,6 +92,7 @@ public:
       s->extraWindow = Window::New(PositionSize(30, 30, 320, 240), "TC138 root maximum");
       s->window      = s->extraWindow;
       s->root        = View::New();
+      s->extraWindow.Show();
       s->root.SetBackgroundColor(FixtureColor(3));
       s->root.SetMeasureCallback(MeasureCallback::New(s.get(), &State::Measure));
       s->root.SetRequestedWidth(MATCH_PARENT);

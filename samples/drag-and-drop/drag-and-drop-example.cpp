@@ -175,6 +175,7 @@ private:
     SetRequestedPosition(mShadowLabel, 12.0f, 20.0f);
     mShadowCard.Add(mShadowLabel);
     mShadowWindow.Add(mShadowCard);
+    mShadowWindow.Show();
   }
 
   void CreateTargetWindow()
@@ -203,6 +204,7 @@ private:
 
     mTargetWindow.Add(root);
     mTargetWindow.SetPositionSize(PositionSize(1180, 260, 360, 280));
+    mTargetWindow.Show();
   }
 
   void ConnectSourceGesture()
