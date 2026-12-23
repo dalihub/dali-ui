@@ -243,6 +243,31 @@ public:
    */
   bool WriteResponseChunk(const uint8_t* body, uint32_t length);
 
+  /**
+   * @brief Returns the request body.
+   *
+   * Call only from the interception callback, on its calling thread.
+   * @SINCE_3_0.6
+   * @return A pointer to the body, or nullptr if there is no body or this is not called from the interception callback
+   * @note The data is owned by the web engine and is valid only until the interception callback returns.
+   * Copy the data to use it after the callback returns.
+   * @note This is not implemented on the WV-based Chromium engine yet. nullptr is returned there.
+   * @see GetBodySize()
+   * @supported TIZEN_CHROMIUM
+   */
+  const uint8_t* GetBody() const;
+
+  /**
+   * @brief Returns the size of the request body in bytes.
+   *
+   * Call only from the interception callback, on its calling thread.
+   * @SINCE_3_0.6
+   * @return The size of the body in bytes, or 0 if this object is empty or this is not called from the interception callback
+   * @note This is not implemented on the WV-based Chromium engine yet. 0 is returned there.
+   * @supported TIZEN_CHROMIUM
+   */
+  uint32_t GetBodySize() const;
+
 private:
   friend class Integration::WebProfileImpl;
   struct Impl;

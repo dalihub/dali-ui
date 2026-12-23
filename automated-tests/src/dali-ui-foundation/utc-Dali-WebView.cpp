@@ -2698,6 +2698,8 @@ public:
   bool SetResponse(const std::string&, const uint8_t*, uint32_t) override { return true; }
   bool SetResponseBody(const uint8_t*, uint32_t) override { return true; }
   bool WriteResponseChunk(const uint8_t*, uint32_t length) override { return length != 0; }
+  const uint8_t* GetBody() const override { return nullptr; }
+  uint32_t GetBodySize() const override { return 0; }
 };
 
 class RecordingAsyncRequest : public TestAsyncRequest
@@ -2712,7 +2714,16 @@ public:
   std::string responseHeaders;
   std::vector<uint8_t> responseBody;
   std::vector<std::vector<uint8_t>> chunks;
+  std::vector<uint8_t> requestBody;
 
+  const uint8_t* GetBody() const override
+  {
+    return requestBody.empty() ? nullptr : requestBody.data();
+  }
+  uint32_t GetBodySize() const override
+  {
+    return static_cast<uint32_t>(requestBody.size());
+  }
   bool Ignore() override
   {
     return result;
@@ -2982,6 +2993,37 @@ int UtcDaliWebRequestEmptyValueP(void)
   DALI_TEST_CHECK(!empty.SetResponse("headers", nullptr, 0));
   DALI_TEST_CHECK(!empty.SetResponseBody(nullptr, 0));
   DALI_TEST_CHECK(!empty.WriteResponseChunk(nullptr, 0));
+  DALI_TEST_CHECK(empty.GetBody() == nullptr);
+  DALI_TEST_EQUALS(empty.GetBodySize(), 0u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliWebRequestBodyP(void)
+{
+  UiTestApplication application;
+  auto profile = WebProfile::New("Request body");
+  auto* context = Dali::Ui::Integration::GetImpl(profile).GetEngineProfile()->GetContext();
+  auto& callbacks = Test::WebEngine::GetAsyncRequestCallbacks(context);
+  std::vector<uint8_t> copiedBody;
+  uint32_t reportedSize = 0;
+  DALI_TEST_CHECK(Ui::Extension::WebProfile::SetRequestInterceptedCallback(profile,
+    Ui::Extension::WebProfile::RequestInterceptedCallback::New([&](Ui::Extension::WebRequest request)
+    {
+      reportedSize = request.GetBodySize();
+      const uint8_t* body = request.GetBody();
+      copiedBody.clear();
+      if(body) copiedBody.assign(body, body + reportedSize);
+    })));
+
+  auto post = std::make_shared<RecordingAsyncRequest>();
+  post->requestBody = {'{', '}', 0, 255};
+  callbacks.intercepted(post);
+  DALI_TEST_EQUALS(reportedSize, 4u, TEST_LOCATION);
+  DALI_TEST_CHECK(copiedBody == std::vector<uint8_t>({'{', '}', 0, 255}));
+
+  callbacks.intercepted(std::make_shared<RecordingAsyncRequest>());
+  DALI_TEST_EQUALS(reportedSize, 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(copiedBody.empty());
   END_TEST;
 }
 

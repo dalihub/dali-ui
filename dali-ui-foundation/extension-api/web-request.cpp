@@ -103,6 +103,16 @@ bool WebRequest::WriteResponseChunk(const uint8_t* body, uint32_t length)
 {
   return mImpl && mImpl->request && mImpl->request->WriteResponseChunk(body, length);
 }
+
+const uint8_t* WebRequest::GetBody() const
+{
+  return mImpl && mImpl->request ? mImpl->request->GetBody() : nullptr;
+}
+
+uint32_t WebRequest::GetBodySize() const
+{
+  return mImpl && mImpl->request ? mImpl->request->GetBodySize() : 0;
+}
 } // namespace Extension
 } // namespace Ui
 } // namespace DALI_NAMESPACE
