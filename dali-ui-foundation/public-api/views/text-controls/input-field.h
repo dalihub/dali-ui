@@ -218,6 +218,10 @@ public: // Setters for chaining
   /**
    * @brief Gets the text.
    *
+   * @note This method returns the original, unmasked text even when
+   * password mode is enabled. The caller is responsible for handling
+   * sensitive information securely and minimizing its lifetime.
+   *
    * @SINCE_3_0.0
    * @return The text currently set on the inputField in UTF-8 format.
    */
