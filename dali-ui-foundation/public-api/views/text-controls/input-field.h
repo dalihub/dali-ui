@@ -786,6 +786,9 @@ public: // Setters for chaining
    * - PasswordMode::REVEAL_LAST_CHARACTER: The last entered character is briefly displayed
    *   for the password reveal duration, then replaced with the password mask character.
    *
+   * In both masked modes, copy and cut leave the clipboard and selection unchanged.
+   * Users can still select text and paste into an editable field.
+   *
    * @SINCE_3_0.0
    * @param[in] mode The password display mode.
    * @return This input field.

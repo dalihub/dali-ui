@@ -970,14 +970,34 @@ std::pair<int, int> Controller::GetSelectionIndexes() const
   return mImpl->GetSelectionIndexes();
 }
 
+namespace
+{
+bool CanWriteToClipboard(PasswordMode mode, InputCommandType command)
+{
+  if(mode == PasswordMode::NONE)
+  {
+    return true;
+  }
+
+  DALI_LOG_RELEASE_INFO("Clipboard %s denied in password mode\n", command == InputCommandType::CUT ? "cut" : "copy");
+  return false;
+}
+} // unnamed namespace
+
 void Controller::CopyStringToClipboard(const std::string& source)
 {
-  mImpl->CopyStringToClipboard(source);
+  if(CanWriteToClipboard(GetPasswordMode(), InputCommandType::COPY))
+  {
+    mImpl->CopyStringToClipboard(source);
+  }
 }
 
 void Controller::SendSelectionToClipboard(bool deleteAfterSending)
 {
-  mImpl->SendSelectionToClipboard(deleteAfterSending);
+  if(CanWriteToClipboard(GetPasswordMode(), deleteAfterSending ? InputCommandType::CUT : InputCommandType::COPY))
+  {
+    mImpl->SendSelectionToClipboard(deleteAfterSending);
+  }
 }
 
 float Controller::GetDefaultFontLineHeight()
@@ -2883,12 +2903,14 @@ std::string Controller::GetSelectedText() const
 
 std::string Controller::CopyText()
 {
-  return mImpl->CopyText();
+  // Check before the implementation converts the selection to UTF-8.
+  return CanWriteToClipboard(GetPasswordMode(), InputCommandType::COPY) ? mImpl->CopyText() : std::string{};
 }
 
 std::string Controller::CutText()
 {
-  return mImpl->CutText();
+  // Reject the entire cut so the selection stays intact.
+  return CanWriteToClipboard(GetPasswordMode(), InputCommandType::CUT) ? mImpl->CutText() : std::string{};
 }
 
 void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, const char* data)

@@ -83,6 +83,49 @@ void utc_dali_text_input_internals_internal_cleanup(void)
   test_return_value = TET_PASS;
 }
 
+int UtcDaliTextControllerPasswordClipboardP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetSelectionEnabled(true);
+  controller->SetText("abcd");
+  controller->KeyboardFocusGainEvent();
+  controller->Relayout(Size(240.f, 60.f));
+  controller->CopyStringToClipboard("XY");
+
+  for(auto mode : {Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    controller->SetPasswordMode(mode);
+    controller->SelectText(1u, 3u);
+    controller->Relayout(Size(240.f, 60.f));
+    const auto selection = controller->GetSelectionIndexes();
+    DALI_TEST_CHECK(selection.first != selection.second);
+    controller->CopyStringToClipboard("ignored");
+    controller->SendSelectionToClipboard(false);
+    controller->SendSelectionToClipboard(true);
+    DALI_TEST_CHECK(controller->GetSelectionIndexes() == selection);
+    controller->PasteText();
+    controller->Relayout(Size(240.f, 60.f));
+    std::string text;
+    controller->GetText(text);
+    DALI_TEST_EQUALS(text, std::string("aXYd"), TEST_LOCATION);
+    controller->SetText("abcd");
+    controller->Relayout(Size(240.f, 60.f));
+  }
+
+  controller->SetPasswordMode(Text::PasswordMode::NONE);
+  controller->SelectText(1u, 3u);
+  controller->Relayout(Size(240.f, 60.f));
+  controller->SendSelectionToClipboard(true);
+  std::string text;
+  controller->GetText(text);
+  DALI_TEST_EQUALS(text, std::string("ad"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliTextInputLanguageRefreshesGeometryP(void)
 {
   UiTestApplication  application;

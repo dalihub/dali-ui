@@ -290,6 +290,9 @@ This feature is only for `InputField`.
 | `PasswordMode::HIDE_ALL` | Show all characters as the mask character |
 | `PasswordMode::REVEAL_LAST_CHARACTER` | Show the last entered character for a certain duration, then mask it |
 
+In both masked modes, copy and cut leave the clipboard, text, and selection unchanged.
+You can still paste into an editable field. Switching back to `NONE` restores copy and cut.
+
 ~~~cpp
 InputField password = InputField::New();
 password.SetPasswordMode(Text::PasswordMode::REVEAL_LAST_CHARACTER);

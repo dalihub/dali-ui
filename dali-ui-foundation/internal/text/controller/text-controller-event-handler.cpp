@@ -127,7 +127,7 @@ void Controller::EventHandler::KeyboardFocusLostEvent(Controller& controller)
 bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyEvent& keyEvent)
 {
   DALI_ASSERT_DEBUG(controller.mImpl->mEventData && "Unexpected KeyEvent");
-  DALI_LOG_RELEASE_INFO("EventHandler KeyEvent: [%d] [%s]\n", keyEvent.GetKeyCode(), keyEvent.GetKeyString().CStr());
+  DALI_LOG_RELEASE_INFO("EventHandler KeyEvent state: [%d]\n", static_cast<int>(keyEvent.GetState()));
 
   bool textChanged    = false;
   bool relayoutNeeded = false;
@@ -297,20 +297,18 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
     }
     else
     {
-      DALI_LOG_INFO(gLogFilter, Debug::Verbose, "Controller::KeyEvent %p keyString %s\n", &controller,
-                    keyString.c_str());
       if(!isEditable)
       {
         return false;
       }
 
-      std::string refinedKey = keyString;
-      if(controller.mImpl->mInputFilterProcessor != nullptr && !refinedKey.empty())
+      bool insertKey = !keyString.empty();
+      if(controller.mImpl->mInputFilterProcessor != nullptr && insertKey)
       {
         const bool allowed = controller.mImpl->mInputFilterProcessor->IsAllowed(keyString);
         if(!allowed)
         {
-          refinedKey = "";
+          insertKey = false;
           if(controller.mImpl->mEditableControlInterface != nullptr)
           {
             controller.mImpl->mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::NOT_ALLOWED);
@@ -320,7 +318,7 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
         const bool denied = controller.mImpl->mInputFilterProcessor->IsDenied(keyString);
         if(denied)
         {
-          refinedKey = "";
+          insertKey = false;
           if(controller.mImpl->mEditableControlInterface != nullptr)
           {
             controller.mImpl->mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::DENIED);
@@ -328,12 +326,12 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
         }
       }
 
-      if(!refinedKey.empty())
+      if(insertKey)
       {
         // InputMethodContext is no longer handling key-events
         controller.mImpl->ClearPreEditFlag();
 
-        TextUpdater::InsertText(controller, refinedKey, COMMIT);
+        TextUpdater::InsertText(controller, keyString, COMMIT);
 
         textChanged = true;
 
@@ -842,8 +840,7 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   Controller& controller, InputMethodContext& inputMethodContext,
   const Dali::Integration::InputMethodContext::EventData& inputMethodContextEvent)
 {
-  DALI_LOG_RELEASE_INFO("EventHandler eventName: [%d] predictveString: [%s]\n", inputMethodContextEvent.eventName,
-                        inputMethodContextEvent.predictiveString.CStr());
+  DALI_LOG_RELEASE_INFO("EventHandler eventName: [%d]\n", static_cast<int>(inputMethodContextEvent.eventName));
 
   // Whether the text needs to be relaid-out.
   bool requestRelayout = false;

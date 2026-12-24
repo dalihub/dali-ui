@@ -328,9 +328,9 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
   unsigned int oldCursorPos     = eventData->mPrimaryCursorPosition;
 
   DALI_LOG_INFO(gLogFilter, Debug::Verbose,
-                "Controller::InsertText %p %s (%s) mPrimaryCursorPosition %d mPreEditFlag %d mPreEditStartPosition %d "
+                "Controller::InsertText %p (%s) mPrimaryCursorPosition %d mPreEditFlag %d mPreEditStartPosition %d "
                 "mPreEditLength %d\n",
-                &controller, text.c_str(), (COMMIT == type ? "COMMIT" : "PRE_EDIT"), eventData->mPrimaryCursorPosition,
+                &controller, (COMMIT == type ? "COMMIT" : "PRE_EDIT"), eventData->mPrimaryCursorPosition,
                 eventData->mPreEditFlag, eventData->mPreEditStartPosition, eventData->mPreEditLength);
 
   ModelPtr&        model        = impl.mModel;
@@ -358,19 +358,22 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
   Vector<Character> utf32Characters;
   Length            characterCount = 0u;
 
-  std::string redefinedText = text;
-  if(!redefinedText.empty())
+  if(!text.empty())
   {
-    if(impl.mInputFilterProcessor != nullptr)
+    // Only the filter needs a mutable copy. Release it after conversion.
+    std::string filteredText;
+    const bool  applyFilter = impl.mInputFilterProcessor != nullptr;
+    if(applyFilter)
     {
-      const bool filteredByAllow = impl.mInputFilterProcessor->ApplyAllowPattern(redefinedText);
+      filteredText               = text;
+      const bool filteredByAllow = impl.mInputFilterProcessor->ApplyAllowPattern(filteredText);
       if(filteredByAllow && impl.mEditableControlInterface != nullptr)
       {
         // Signal emits when the string to be inserted is filtered by the allow pattern.
         impl.mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::NOT_ALLOWED);
       }
 
-      const bool filteredByDeny = impl.mInputFilterProcessor->ApplyDenyPattern(redefinedText);
+      const bool filteredByDeny = impl.mInputFilterProcessor->ApplyDenyPattern(filteredText);
 
       if(filteredByDeny && impl.mEditableControlInterface != nullptr)
       {
@@ -379,7 +382,7 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
       }
     }
 
-    //  Convert text into UTF-32
+    const std::string& redefinedText = applyFilter ? filteredText : text;
     utf32Characters.Resize(redefinedText.size());
 
     // This is a bit horrible but std::string returns a (signed) char*
@@ -792,14 +795,11 @@ bool Controller::TextUpdater::RemoveText(Controller& controller, int cursorOffse
       Vector<Character>::Iterator first = currentText.Begin() + cursorIndex;
       Vector<Character>::Iterator last  = first + numberOfCharacters;
 
-      if(NULL != impl.mEditableControlInterface)
+      if(impl.mEditableControlInterface && !isDeletingPreEdit)
       {
         std::string utf8;
         Utf32ToUtf8(first, numberOfCharacters, utf8);
-        if(!isDeletingPreEdit)
-        {
-          impl.mEditableControlInterface->TextDeleted(cursorIndex, numberOfCharacters, utf8);
-        }
+        impl.mEditableControlInterface->TextDeleted(cursorIndex, numberOfCharacters, utf8);
       }
 
       currentText.Erase(first, last);
