@@ -27,6 +27,7 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-placeholder-handler.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-text-updater.h>
 #include <dali-ui-foundation/internal/text/cursor-helper-functions.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 
 using Dali::Integration::ToStdString;
 
@@ -135,12 +136,13 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
 
   if((NULL != controller.mImpl->mEventData) && (keyEvent.GetState() == KeyEvent::DOWN))
   {
-    int                keyCode   = keyEvent.GetKeyCode();
-    const std::string& keyString = ToStdString(keyEvent.GetKeyString());
-    const std::string  keyName   = ToStdString(keyEvent.GetKeyName());
+    int            keyCode   = keyEvent.GetKeyCode();
+    std::string    keyString = ToStdString(keyEvent.GetKeyString());
+    ScopedTextWipe wipeKey(keyString, controller.RequiresSecureClear());
+    const auto     keyName = Dali::Integration::ToStdStringView(keyEvent.GetKeyName());
     // Key will produce same logical-key value when ctrl
     // is down, regardless of language layout
-    const std::string logicalKey = ToStdString(keyEvent.GetLogicalKey());
+    const auto logicalKey = Dali::Integration::ToStdStringView(keyEvent.GetLogicalKey());
 
     const bool isNullKey = (0 == keyCode) && (keyString.empty());
 
@@ -852,15 +854,12 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   switch(inputMethodContextEvent.eventName)
   {
     case Dali::Integration::InputMethodContext::COMMIT:
-    {
-      TextUpdater::InsertText(controller, std::string(inputMethodContextEvent.predictiveString.CStr()), Text::Controller::COMMIT);
-      requestRelayout = true;
-      retrieveCursor  = true;
-      break;
-    }
     case Dali::Integration::InputMethodContext::PRE_EDIT:
     {
-      TextUpdater::InsertText(controller, std::string(inputMethodContextEvent.predictiveString.CStr()), Text::Controller::PRE_EDIT);
+      std::string    input(inputMethodContextEvent.predictiveString.CStr());
+      ScopedTextWipe wipeInput(input, controller.RequiresSecureClear());
+      const auto     type = inputMethodContextEvent.eventName == Dali::Integration::InputMethodContext::COMMIT ? Controller::COMMIT : Controller::PRE_EDIT;
+      TextUpdater::InsertText(controller, input, type);
       requestRelayout = true;
       retrieveCursor  = true;
       break;
@@ -931,6 +930,7 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   }
 
   std::string    text;
+  ScopedTextWipe wipeText(text, controller.RequiresSecureClear());
   CharacterIndex cursorPosition = 0u;
 
   if(retrieveCursor)

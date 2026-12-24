@@ -25,6 +25,7 @@
 #include <dali/integration-api/string-utils.h>
 #include <memory.h>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <regex>
 
@@ -43,6 +44,7 @@
 #include <dali-ui-foundation/internal/text/marquee/marquee-start-geometry.h>
 #include <dali-ui-foundation/internal/text/multi-language-support.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-geometry.h>
 #include <dali-ui-foundation/internal/text/text-locale.h>
 #include <dali/devel-api/text-abstraction/shaping.h>
@@ -972,6 +974,13 @@ std::pair<int, int> Controller::GetSelectionIndexes() const
 
 namespace
 {
+/**
+ * @brief Checks whether a copy or cut command is allowed and logs denied commands.
+ *
+ * @param[in] mode The current password display mode.
+ * @param[in] command The copy or cut command to identify in the log.
+ * @return true for PasswordMode::NONE, false for either password mode.
+ */
 bool CanWriteToClipboard(PasswordMode mode, InputCommandType command)
 {
   if(mode == PasswordMode::NONE)
@@ -2198,6 +2207,11 @@ PasswordMode Controller::GetPasswordMode() const
   return mImpl->mHiddenInput ? mImpl->mHiddenInput->GetPasswordMode() : PasswordMode::NONE;
 }
 
+bool Controller::RequiresSecureClear() const
+{
+  return mImpl->RequiresSecureClear();
+}
+
 void Controller::SetPasswordMaskCharacter(uint32_t character)
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
@@ -2933,7 +2947,9 @@ void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, cons
   if(!strncmp(mimeType, MIME_TYPE_TEXT_PLAIN,
               strlen(MIME_TYPE_TEXT_PLAIN) + 1 /* Compare include null-terminated char */))
   {
-    EventHandler::PasteClipboardItemEvent(*this, data);
+    std::string    text(data);
+    ScopedTextWipe wipeText(text, RequiresSecureClear());
+    EventHandler::PasteClipboardItemEvent(*this, text);
   }
   else if(!strncmp(mimeType, MIME_TYPE_HTML, strlen(MIME_TYPE_HTML) + 1 /* Compare include null-terminated char */))
   {
@@ -2941,10 +2957,18 @@ void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, cons
     // This is temporary code, as text controls do not support html type data.
     // Simply remove the tags inside the angle brackets.
     // Once multiple types and data can be stored in the clipboard, this code should be removed.
-    std::regex  reg("<[^>]*>");
-    std::string result = regex_replace(data, reg, "");
-
-    EventHandler::PasteClipboardItemEvent(*this, result.c_str());
+    const std::regex reg("<[^>]*>");
+    const bool       secure = RequiresSecureClear();
+    const auto       length = strlen(data);
+    std::string      result;
+    ScopedTextWipe   wipeResult(result, secure);
+    if(secure)
+    {
+      // Removing tags cannot produce more bytes than the original HTML.
+      result.reserve(length);
+    }
+    std::regex_replace(std::back_inserter(result), data, data + length, reg, "");
+    EventHandler::PasteClipboardItemEvent(*this, result);
   }
 }
 

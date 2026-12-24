@@ -26,11 +26,12 @@
 #include <dali-ui-foundation/internal/text/rendering/text-typesetter.h>
 #include <dali-ui-foundation/internal/text/rendering/view-model.h>
 #include <dali-ui-foundation/internal/text/segmentation.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali-ui/ui-async-task-manager.h>
+#include <dali.h>
 #include <dali/integration-api/adaptor-framework/input-method-context-integ.h>
 #include <dali/integration-api/debug.h>
-#include <dali.h>
 #include <vector>
 
 using namespace Dali;
@@ -81,6 +82,193 @@ void utc_dali_text_input_internals_internal_startup(void)
 void utc_dali_text_input_internals_internal_cleanup(void)
 {
   test_return_value = TET_PASS;
+}
+
+int UtcDaliTextScopedWipeP(void)
+{
+  std::string             text("a\0b", 3u);
+  Vector<Text::Character> characters;
+  characters.PushBack(0xD55Cu);
+  characters.PushBack(0x1F600u);
+  auto Finish = [&](bool secure)
+  {
+    Text::ScopedTextWipe wipeText(text, secure);
+    Text::ScopedTextWipe wipeCharacters(characters, secure);
+    if(secure)
+    {
+      return;
+    }
+    text.append(96u, 'z');
+  };
+  Finish(false);
+  DALI_TEST_EQUALS(text.size(), 99u, TEST_LOCATION);
+  DALI_TEST_CHECK(text.front() == 'a' && text.back() == 'z');
+  DALI_TEST_EQUALS(characters[0u], 0xD55Cu, TEST_LOCATION);
+  Finish(true);
+  DALI_TEST_CHECK(text == std::string(99u, '\0'));
+  DALI_TEST_EQUALS(characters.Count(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(characters[0u], 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(characters[1u], 0u, TEST_LOCATION);
+  std::string shortText("abc");
+  Text::WipeCharacters(shortText);
+  DALI_TEST_CHECK(shortText == std::string(3u, '\0'));
+  shortText.clear();
+  Text::WipeCharacters(shortText);
+  DALI_TEST_CHECK(shortText.empty());
+  END_TEST;
+}
+
+int UtcDaliTextProtectedFilterBoundsP(void)
+{
+  Text::InputFilterProcessor filter;
+  std::string                input(129u, 'a');
+  filter.SetAllowPattern("(aa)");
+  DALI_TEST_CHECK(filter.ApplyAllowPattern(input, true));
+  DALI_TEST_CHECK(input == std::string(128u, 'a'));
+  DALI_TEST_CHECK(!filter.ApplyAllowPattern(input, true));
+
+  filter.SetDenyPattern("(?=(aa))");
+  DALI_TEST_CHECK(!filter.ApplyDenyPattern(input, true));
+  filter.SetAllowPattern("(?=(aa))");
+  DALI_TEST_CHECK(filter.ApplyAllowPattern(input, true));
+  DALI_TEST_CHECK(input.empty());
+  DALI_TEST_CHECK(!filter.ApplyAllowPattern(input, true));
+  DALI_TEST_CHECK(!filter.ApplyDenyPattern(input, true));
+
+  input.assign("a\0b1c", 5u);
+  filter.SetDenyPattern("[0-9]");
+  DALI_TEST_CHECK(filter.ApplyDenyPattern(input, true));
+  DALI_TEST_CHECK(input == std::string("a\0bc", 4u));
+  filter.SetAllowPattern("[a-z]");
+  DALI_TEST_CHECK(filter.ApplyAllowPattern(input, true));
+  DALI_TEST_EQUALS(input, std::string("abc"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextPasswordConversionBufferP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetPasswordMode(Text::PasswordMode::HIDE_ALL);
+  controller->KeyboardFocusGainEvent();
+  const Size size(240.f, 60.f);
+  controller->Relayout(size);
+  auto& impl   = Text::Controller::Impl::GetImplementation(*controller);
+  namespace Im = Dali::Integration::InputMethodContext;
+  controller->OnInputMethodContextEvent(context, Im::EventData(Im::PRE_EDIT, "한😀", 0, 2));
+  controller->Relayout(size);
+  DALI_TEST_EQUALS(impl.mEventData->mPreEditLength, 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(impl.mModel->mLogicalModel->mText.Count(), 2u, TEST_LOCATION);
+  controller->OnInputMethodContextEvent(context, Im::EventData(Im::COMMIT, "글", 0, 1));
+  controller->Relayout(size);
+  DALI_TEST_CHECK(!impl.mEventData->mPreEditFlag);
+  DALI_TEST_EQUALS(impl.mModel->mLogicalModel->mText.Count(), 1u, TEST_LOCATION);
+  std::string output;
+  controller->GetText(output);
+  DALI_TEST_EQUALS(output, std::string("글"), TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextPasswordHtmlPasteP(void)
+{
+  UiTestApplication  application;
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetMaximumNumberOfCharacters(128u);
+  controller->SetPasswordMode(Text::PasswordMode::HIDE_ALL);
+  controller->KeyboardFocusGainEvent();
+  const Size size(240.f, 60.f);
+  controller->Relayout(size);
+  DALI_TEST_CHECK(Text::Controller::Impl::GetImplementation(*controller).EnsureClipboardCreated());
+  const std::string input(96u, 'x');
+  const std::string html = "<b>" + input + "</b><i>한</i>";
+  controller->PasteClipboardItemEvent(1u, "application/xhtml+xml", html.c_str());
+  controller->Relayout(size);
+  std::string output;
+  controller->GetText(output);
+  DALI_TEST_EQUALS(output, input + "한", TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliTextProtectedFilterAndSelectionP(void)
+{
+  UiTestApplication          application;
+  Text::InputFilterProcessor filter;
+  filter.SetAllowPattern("[a-z]+");
+  filter.SetDenyPattern("b");
+  std::string input("12ab34cd");
+  DALI_TEST_CHECK(filter.ApplyAllowPattern(input, true));
+  DALI_TEST_EQUALS(input, std::string("abcd"), TEST_LOCATION);
+  DALI_TEST_CHECK(filter.ApplyDenyPattern(input, true));
+  DALI_TEST_EQUALS(input, std::string("acd"), TEST_LOCATION);
+  DALI_TEST_CHECK(!filter.ApplyAllowPattern(input, true));
+  DALI_TEST_CHECK(!filter.ApplyDenyPattern(input, true));
+
+  auto               controller = Text::Controller::New();
+  auto               decorator  = Text::Decorator::New(*controller, *controller);
+  InputMethodContext context;
+  controller->EnableTextInput(decorator, context);
+  controller->SetSelectionEnabled(true);
+  controller->SetPasswordMode(Text::PasswordMode::HIDE_ALL);
+  controller->SetText("a한b");
+  controller->KeyboardFocusGainEvent();
+  controller->Relayout(Size(240.f, 60.f));
+  controller->SelectText(1u, 2u);
+  controller->Relayout(Size(240.f, 60.f));
+  const auto selected = controller->GetSelectedText();
+  DALI_TEST_EQUALS(selected, std::string("한"), TEST_LOCATION);
+  namespace Im = Dali::Integration::InputMethodContext;
+  controller->OnInputMethodContextEvent(context, Im::EventData(Im::COMMIT, "x", 0, 0));
+  controller->Relayout(Size(240.f, 60.f));
+  std::string output;
+  controller->GetText(output);
+  DALI_TEST_EQUALS(output, std::string("axb"), TEST_LOCATION);
+  DALI_TEST_EQUALS(selected, std::string("한"), TEST_LOCATION);
+  DALI_TEST_CHECK(controller->RequiresSecureClear());
+  END_TEST;
+}
+
+int UtcDaliTextProtectedProjectionCleanupP(void)
+{
+  UiTestApplication application;
+  auto              controller = Text::Controller::New();
+  controller->SetText("abcd");
+  auto&                                impl     = Text::Controller::Impl::GetImplementation(*controller);
+  auto&                                original = impl.mModel->mLogicalModel->mText;
+  Vector<Text::ReplacementRunSnapshot> runs;
+  auto                                 borrowed = Text::ReplacementProjection::Build(original, runs);
+  DALI_TEST_CHECK(borrowed.UsesOriginalTextBuffer());
+  borrowed.WipeProcessingText();
+  CheckCharacters(original, "abcd");
+
+  Text::ReplacementRunSnapshot run;
+  run.logicalCharacterRange = {1u, 2u};
+  run.metrics.width         = 12.f;
+  run.metrics.height        = 12.f;
+  runs.PushBack(run);
+  auto& state      = impl.GetOrCreateReplacementRenderState();
+  state.projection = Text::ReplacementProjection::Build(original, runs);
+  DALI_TEST_CHECK(!state.projection.UsesOriginalTextBuffer());
+  state.processingModel = Text::Model::New();
+  auto retained         = state.processingModel->mLogicalModel;
+  retained->mText       = state.projection.GetProcessingText();
+  DALI_TEST_CHECK(!retained->mText.Empty());
+  state.projection.WipeProcessingText();
+  for(auto character : state.projection.GetProcessingText())
+  {
+    DALI_TEST_EQUALS(character, 0u, TEST_LOCATION);
+  }
+  state.attempted = true;
+  controller->SetPasswordMode(Text::PasswordMode::HIDE_ALL);
+  impl.InvalidateReplacementRenderState();
+  DALI_TEST_CHECK(retained->mText.Capacity() == 0u);
+  CheckCharacters(original, "abcd");
+  END_TEST;
 }
 
 int UtcDaliLogicalModelSecureClearP(void)

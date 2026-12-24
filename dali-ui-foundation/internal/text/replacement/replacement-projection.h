@@ -140,6 +140,13 @@ public:
   const Vector<Character>& GetProcessingText() const;
 
   /**
+   * @brief Overwrites the projection's private text buffer with zeros.
+   *
+   * The logical source text remains unchanged even when the projection uses it directly.
+   */
+  void WipeProcessingText();
+
+  /**
    * @brief Gets the projected replacement runs.
    *
    * @return The projected replacement runs.

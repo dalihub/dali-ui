@@ -106,6 +106,15 @@ public:
   bool ApplyAllowPattern(std::string& text) const;
 
   /**
+   * @brief Keeps only matches of the allow pattern.
+   *
+   * @param[in,out] text The input text, replaced with the concatenated matches when filtered.
+   * @param[in] secure If true, wipes the temporary result and overwrites the original text before replacing it.
+   * @return true if filtering changed the text, false if the pattern was empty or the text was unchanged.
+   */
+  bool ApplyAllowPattern(std::string& text, bool secure) const;
+
+  /**
    * @brief Applies the deny pattern to the text.
    *
    * Text matching the deny pattern is removed.
@@ -114,6 +123,15 @@ public:
    * @return true if the text was changed, otherwise false.
    */
   bool ApplyDenyPattern(std::string& text) const;
+
+  /**
+   * @brief Removes matches of the deny pattern.
+   *
+   * @param[in,out] text The input text, with matching substrings removed when filtered.
+   * @param[in] secure If true, wipes the temporary result and overwrites the original text before replacing it.
+   * @return true if filtering changed the text, false if the pattern was empty or the text was unchanged.
+   */
+  bool ApplyDenyPattern(std::string& text, bool secure) const;
 
 private:
   std::string mAllowPattern;

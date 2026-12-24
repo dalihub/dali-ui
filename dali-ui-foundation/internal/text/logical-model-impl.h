@@ -94,17 +94,29 @@ public:
   static LogicalModelPtr New();
 
   /**
-   * @brief Clears the text, overwriting and releasing its entire allocation when secure.
+   * @brief Clears the logical text.
+   *
+   * @param[in] secure If true, overwrites the entire allocation and releases it. Otherwise, retains the capacity.
    */
   void SecureClear(bool secure);
 
   /**
    * @brief Erases a text range and wipes vacated storage for protected text.
+   *
+   * Empty or out-of-bounds ranges leave the text unchanged.
+   *
+   * @param[in] start The zero-based index of the first UTF-32 character to erase.
+   * @param[in] length The number of UTF-32 characters to erase.
+   * @param[in] secure If true, wipes the vacated tail or the entire allocation when erasing all text.
    */
   void EraseText(CharacterIndex start, Length length, bool secure);
 
   /**
-   * @brief Grows a protected text buffer without releasing its old contents unwiped.
+   * @brief Preserves the current text and wipes the old allocation when an insertion requires growth.
+   *
+   * The first insertion handles its own allocation when the buffer has no storage.
+   *
+   * @param[in] additionalCharacters The number of UTF-32 characters to be inserted.
    */
   void ReserveSecureText(Length additionalCharacters);
 

@@ -2160,6 +2160,13 @@ public: // Queries & retrieves.
   PasswordMode GetPasswordMode() const;
 
   /**
+   * @brief Checks whether the current text needs to be wiped when discarded.
+   *
+   * @return true if password mode is active or previously masked text remains, false otherwise.
+   */
+  bool RequiresSecureClear() const;
+
+  /**
    * @brief Sets the character used to mask password text.
    *
    * @param[in] character The Unicode code point used as the password mask character.

@@ -36,6 +36,7 @@
 #include <dali-ui-foundation/integration-api/input-field-impl.h>
 #include <dali-ui-foundation/integration-api/input-field-property-handler.h>
 #include <dali-ui-foundation/internal/controls/text-controls/input-field-accessible.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-style-helper.h>
 
 #include <dali-ui-foundation/integration-api/view-accessibility.h>
@@ -360,12 +361,15 @@ InputFieldImpl::~InputFieldImpl()
 void InputFieldImpl::SetText(const Dali::String& text)
 {
   ClearInlineReplacementData();
-  mController->SetText(ToStdString(text));
+  auto                     input = ToStdString(text);
+  Ui::Text::ScopedTextWipe wipeInput(input, mController->RequiresSecureClear());
+  mController->SetText(input);
 }
 
 Dali::String InputFieldImpl::GetText() const
 {
-  std::string text;
+  std::string              text;
+  Ui::Text::ScopedTextWipe wipeText(text, mController->RequiresSecureClear());
   mController->GetText(text);
   return ToDaliString(text);
 }
@@ -2150,7 +2154,7 @@ MeasuredSize InputFieldImpl::OnMeasure(float widthConstraint, float heightConstr
     naturalWidth  = std::max(0.0f, naturalSize.width);
     naturalHeight = std::max(0.0f, naturalSize.height);
 
-    if(wrapContentHeight && GetText().Empty())
+    if(wrapContentHeight && mController->GetNumberOfCharacters() == 0u)
     {
       // GetNaturalSize() includes view padding, but GetDefaultFontLineHeight() does not.
       // Therefore, when text is empty, padding must be added explicitly to keep

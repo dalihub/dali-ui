@@ -522,6 +522,43 @@ void PolicyMatrix(UiTestApplication& application, Control control)
 }
 } // namespace
 
+int UtcDaliTextPasswordWipeControlScopeP(void)
+{
+  UiTestApplication application;
+  auto              label  = Label::New();
+  auto              editor = InputEditor::New();
+  auto              field  = InputField::New();
+  label.SetAsyncRendering(false);
+  label.SetLineWrapMode(Text::LineWrapMode::HYPHENATION);
+  editor.SetLineWrapMode(Text::LineWrapMode::MIXED);
+  const auto styled = Text::StyledText::New("sample");
+  label.SetStyledText(styled);
+  editor.SetStyledText(styled);
+  field.SetStyledText(styled);
+  field.SetPasswordMaskCharacter('*');
+
+  const auto fieldController = ControllerFor(field);
+  DALI_TEST_CHECK(!fieldController->RequiresSecureClear());
+  DALI_TEST_EQUALS(fieldController->GetLineWrapMode(), Text::LineWrapMode::WORD, TEST_LOCATION);
+  for(auto mode : {Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    DALI_TEST_CHECK(fieldController->RequiresSecureClear());
+    DALI_TEST_CHECK(!ControllerFor(label)->RequiresSecureClear());
+    DALI_TEST_CHECK(!ControllerFor(editor)->RequiresSecureClear());
+  }
+
+  // Turning off masking retains protection until the existing text is replaced.
+  field.SetPasswordMode(Text::PasswordMode::NONE);
+  DALI_TEST_CHECK(fieldController->RequiresSecureClear());
+  field.SetText("ordinary");
+  DALI_TEST_CHECK(!fieldController->RequiresSecureClear());
+  DALI_TEST_EQUALS(label.GetStyledText().GetText(), String("sample"), TEST_LOCATION);
+  DALI_TEST_EQUALS(ControllerFor(editor)->GetStyledText().GetText(), String("sample"), TEST_LOCATION);
+  DALI_TEST_EQUALS(styled.GetText(), String("sample"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliTextDecorationScaleLabelP(void)
 {
   UiTestApplication application;

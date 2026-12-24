@@ -2509,6 +2509,21 @@ int UtcDaliStyledTextControllerAtlasDecorationMeshesP(void)
   END_TEST;
 }
 
+int UtcDaliStyledTextPasswordAnchorNameP(void)
+{
+  UiTestApplication application;
+  auto              controller = PublicText::Controller::New();
+  controller->SetPasswordMode(PublicText::PasswordMode::HIDE_ALL);
+  controller->SetStyledText(PublicText::StyledText::FromMarkup("<a href='help'>abc</a>"));
+  RelayoutController(controller);
+  std::vector<Dali::Ui::TextAnchor> anchors;
+  controller->GetAnchorActors(anchors);
+  DALI_TEST_EQUALS(anchors.size(), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(anchors[0].GetProperty<String>(Actor::Property::NAME).Empty());
+  DALI_TEST_EQUALS(anchors[0].GetProperty<String>(Dali::Ui::TextAnchor::Property::URI), String("help"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliStyledTextControllerAnchorActorsFromStyledTextP(void)
 {
   UiTestApplication application;

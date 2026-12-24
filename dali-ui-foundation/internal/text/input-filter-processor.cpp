@@ -20,7 +20,12 @@
 
 // EXTERNAL INCLUDES
 #include <dali/public-api/common/dali-namespace.h>
+#include <algorithm>
+#include <iterator>
 #include <regex>
+
+// INTERNAL INCLUDES
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 
 namespace DALI_NAMESPACE
 {
@@ -28,6 +33,45 @@ namespace Ui
 {
 namespace Text
 {
+namespace
+{
+/**
+ * @brief Filters protected text into a fixed buffer without growing it while it contains input.
+ *
+ * @param[in,out] text The input to overwrite before replacing it with the filtered bytes.
+ * @param[in] pattern The compiled input pattern.
+ * @param[in] keepMatches If true, keeps whole matches. Otherwise, removes them.
+ * @return true if bytes were removed, false if all input bytes were retained.
+ */
+bool FilterProtectedText(std::string& text, const std::regex& pattern, bool keepMatches)
+{
+  // Whole matches do not overlap. Both operations only discard input bytes.
+  std::string    result(text.size(), '\0');
+  ScopedTextWipe wipeResult(result, true);
+  auto           output = result.begin();
+  if(keepMatches)
+  {
+    for(std::sregex_iterator current(text.cbegin(), text.cend(), pattern), end; current != end; ++current)
+    {
+      const auto& match = (*current)[0];
+      output            = std::copy(match.first, match.second, output);
+    }
+  }
+  else
+  {
+    output = std::regex_replace(output, text.cbegin(), text.cend(), pattern, "");
+  }
+
+  if(output == result.end())
+  {
+    return false;
+  }
+
+  WipeCharacters(text);
+  text.assign(result.data(), static_cast<std::size_t>(output - result.begin()));
+  return true;
+}
+} // namespace
 
 InputFilterProcessor::InputFilterProcessor()
 : mAllowPattern(),
@@ -79,20 +123,29 @@ bool InputFilterProcessor::IsDenied(const std::string& source) const
 
 bool InputFilterProcessor::ApplyAllowPattern(std::string& text) const
 {
+  return ApplyAllowPattern(text, false);
+}
+
+bool InputFilterProcessor::ApplyAllowPattern(std::string& text, bool secure) const
+{
   if(mAllowPattern.empty())
   {
     return false;
   }
 
   const std::regex pattern(mAllowPattern);
-  std::string      result;
+  if(secure)
+  {
+    return FilterProtectedText(text, pattern, true);
+  }
 
-  auto current = std::sregex_iterator(text.begin(), text.end(), pattern);
-  auto end     = std::sregex_iterator();
+  std::string result;
+  auto        current = std::sregex_iterator(text.begin(), text.end(), pattern);
+  auto        end     = std::sregex_iterator();
 
   while(current != end)
   {
-    result += current->str();
+    result.append(text, current->position(), current->length());
     ++current;
   }
 
@@ -107,13 +160,24 @@ bool InputFilterProcessor::ApplyAllowPattern(std::string& text) const
 
 bool InputFilterProcessor::ApplyDenyPattern(std::string& text) const
 {
+  return ApplyDenyPattern(text, false);
+}
+
+bool InputFilterProcessor::ApplyDenyPattern(std::string& text, bool secure) const
+{
   if(mDenyPattern.empty())
   {
     return false;
   }
 
-  const std::regex  pattern(mDenyPattern);
-  const std::string result = std::regex_replace(text, pattern, "");
+  const std::regex pattern(mDenyPattern);
+  if(secure)
+  {
+    return FilterProtectedText(text, pattern, false);
+  }
+
+  std::string result;
+  std::regex_replace(std::back_inserter(result), text.cbegin(), text.cend(), pattern, "");
 
   if(result == text)
   {

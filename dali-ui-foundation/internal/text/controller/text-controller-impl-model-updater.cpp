@@ -31,6 +31,7 @@
 #include <dali-ui-foundation/internal/text/segmentation.h>
 #include <dali-ui-foundation/internal/text/shaper.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-trace.h>
 
 namespace DALI_NAMESPACE::Ui::Text
@@ -115,6 +116,8 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
 
   Vector<Character>& srcCharacters = targetModel.mLogicalModel->mText;
   Vector<Character>  displayCharacters;
+  const bool         secure = impl.RequiresSecureClear();
+  ScopedTextWipe     wipeDisplay(displayCharacters, secure);
   bool               useHiddenText = false;
 
   if(!isProjectedTarget && impl.mHiddenInput && impl.mEventData != nullptr)
@@ -161,12 +164,8 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
     }
     else // numberOfCharacters > 0u
     {
-      std::string currentText;
-      Utf32ToUtf8(targetModel.mLogicalModel->mText.Begin(), numberOfCharacters, currentText);
-
       DALI_LOG_ERROR("Controller::Impl::UpdateModel: mTextUpdateInfo has invalid indices\n");
-      DALI_LOG_ERROR("Number of characters: %d, current text is: %s paragraphCharacters: %d\n", numberOfCharacters,
-                     currentText.c_str(), paragraphCharacters);
+      DALI_LOG_ERROR("Number of characters: %u paragraphCharacters: %u\n", numberOfCharacters, paragraphCharacters);
 
       // Dump mTextUpdateInfo
       DALI_LOG_ERROR("Dump mTextUpdateInfo:\n");
@@ -226,7 +225,8 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
     // Check if an ICU-based line break update is required.
     if(multilanguageSupport.IsICULineBreakNeeded(impl.GetTextLanguage()))
     {
-      std::string currentText;
+      std::string    currentText;
+      ScopedTextWipe wipeText(currentText, secure);
       Utf32ToUtf8(targetModel.mLogicalModel->mText.Begin(), numberOfCharacters, currentText);
       multilanguageSupport.UpdateICULineBreak(currentText, numberOfCharacters, lineBreakInfo.Begin(),
                                               impl.GetTextLanguage());
@@ -357,6 +357,7 @@ bool ControllerImplModelUpdater::Update(Controller::Impl&           impl,
   }
 
   Vector<Character> mirroredUtf32Characters;
+  ScopedTextWipe    wipeMirrored(mirroredUtf32Characters, secure);
   bool              textMirrored       = false;
   const Length      numberOfParagraphs = static_cast<Dali::Ui::Text::Length>(targetModel.mLogicalModel->mParagraphInfo.Count());
   if(Controller::NO_OPERATION != (Controller::BIDI_INFO & operations))

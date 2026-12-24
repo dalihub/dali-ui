@@ -25,6 +25,7 @@
 #include <dali-ui-foundation/integration-api/text/input-style.h>
 #include <dali-ui-foundation/internal/text/bounded-paragraph-helper-functions.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-definitions.h>
 #include <dali-ui-foundation/internal/text/text-run-container.h>
 
@@ -34,24 +35,6 @@ namespace Ui
 {
 namespace Text
 {
-namespace
-{
-/**
- * Wipes the given character buffer with zeroes.
- * @note Keep characters volatile to prevent the compiler from optimizing away the stores.
- * @param[in] characters The character buffer to wipe.
- * @param[in] count The number of characters to wipe.
- */
-void WipeCharacters(volatile Character* characters, Vector<Character>::SizeType count)
-{
-  // Keep these stores observable even when the buffer is immediately released.
-  for(Vector<Character>::SizeType index = 0u; index < count; ++index)
-  {
-    characters[index] = 0u;
-  }
-}
-} // unnamed namespace
-
 void FreeFontFamilyNames(Vector<FontDescriptionRun>& fontDescriptionRuns)
 {
   for(Vector<FontDescriptionRun>::Iterator it = fontDescriptionRuns.Begin(), endIt = fontDescriptionRuns.End();
@@ -110,7 +93,7 @@ void LogicalModel::SecureClear(bool secure)
 
   // Include unused slots from previous edits without reallocating or reading them.
   mText.ResizeUninitialized(mText.Capacity());
-  WipeCharacters(mText.Data(), mText.Count());
+  WipeCharacters(mText);
   mText.Release();
 }
 
