@@ -19,6 +19,7 @@
 #include <dali-ui-scene3d/internal/loader/environment-map-loader.h>
 
 // EXTERNAL INCLUDES
+#include <dali/devel-api/images/pixel-buffer-devel.h>
 #include <dali/integration-api/debug.h>
 #include <dali/integration-api/string-utils.h>
 #include <dali/public-api/adaptor-framework/image-loading.h>
@@ -308,7 +309,7 @@ bool ConvertEquirectangularToCubemap(const uint8_t*      sourceBuffer,
 }
 } // namespace
 
-bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData& outData)
+bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData& outData, bool convertEquirectangularToCubemap)
 {
   outData.mPixelData.Clear();
 
@@ -352,7 +353,26 @@ bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData
   const CubeLayoutType layoutType = DetectLayoutType(imageWidth, imageHeight, outData.GetEnvironmentMapType());
   if(layoutType == EQUIRECTANGULAR)
   {
-    return ConvertEquirectangularToCubemap(sourceBuffer, imageWidth, imageHeight, sourceStrideBytes, format, bytesPerPixel, outData);
+    if(convertEquirectangularToCubemap)
+    {
+      return ConvertEquirectangularToCubemap(sourceBuffer, imageWidth, imageHeight, sourceStrideBytes, format, bytesPerPixel, outData);
+    }
+
+    Dali::PixelData pixelData = Dali::DevelPixelBuffer::Convert(pixelBuffer, true);
+    if(!pixelData || pixelData.GetWidth() == 0u || pixelData.GetHeight() == 0u)
+    {
+      return false;
+    }
+
+    Dali::Vector<Dali::Vector<Dali::PixelData>> equirectData;
+    equirectData.Resize(1u);
+    equirectData[0u].Resize(1u);
+    equirectData[0u][0u] = pixelData;
+
+    outData.mPixelData = std::move(equirectData);
+    outData.SetEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
+    outData.SetMipmapLevels(ComputeMipmapLevels(pixelData.GetWidth(), pixelData.GetHeight()));
+    return true;
   }
 
   const uint32_t faceWidth  = imageWidth / CUBEMAP_GRID_COLS[layoutType];

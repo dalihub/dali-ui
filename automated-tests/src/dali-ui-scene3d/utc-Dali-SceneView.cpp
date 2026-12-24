@@ -69,6 +69,62 @@ constexpr const char* CUBEMAP_1X6_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/en
 constexpr const char* EQUIRECT_2X1_URL  = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-equirect-2x1.webp";
 constexpr const char* KTX_IRRADIANCE_RGB16F_URL = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-irradiance-rgb16f.ktx";
 constexpr const char* KTX_RADIANCE_RGB16F_URL   = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/env-radiance-rgb16f-mips.ktx";
+constexpr const char* NON_EXISTENT_ENV_URL      = DALI_UI_SCENE3D_TEST_RESOURCE_DIR "/non-existent-env.webp";
+
+Actor FindSkyboxActor(SceneView sceneView)
+{
+  Ui::View asView    = sceneView;
+  Actor    rootLayer = Ui::GetImpl(asView).GetOffScreenRenderableSourceActor();
+  if(!rootLayer)
+  {
+    return Actor();
+  }
+  return rootLayer.FindChildByName("SkyBox");
+}
+
+Texture GetSkyboxTexture(Actor skybox)
+{
+  if(!skybox || skybox.GetRendererCount() == 0u)
+  {
+    return Texture();
+  }
+  TextureSet textures = skybox.GetRendererAt(0u).GetTextures();
+  if(!textures || textures.GetTextureCount() == 0u)
+  {
+    return Texture();
+  }
+  return textures.GetTexture(0u);
+}
+
+bool PumpUntilSkyboxMatches(UiTestApplication& application, SceneView sceneView, uint32_t expectedWidth, uint32_t expectedHeight, int maxAttempts = 10)
+{
+  auto matches = [&]() -> bool
+  {
+    Actor   skybox = FindSkyboxActor(sceneView);
+    Texture tex    = GetSkyboxTexture(skybox);
+    return tex && tex.GetWidth() == expectedWidth && tex.GetHeight() == expectedHeight;
+  };
+
+  for(int attempt = 0; attempt < maxAttempts; ++attempt)
+  {
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    if(matches())
+    {
+      return true;
+    }
+    Test::WaitForEventThreadTrigger(1, 5);
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    if(matches())
+    {
+      return true;
+    }
+  }
+  return matches();
+}
 
 CameraActor GetUnderlyingCamera(Camera3D camera)
 {
@@ -827,6 +883,156 @@ int UtcDaliSceneViewSetImageBasedLightSourceKtxP(void)
   // Load 4x4 1-mip RGB16F KTX irradiance + 8x8 3-mip RGB16F KTX radiance -> uMaxLOD == 3.0f.
   sceneView.SetImageBasedLightSource(KTX_IRRADIANCE_RGB16F_URL, KTX_RADIANCE_RGB16F_URL);
   DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetSkyboxCubemapP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_CHECK(!FindSkyboxActor(sceneView));
+
+  // Load 4x3 cubemap webp (4x4 per face) with default AUTO type.
+  sceneView.SetSkybox(CUBEMAP_4X3_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 4u, 4u));
+
+  // Switch to KTX HDR cubemap (8x8 per face).
+  sceneView.SetSkybox(KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 8u, 8u));
+
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetSkyboxEquirectangularP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::AUTO);
+
+  // AUTO detects 2:1 image as direct 2D equirectangular (32x16).
+  sceneView.SetSkybox(EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 32u, 16u));
+
+  // Explicit CUBEMAP forces cubemap cropping on 4x3 image (4x4 faces).
+  sceneView.SetSkyboxEnvironmentMapType(EnvironmentMapType::CUBEMAP);
+  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::CUBEMAP);
+  sceneView.SetSkybox(CUBEMAP_4X3_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 4u, 4u));
+
+  // Changing type on the already-set 4x3 image to EQUIRECTANGULAR reloads as 2D texture (16x12).
+  sceneView.SetSkyboxEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
+  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 16u, 12u));
+
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetSkyboxEmptyAndClearP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+  application.GetWindow().Add(sceneView);
+  application.SendNotification();
+  application.Render();
+
+  // Setting empty skybox when none exists is a safe no-op.
+  sceneView.SetSkybox("");
+  DALI_TEST_CHECK(!FindSkyboxActor(sceneView));
+
+  // Load a skybox, then clear it with "".
+  sceneView.SetSkybox(EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 32u, 16u));
+  DALI_TEST_CHECK(FindSkyboxActor(sceneView));
+
+  sceneView.SetSkybox("");
+  DALI_TEST_CHECK(!FindSkyboxActor(sceneView));
+
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetSkyboxIntensityAndOrientationP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+
+  // Defaults
+  DALI_TEST_EQUALS(sceneView.GetSkyboxIntensity(), 1.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(sceneView.GetSkyboxOrientation(), Quaternion::IDENTITY, TEST_LOCATION);
+
+  // Set intensity and orientation before loading skybox.
+  const Quaternion initialOrientation(Radian(0.5f), Vector3::YAXIS);
+  sceneView.SetSkyboxIntensity(0.75f);
+  sceneView.SetSkyboxOrientation(initialOrientation);
+  DALI_TEST_EQUALS(sceneView.GetSkyboxIntensity(), 0.75f, TEST_LOCATION);
+  DALI_TEST_EQUALS(sceneView.GetSkyboxOrientation(), initialOrientation, TEST_LOCATION);
+
+  // Negative intensity clamps to 0.0f.
+  sceneView.SetSkyboxIntensity(-2.5f);
+  DALI_TEST_EQUALS(sceneView.GetSkyboxIntensity(), 0.0f, TEST_LOCATION);
+
+  sceneView.SetSkyboxIntensity(1.5f);
+  application.GetWindow().Add(sceneView);
+  sceneView.SetSkybox(CUBEMAP_4X3_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 4u, 4u));
+
+  Actor skybox = FindSkyboxActor(sceneView);
+  DALI_TEST_CHECK(skybox);
+  Property::Index intensityIndex = skybox.GetPropertyIndex("uIntensity");
+  DALI_TEST_CHECK(intensityIndex != Property::INVALID_INDEX);
+  DALI_TEST_EQUALS(skybox.GetProperty<float>(intensityIndex), 1.5f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(skybox.GetProperty<Quaternion>(Actor::Property::ORIENTATION), initialOrientation, TEST_LOCATION);
+
+  // Update intensity and orientation after skybox actor exists.
+  const Quaternion updatedOrientation(Radian(1.25f), Vector3::YAXIS);
+  sceneView.SetSkyboxIntensity(0.25f);
+  sceneView.SetSkyboxOrientation(updatedOrientation);
+  DALI_TEST_EQUALS(skybox.GetProperty<float>(intensityIndex), 0.25f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(skybox.GetProperty<Quaternion>(Actor::Property::ORIENTATION), updatedOrientation, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliSceneViewSetSkyboxOffSceneDeferAndErrorP(void)
+{
+  UiTestApplication application;
+  SceneView         sceneView = SceneView::New();
+
+  // Set skybox while off-scene -> deferred until OnSceneConnection().
+  sceneView.SetSkybox(CUBEMAP_4X3_URL);
+  DALI_TEST_CHECK(!FindSkyboxActor(sceneView));
+
+  application.GetWindow().Add(sceneView);
+  application.SendNotification();
+  application.Render();
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 4u, 4u));
+
+  // Rapidly switch skybox URLs; final valid URL wins.
+  sceneView.SetSkybox(EQUIRECT_2X1_URL);
+  sceneView.SetSkybox(KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 8u, 8u));
+
+  // Loading an invalid URL cleans up the skybox safely.
+  sceneView.SetSkybox(NON_EXISTENT_ENV_URL);
+  for(int i = 0; i < 6 && FindSkyboxActor(sceneView); ++i)
+  {
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+    Test::WaitForEventThreadTrigger(1, 5);
+    Dali::Adaptor::Get().ProcessIdle();
+    application.SendNotification();
+    application.Render();
+  }
+  DALI_TEST_CHECK(!FindSkyboxActor(sceneView));
+
   END_TEST;
 }
 

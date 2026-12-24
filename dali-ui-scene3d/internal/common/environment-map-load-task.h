@@ -44,13 +44,27 @@ class DALI_UI_SCENE3D_API EnvironmentMapLoadTask : public Dali::AsyncTask
 {
 public:
   /**
-   * @brief Creates a new reference-counted EnvironmentMapLoadTask.
+   * @brief Creates a new reference-counted EnvironmentMapLoadTask for cubemap IBL loading.
    *
    * @param[in] url Path to the environment map image file
    * @param[in] callback Main-thread completion callback
    * @return An IntrusivePtr owning the newly created EnvironmentMapLoadTask
    */
   static EnvironmentMapLoadTaskPtr New(std::string url, Dali::CallbackBase* callback);
+
+  /**
+   * @brief Creates a new reference-counted EnvironmentMapLoadTask with explicit environment map options.
+   *
+   * @param[in] url Path to the environment map image file
+   * @param[in] environmentMapType Requested environment map layout type (AUTO, CUBEMAP, or EQUIRECTANGULAR)
+   * @param[in] convertEquirectangularToCubemap If true, converts equirectangular images to cubemap faces; if false, keeps 2D texture
+   * @param[in] callback Main-thread completion callback
+   * @return An IntrusivePtr owning the newly created EnvironmentMapLoadTask
+   */
+  static EnvironmentMapLoadTaskPtr New(std::string                 url,
+                                       Scene3D::EnvironmentMapType environmentMapType,
+                                       bool                        convertEquirectangularToCubemap,
+                                       Dali::CallbackBase*         callback);
 
   /**
    * @brief Queries whether Process() completed environment map loading successfully.
@@ -81,6 +95,13 @@ public:
   uint32_t GetMipmapLevels() const;
 
   /**
+   * @brief Returns the resolved environment map layout type of the loaded texture.
+   *
+   * @return Resolved EnvironmentMapType (CUBEMAP or EQUIRECTANGULAR)
+   */
+  Scene3D::EnvironmentMapType GetEnvironmentMapType() const;
+
+  /**
    * @copydoc Dali::AsyncTask::Process()
    */
   void Process() override;
@@ -100,7 +121,10 @@ protected:
    * @param[in] url Path to the environment map image file
    * @param[in] callback Main-thread completion callback
    */
-  EnvironmentMapLoadTask(std::string url, Dali::CallbackBase* callback);
+  EnvironmentMapLoadTask(std::string                 url,
+                         Scene3D::EnvironmentMapType environmentMapType,
+                         bool                        convertEquirectangularToCubemap,
+                         Dali::CallbackBase*         callback);
 
   /**
    * @brief Destructor. A reference-counted object may only be deleted via Unreference().
@@ -114,6 +138,7 @@ private:
 private:
   std::string                mUrl;
   Loader::EnvironmentMapData mEnvironmentMapData;
+  bool                       mConvertEquirectangularToCubemap{true};
   bool                       mHasSucceeded{false};
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

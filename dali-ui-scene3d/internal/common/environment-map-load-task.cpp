@@ -29,13 +29,26 @@ namespace DALI_NAMESPACE::Ui::Scene3D::Internal
 {
 EnvironmentMapLoadTaskPtr EnvironmentMapLoadTask::New(std::string url, Dali::CallbackBase* callback)
 {
-  return EnvironmentMapLoadTaskPtr(new EnvironmentMapLoadTask(std::move(url), callback));
+  return EnvironmentMapLoadTaskPtr(new EnvironmentMapLoadTask(std::move(url), Scene3D::EnvironmentMapType::AUTO, true, callback));
 }
 
-EnvironmentMapLoadTask::EnvironmentMapLoadTask(std::string url, Dali::CallbackBase* callback)
-: Dali::AsyncTask(callback, Dali::AsyncTask::PriorityType::LOW),
-  mUrl(std::move(url))
+EnvironmentMapLoadTaskPtr EnvironmentMapLoadTask::New(std::string                 url,
+                                                      Scene3D::EnvironmentMapType environmentMapType,
+                                                      bool                        convertEquirectangularToCubemap,
+                                                      Dali::CallbackBase*         callback)
 {
+  return EnvironmentMapLoadTaskPtr(new EnvironmentMapLoadTask(std::move(url), environmentMapType, convertEquirectangularToCubemap, callback));
+}
+
+EnvironmentMapLoadTask::EnvironmentMapLoadTask(std::string                 url,
+                                               Scene3D::EnvironmentMapType environmentMapType,
+                                               bool                        convertEquirectangularToCubemap,
+                                               Dali::CallbackBase*         callback)
+: Dali::AsyncTask(callback, Dali::AsyncTask::PriorityType::LOW),
+  mUrl(std::move(url)),
+  mConvertEquirectangularToCubemap(convertEquirectangularToCubemap)
+{
+  mEnvironmentMapData.SetEnvironmentMapType(environmentMapType);
 }
 
 bool EnvironmentMapLoadTask::HasSucceeded() const
@@ -50,7 +63,7 @@ const std::string& EnvironmentMapLoadTask::GetUrl() const
 
 Dali::Texture EnvironmentMapLoadTask::GetLoadedTexture()
 {
-  return mEnvironmentMapData.GetTexture();
+  return HasSucceeded() ? mEnvironmentMapData.GetTexture() : Dali::Texture();
 }
 
 uint32_t EnvironmentMapLoadTask::GetMipmapLevels() const
@@ -58,9 +71,14 @@ uint32_t EnvironmentMapLoadTask::GetMipmapLevels() const
   return mEnvironmentMapData.GetMipmapLevels();
 }
 
+Scene3D::EnvironmentMapType EnvironmentMapLoadTask::GetEnvironmentMapType() const
+{
+  return mEnvironmentMapData.GetEnvironmentMapType();
+}
+
 void EnvironmentMapLoadTask::Process()
 {
-  mHasSucceeded = Loader::LoadEnvironmentMap(mUrl, mEnvironmentMapData);
+  mHasSucceeded = Loader::LoadEnvironmentMap(mUrl, mEnvironmentMapData, mConvertEquirectangularToCubemap);
   if(!mHasSucceeded)
   {
     DALI_LOG_ERROR("Failed to load environment map from '%s'\n", mUrl.c_str());

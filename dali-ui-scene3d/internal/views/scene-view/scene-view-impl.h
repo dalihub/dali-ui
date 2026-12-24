@@ -29,6 +29,7 @@
 #include <dali/public-api/adaptor-framework/window.h>
 #include <dali/public-api/animation/animation.h>
 #include <dali/public-api/common/dali-string.h>
+#include <dali/public-api/math/quaternion.h>
 #include <dali/public-api/object/weak-handle.h>
 #include <dali/public-api/render-tasks/render-task.h>
 #include <dali/public-api/rendering/frame-buffer.h>
@@ -86,6 +87,41 @@ public:
    * @copydoc Scene3D::SceneView::SetImageBasedLightIntensity()
    */
   void SetImageBasedLightIntensity(float intensity);
+
+  /**
+   * @copydoc Scene3D::SceneView::SetSkybox()
+   */
+  void SetSkybox(const Dali::String& skyboxUrl);
+
+  /**
+   * @copydoc Scene3D::SceneView::SetSkyboxEnvironmentMapType()
+   */
+  void SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType);
+
+  /**
+   * @copydoc Scene3D::SceneView::GetSkyboxEnvironmentMapType()
+   */
+  Scene3D::EnvironmentMapType GetSkyboxEnvironmentMapType() const;
+
+  /**
+   * @copydoc Scene3D::SceneView::SetSkyboxIntensity()
+   */
+  void SetSkyboxIntensity(float intensity);
+
+  /**
+   * @copydoc Scene3D::SceneView::GetSkyboxIntensity()
+   */
+  float GetSkyboxIntensity() const;
+
+  /**
+   * @copydoc Scene3D::SceneView::SetSkyboxOrientation()
+   */
+  void SetSkyboxOrientation(const Dali::Quaternion& orientation);
+
+  /**
+   * @copydoc Scene3D::SceneView::GetSkyboxOrientation()
+   */
+  Dali::Quaternion GetSkyboxOrientation() const;
 
   /**
    * @brief Returns the active diffuse IBL cubemap texture, or the default white fallback cubemap.
@@ -350,6 +386,31 @@ private:
    */
   void PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& diffuse, const Dali::Texture& specular, uint32_t specularMipmapLevels, float intensity);
 
+  /**
+   * @brief Cancels any in-flight skybox environment map load task.
+   */
+  void CancelSkyboxLoadTask();
+
+  /**
+   * @brief Updates the skybox URL and environment map type and schedules loading when connected to the scene.
+   *
+   * @param[in] skyboxUrl File path to the skybox image (empty clears the skybox)
+   * @param[in] skyboxEnvironmentMapType Requested environment map layout type
+   */
+  void UpdateSkybox(const std::string& skyboxUrl, Scene3D::EnvironmentMapType skyboxEnvironmentMapType);
+
+  /**
+   * @brief Starts asynchronously loading the configured skybox environment map.
+   */
+  void StartSkyboxLoad();
+
+  /**
+   * @brief Main-thread callback invoked when the skybox load task finishes.
+   *
+   * @param[in] task Completed AsyncTask handle
+   */
+  void OnSkyboxLoadFinished(Dali::AsyncTaskPtr task);
+
 private: // Implementation of Processor
   /**
    * @copydoc Dali::Integration::Processor::Process()
@@ -409,6 +470,16 @@ private: // Implementation of Processor
   bool                      mIblLoadPending{false};
   bool                      mIblDiffuseCompleted{false};
   bool                      mIblSpecularCompleted{false};
+
+  // Skybox
+  Dali::Actor                 mSkybox;
+  Dali::Quaternion            mSkyboxOrientation;
+  float                       mSkyboxIntensity{1.0f};
+  std::string                 mSkyboxUrl;
+  Scene3D::EnvironmentMapType mSkyboxEnvironmentMapType{Scene3D::EnvironmentMapType::AUTO};
+  Dali::Texture               mSkyboxTexture;
+  EnvironmentMapLoadTaskPtr   mSkyboxLoadTask;
+  bool                        mSkyboxLoadPending{false};
 };
 
 } // namespace Internal

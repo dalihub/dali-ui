@@ -88,6 +88,41 @@ float SceneView::GetImageBasedLightIntensity() const
   return GetImpl(*this).GetImageBasedLightIntensity();
 }
 
+void SceneView::SetSkybox(const Dali::String& skyboxUrl)
+{
+  GetImpl(*this).SetSkybox(skyboxUrl);
+}
+
+void SceneView::SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
+{
+  GetImpl(*this).SetSkyboxEnvironmentMapType(skyboxEnvironmentMapType);
+}
+
+Scene3D::EnvironmentMapType SceneView::GetSkyboxEnvironmentMapType() const
+{
+  return GetImpl(*this).GetSkyboxEnvironmentMapType();
+}
+
+void SceneView::SetSkyboxIntensity(float intensity)
+{
+  GetImpl(*this).SetSkyboxIntensity(intensity);
+}
+
+float SceneView::GetSkyboxIntensity() const
+{
+  return GetImpl(*this).GetSkyboxIntensity();
+}
+
+void SceneView::SetSkyboxOrientation(const Dali::Quaternion& orientation)
+{
+  GetImpl(*this).SetSkyboxOrientation(orientation);
+}
+
+Dali::Quaternion SceneView::GetSkyboxOrientation() const
+{
+  return GetImpl(*this).GetSkyboxOrientation();
+}
+
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   return GetImpl(*this).SetCamera(camera);

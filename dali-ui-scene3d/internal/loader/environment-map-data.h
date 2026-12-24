@@ -24,34 +24,28 @@
 #include <cstdint>
 
 // INTERNAL INCLUDES
+#include <dali-ui-scene3d/public-api/common/environment-map.h>
 #include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
-/**
- * @brief Supported environment map input layout types.
- */
-enum class EnvironmentMapType : uint32_t
-{
-  AUTO = 0u,
-  CUBEMAP,
-  EQUIRECTANGULAR
-};
+using Scene3D::EnvironmentMapType;
 
 /**
- * @brief Stores decoded CPU pixel data for a 6-face cubemap environment map and lazily creates its GPU Texture.
+ * @brief Stores decoded CPU pixel data for an environment map (6-face cubemap or 2D equirectangular) and lazily creates its GPU Texture.
  */
 class DALI_UI_SCENE3D_API EnvironmentMapData
 {
 public:
   /**
-   * @brief Retrieves or creates the GPU cubemap texture on the main thread.
+   * @brief Retrieves or creates the GPU texture on the main thread.
    *
-   * Validates that 6 cubemap faces with non-zero dimensions exist, uploads all mipmap levels
-   * of each face, generates mipmaps when only a single uncompressed base level is provided,
+   * For EnvironmentMapType::EQUIRECTANGULAR, uploads the single 2D equirectangular image into a TEXTURE_2D.
+   * Otherwise, validates that 6 cubemap faces with non-zero dimensions exist, uploads all mipmap levels
+   * of each face into a TEXTURE_CUBE, generates mipmaps when only a single uncompressed base level is provided,
    * caches the resulting Texture handle, and returns it.
    *
-   * @return Valid cubemap Texture handle, or an empty handle if the pixel data is invalid
+   * @return Valid Texture handle, or an empty handle if the pixel data is invalid
    */
   Dali::Texture GetTexture();
 

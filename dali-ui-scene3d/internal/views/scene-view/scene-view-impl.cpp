@@ -38,10 +38,17 @@
 #include <dali/public-api/common/dali-utility.h>
 #include <dali/public-api/math/math-utils.h>
 #include <dali/public-api/render-tasks/render-task-list.h>
+#include <dali/public-api/rendering/geometry.h>
+#include <dali/public-api/rendering/renderer.h>
+#include <dali/public-api/rendering/sampler.h>
+#include <dali/public-api/rendering/shader.h>
+#include <dali/public-api/rendering/texture-set.h>
+#include <dali/public-api/rendering/vertex-buffer.h>
 #include <algorithm>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/internal/common/ibl-resource-manager.h>
+#include <dali-ui-scene3d/internal/graphics/builtin-shader-extern-gen.h>
 #include <dali-ui-scene3d/internal/views/camera3d/camera3d-impl.h>
 #include <dali-ui-scene3d/internal/views/model3d/model3d-impl.h>
 #include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
@@ -67,7 +74,91 @@ DALI_TYPE_REGISTRATION_END()
 
 static constexpr float MIM_CAPTURE_SIZE = 1.0f;
 
-static constexpr int32_t SCENE_ORDER_INDEX = 100;
+static constexpr int32_t          SCENE_ORDER_INDEX       = 100;
+static constexpr std::string_view SKYBOX_INTENSITY_STRING = "uIntensity";
+
+Dali::Actor CreateSkybox()
+{
+  struct Vertex
+  {
+    Vector3 aPosition;
+  };
+
+  Vertex skyboxVertices[] = {
+    // back
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+    {Vector3(-1.0f, -1.0f, -1.0f)},
+    {Vector3(1.0f, -1.0f, -1.0f)},
+    {Vector3(1.0f, -1.0f, -1.0f)},
+    {Vector3(1.0f, 1.0f, -1.0f)},
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+
+    // left
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+    {Vector3(-1.0f, -1.0f, -1.0f)},
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+    {Vector3(-1.0f, 1.0f, 1.0f)},
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+
+    // right
+    {Vector3(1.0f, -1.0f, -1.0f)},
+    {Vector3(1.0f, -1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, -1.0f)},
+    {Vector3(1.0f, -1.0f, -1.0f)},
+
+    // front
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+    {Vector3(-1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, -1.0f, 1.0f)},
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+
+    // bottom
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+    {Vector3(1.0f, 1.0f, -1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(1.0f, 1.0f, 1.0f)},
+    {Vector3(-1.0f, 1.0f, 1.0f)},
+    {Vector3(-1.0f, 1.0f, -1.0f)},
+
+    // top
+    {Vector3(-1.0f, -1.0f, -1.0f)},
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+    {Vector3(1.0f, -1.0f, -1.0f)},
+    {Vector3(1.0f, -1.0f, -1.0f)},
+    {Vector3(-1.0f, -1.0f, 1.0f)},
+    {Vector3(1.0f, -1.0f, 1.0f)}};
+
+  Dali::VertexBuffer vertexBuffer = Dali::VertexBuffer::New(Property::Map().Add("aPosition", Property::VECTOR3));
+  vertexBuffer.SetData(skyboxVertices, sizeof(skyboxVertices) / sizeof(Vertex));
+
+  Dali::Geometry skyboxGeometry = Geometry::New();
+  skyboxGeometry.AddVertexBuffer(vertexBuffer);
+  skyboxGeometry.SetType(Geometry::TRIANGLES);
+
+  Dali::Shader   shaderSkybox   = Shader::New(Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_VERT),
+                                              Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_FRAG),
+                                              Shader::Hint::NONE,
+                                              "SCENE3D_SKYBOX_CUBE");
+  Dali::Renderer skyboxRenderer = Renderer::New(skyboxGeometry, shaderSkybox);
+  skyboxRenderer.SetProperty(Renderer::Property::DEPTH_INDEX, 2);
+  // Enables the depth test so opaque scene objects occlude the skybox.
+  skyboxRenderer.SetProperty(Renderer::Property::DEPTH_TEST_MODE, DepthTestMode::ON);
+  // The fragment shader runs only for pixels that still have the maximum depth value (1.0).
+  skyboxRenderer.SetProperty(Renderer::Property::DEPTH_FUNCTION, DepthFunction::LESS_EQUAL);
+  skyboxRenderer.SetProperty(Renderer::Property::DEPTH_WRITE_MODE, DepthWriteMode::OFF);
+
+  Dali::Actor skyboxActor = Actor::New();
+  skyboxActor.SetProperty(Dali::Actor::Property::NAME, "SkyBox");
+  skyboxActor.SetProperty(Dali::Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  skyboxActor.SetProperty(Dali::Actor::Property::PIVOT, Pivot::CENTER);
+  skyboxActor.AddRenderer(skyboxRenderer);
+  return skyboxActor;
+}
 
 bool CheckInside(Actor root, Actor actor)
 {
@@ -99,6 +190,7 @@ void ConvertFovFromHorizontalToVertical(float aspect, float& fov)
 SceneView::~SceneView()
 {
   CancelIblLoadTasks();
+  CancelSkyboxLoadTask();
 
   if(Dali::Adaptor::IsAvailable())
   {
@@ -208,6 +300,61 @@ void SceneView::SetImageBasedLightIntensity(float intensity)
   }
 }
 
+void SceneView::SetSkybox(const Dali::String& skyboxUrl)
+{
+  const std::string skyboxStd = Dali::Integration::ToStdString(skyboxUrl);
+  if(mSkyboxUrl != skyboxStd)
+  {
+    UpdateSkybox(skyboxStd, mSkyboxEnvironmentMapType);
+  }
+}
+
+void SceneView::SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
+{
+  if(mSkyboxEnvironmentMapType != skyboxEnvironmentMapType)
+  {
+    UpdateSkybox(mSkyboxUrl, skyboxEnvironmentMapType);
+  }
+}
+
+Scene3D::EnvironmentMapType SceneView::GetSkyboxEnvironmentMapType() const
+{
+  return mSkyboxEnvironmentMapType;
+}
+
+void SceneView::SetSkyboxIntensity(float intensity)
+{
+  mSkyboxIntensity = intensity;
+  if(intensity < 0.0f)
+  {
+    DALI_LOG_ERROR("Intensity should be greater than or equal to 0.\n");
+    mSkyboxIntensity = 0.0f;
+  }
+
+  if(mSkybox)
+  {
+    mSkybox.RegisterProperty(Dali::Integration::ToDaliString(SKYBOX_INTENSITY_STRING), mSkyboxIntensity);
+  }
+}
+
+float SceneView::GetSkyboxIntensity() const
+{
+  return mSkyboxIntensity;
+}
+
+void SceneView::SetSkyboxOrientation(const Dali::Quaternion& orientation)
+{
+  mSkyboxOrientation = orientation;
+  if(mSkybox)
+  {
+    mSkybox.SetProperty(Dali::Actor::Property::ORIENTATION, mSkyboxOrientation);
+  }
+}
+
+Dali::Quaternion SceneView::GetSkyboxOrientation() const
+{
+  return mSkyboxOrientation;
+}
 Dali::Texture SceneView::GetEffectiveDiffuseIblTexture() const
 {
   if(mDiffuseIblTexture)
@@ -449,6 +596,129 @@ void SceneView::PropagateIblToSubtree(Dali::Actor root, const Dali::Texture& dif
   }
 }
 
+void SceneView::CancelSkyboxLoadTask()
+{
+  if(Dali::Adaptor::IsAvailable() && mSkyboxLoadTask)
+  {
+    Dali::AsyncTaskManager::Get().RemoveTask(mSkyboxLoadTask);
+  }
+  mSkyboxLoadTask.Reset();
+}
+
+void SceneView::UpdateSkybox(const std::string& skyboxUrl, Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
+{
+  mSkyboxUrl                = skyboxUrl;
+  mSkyboxEnvironmentMapType = skyboxEnvironmentMapType;
+
+  CancelSkyboxLoadTask();
+
+  if(mSkyboxUrl.empty())
+  {
+    if(mSkybox)
+    {
+      mSkybox.Unparent();
+      mSkybox.Reset();
+    }
+    mSkyboxTexture.Reset();
+    mSkyboxLoadPending = false;
+    return;
+  }
+
+  if(!Self().GetProperty<bool>(Dali::Actor::Property::CONNECTED_TO_SCENE))
+  {
+    mSkyboxLoadPending = true;
+    return;
+  }
+
+  mSkyboxLoadPending = false;
+  StartSkyboxLoad();
+}
+
+void SceneView::StartSkyboxLoad()
+{
+  CancelSkyboxLoadTask();
+
+  if(Dali::Adaptor::IsAvailable())
+  {
+    mSkyboxLoadTask = EnvironmentMapLoadTask::New(mSkyboxUrl,
+                                                  mSkyboxEnvironmentMapType,
+                                                  false,
+                                                  Dali::MakeCallback(this, &SceneView::OnSkyboxLoadFinished));
+    Dali::AsyncTaskManager::Get().AddTask(mSkyboxLoadTask);
+  }
+}
+
+void SceneView::OnSkyboxLoadFinished(Dali::AsyncTaskPtr task)
+{
+  if(!task || task.Get() != mSkyboxLoadTask.Get())
+  {
+    return;
+  }
+
+  auto* loadTask = static_cast<EnvironmentMapLoadTask*>(task.Get());
+  mSkyboxLoadTask.Reset();
+
+  Dali::Texture loadedTex;
+  if(loadTask->HasSucceeded())
+  {
+    loadedTex = loadTask->GetLoadedTexture();
+  }
+
+  if(!loadedTex)
+  {
+    if(mSkybox)
+    {
+      mSkybox.Unparent();
+      mSkybox.Reset();
+    }
+    mSkyboxTexture.Reset();
+    return;
+  }
+
+  if(!mSkybox)
+  {
+    mSkybox = CreateSkybox();
+    SetSkyboxIntensity(mSkyboxIntensity);
+    SetSkyboxOrientation(mSkyboxOrientation);
+    if(mRootLayer)
+    {
+      mRootLayer.Add(mSkybox);
+    }
+  }
+
+  mSkyboxTexture = loadedTex;
+
+  Shader  skyboxShader;
+  Sampler skyboxSampler = Sampler::New();
+  skyboxSampler.SetFilterMode(FilterMode::LINEAR, FilterMode::LINEAR);
+  if(loadTask->GetEnvironmentMapType() == Scene3D::EnvironmentMapType::CUBEMAP)
+  {
+    skyboxShader = Shader::New(Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_VERT),
+                               Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_FRAG),
+                               Shader::Hint::NONE,
+                               "SCENE3D_SKYBOX_CUBE");
+    skyboxSampler.SetWrapMode(WrapMode::CLAMP_TO_EDGE, WrapMode::CLAMP_TO_EDGE, WrapMode::CLAMP_TO_EDGE);
+  }
+  else
+  {
+    skyboxShader = Shader::New(Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_VERT),
+                               Dali::Integration::ToDaliStringView(SHADER_SKYBOX_EQUIRECTANGULAR_SHADER_FRAG),
+                               Shader::Hint::NONE,
+                               "SCENE3D_SKYBOX_EQUIRECTANGULAR");
+    skyboxSampler.SetWrapMode(WrapMode::REPEAT, WrapMode::CLAMP_TO_EDGE);
+  }
+
+  Renderer skyboxRenderer = (mSkybox.GetRendererCount() > 0u) ? mSkybox.GetRendererAt(0u) : Renderer();
+  if(skyboxRenderer)
+  {
+    Dali::TextureSet skyboxTextures = TextureSet::New();
+    skyboxTextures.SetTexture(0u, mSkyboxTexture);
+    skyboxTextures.SetSampler(0u, skyboxSampler);
+    skyboxRenderer.SetTextures(skyboxTextures);
+    skyboxRenderer.SetShader(skyboxShader);
+  }
+}
+
 int32_t SceneView::Capture(Dali::CameraActor camera, const Vector2& size)
 {
   bool capturePossible = true;
@@ -624,6 +894,12 @@ void SceneView::OnSceneConnection(int depth)
   {
     mIblLoadPending = false;
     StartIblLoad();
+  }
+
+  if(mSkyboxLoadPending && !mSkyboxUrl.empty())
+  {
+    mSkyboxLoadPending = false;
+    StartSkyboxLoad();
   }
 
   ViewImpl::OnSceneConnection(depth);

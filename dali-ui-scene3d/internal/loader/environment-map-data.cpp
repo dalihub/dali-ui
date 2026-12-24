@@ -35,6 +35,35 @@ Dali::Texture EnvironmentMapData::GetTexture()
     return mEnvironmentMapTexture;
   }
 
+  if(mEnvironmentMapType == EnvironmentMapType::EQUIRECTANGULAR)
+  {
+    if(mPixelData.Count() != 1u || mPixelData[0u].Empty())
+    {
+      return Dali::Texture();
+    }
+
+    const Dali::PixelData& imageData = mPixelData[0u][0u];
+    if(!imageData || imageData.GetWidth() == 0u || imageData.GetHeight() == 0u)
+    {
+      return Dali::Texture();
+    }
+
+    const Dali::Pixel::Format format = imageData.GetPixelFormat();
+    const uint32_t            width  = imageData.GetWidth();
+    const uint32_t            height = imageData.GetHeight();
+
+    Dali::Texture texture2D = Dali::Texture::New(Dali::TextureType::TEXTURE_2D, format, width, height);
+    texture2D.Upload(imageData, 0u, 0u, 0u, 0u, width, height);
+
+    if(!Dali::Pixel::IsCompressed(format))
+    {
+      texture2D.GenerateMipmaps();
+    }
+
+    mEnvironmentMapTexture = texture2D;
+    return mEnvironmentMapTexture;
+  }
+
   if(mPixelData.Count() != CUBEMAP_FACE_COUNT || mPixelData[0u].Empty())
   {
     return Dali::Texture();

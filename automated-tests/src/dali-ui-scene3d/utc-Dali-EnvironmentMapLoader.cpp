@@ -209,6 +209,57 @@ int UtcDaliEnvironmentMapLoaderEquirectangular2x1P(void)
   END_TEST;
 }
 
+int UtcDaliEnvironmentMapLoaderEquirectangularDirect2DP(void)
+{
+  UiTestApplication application;
+
+  // AUTO + convertEquirectangularToCubemap=false keeps 2:1 image as 2D equirectangular texture.
+  {
+    EnvironmentMapData data;
+    DALI_TEST_CHECK(LoadEnvironmentMap(EQUIRECT_2X1_URL, data, false));
+    DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
+    DALI_TEST_EQUALS(data.mPixelData.Count(), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(data.mPixelData[0u].Count(), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetWidth(), 32u, TEST_LOCATION);
+    DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetHeight(), 16u, TEST_LOCATION);
+
+    Texture tex2d = data.GetTexture();
+    DALI_TEST_CHECK(tex2d);
+    DALI_TEST_EQUALS(tex2d.GetWidth(), 32u, TEST_LOCATION);
+    DALI_TEST_EQUALS(tex2d.GetHeight(), 16u, TEST_LOCATION);
+    DALI_TEST_CHECK(data.GetTexture() == tex2d);
+  }
+
+  // Explicit EQUIRECTANGULAR forces 2D equirectangular even on a 4:3 image when convertEquirectangularToCubemap=false.
+  {
+    EnvironmentMapData data;
+    data.SetEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
+    DALI_TEST_CHECK(LoadEnvironmentMap(CUBEMAP_4X3_URL, data, false));
+    DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
+    DALI_TEST_EQUALS(data.mPixelData.Count(), 1u, TEST_LOCATION);
+
+    Texture tex2d = data.GetTexture();
+    DALI_TEST_CHECK(tex2d);
+    DALI_TEST_EQUALS(tex2d.GetWidth(), 16u, TEST_LOCATION);
+    DALI_TEST_EQUALS(tex2d.GetHeight(), 12u, TEST_LOCATION);
+  }
+
+  // Invalid empty equirectangular EnvironmentMapData returns empty texture handle.
+  {
+    EnvironmentMapData emptyEquirect;
+    emptyEquirect.SetEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
+    DALI_TEST_CHECK(!emptyEquirect.GetTexture());
+
+    emptyEquirect.mPixelData.Resize(1u);
+    emptyEquirect.mPixelData[0u].Resize(1u);
+    DALI_TEST_CHECK(!emptyEquirect.GetTexture());
+  }
+
+  application.SendNotification();
+  application.Render();
+  END_TEST;
+}
+
 int UtcDaliEnvironmentMapLoaderInvalidInputsN(void)
 {
   UiTestApplication application;
