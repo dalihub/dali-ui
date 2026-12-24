@@ -504,7 +504,8 @@ public:
     mEmbossEnabled(false),
     mTextCutout(false),
     mIsCursorInsetEnabled(false),
-    mIsAsyncRendering(false)
+    mIsAsyncRendering(false),
+    mPasswordTextPendingClear(false)
   {
     mModel = Model::New();
 
@@ -533,6 +534,10 @@ public:
       mView.SetLogicalModel(mModel->mLogicalModel);
       TextAbstraction::BidirectionalSupport bidirectionalSupport = TextAbstraction::BidirectionalSupport::Get();
       mReplacementData->renderState.Clear(bidirectionalSupport);
+    }
+    if(RequiresSecureClear())
+    {
+      ClearTextBuffer();
     }
     delete mHiddenInput;
     delete mFontDefaults;
@@ -910,6 +915,32 @@ public:
   bool IsShowingRealText() const
   {
     return (!IsShowingPlaceholderText() && 0u != mModel->mLogicalModel->mText.Count());
+  }
+
+  bool RequiresSecureClear() const
+  {
+    return mPasswordTextPendingClear || (mHiddenInput && mHiddenInput->GetPasswordMode() != PasswordMode::NONE);
+  }
+
+  // Revealing an existing password must not discard its cleanup requirement.
+  void PreservePasswordTextProtection()
+  {
+    mPasswordTextPendingClear = RequiresSecureClear() && IsShowingRealText();
+  }
+
+  void ClearTextBuffer()
+  {
+    mModel->mLogicalModel->SecureClear(RequiresSecureClear());
+    mPasswordTextPendingClear = false;
+  }
+
+  void EraseText(CharacterIndex start, Length length)
+  {
+    mModel->mLogicalModel->EraseText(start, length, RequiresSecureClear());
+    if(mModel->mLogicalModel->mText.Empty())
+    {
+      mPasswordTextPendingClear = false;
+    }
   }
 
   /**
@@ -1692,6 +1723,7 @@ public:
   bool               mTextCutout : 1;                  ///< Whether the text cutout enabled.
   bool               mIsCursorInsetEnabled : 1;        ///< Whether the cursor inset is enabled.
   bool               mIsAsyncRendering : 1;            ///< whether asynchronous text rendering is enabled.
+  bool               mPasswordTextPendingClear : 1;    ///< A previous password mode still owns part of this text.
 
 private:
   friend ControllerImplEventHandler;

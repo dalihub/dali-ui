@@ -2180,6 +2180,7 @@ void Controller::SetPasswordMode(PasswordMode mode)
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
   if(mImpl->mHiddenInput->GetPasswordMode() != mode)
   {
+    mImpl->PreservePasswordTextProtection();
     mImpl->mHiddenInput->SetPasswordMode(mode);
     if(mImpl->mEventData)
     {
@@ -2238,6 +2239,7 @@ int Controller::GetPasswordRevealDuration() const
 void Controller::ClearHiddenText()
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->ClearHiddenText();
 }
 
@@ -2250,12 +2252,14 @@ void Controller::HideAllText()
 void Controller::HideFirstCharacters(uint32_t count)
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->HideFirstCharacters(count);
 }
 
 void Controller::ShowFirstCharacters(uint32_t count)
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->ShowFirstCharacters(count);
 }
 

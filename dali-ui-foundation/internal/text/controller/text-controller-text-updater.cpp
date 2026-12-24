@@ -537,6 +537,10 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     }
 
     // Insert at current cursor position.
+    if(impl.RequiresSecureClear())
+    {
+      logicalModel->ReserveSecureText(maxSizeOfNewText);
+    }
     Vector<Character>& modifyText = logicalModel->mText;
 
     auto pos = modifyText.End();
@@ -792,17 +796,14 @@ bool Controller::TextUpdater::RemoveText(Controller& controller, int cursorOffse
       logicalModel->UpdateTextStyleRuns(cursorIndex, -numberOfCharacters);
 
       // Remove the characters.
-      Vector<Character>::Iterator first = currentText.Begin() + cursorIndex;
-      Vector<Character>::Iterator last  = first + numberOfCharacters;
-
       if(impl.mEditableControlInterface && !isDeletingPreEdit)
       {
         std::string utf8;
-        Utf32ToUtf8(first, numberOfCharacters, utf8);
+        Utf32ToUtf8(currentText.Begin() + cursorIndex, numberOfCharacters, utf8);
         impl.mEditableControlInterface->TextDeleted(cursorIndex, numberOfCharacters, utf8);
       }
 
-      currentText.Erase(first, last);
+      impl.EraseText(cursorIndex, numberOfCharacters);
 
       if(nullptr != impl.mEditableControlInterface)
       {
@@ -872,7 +873,7 @@ void Controller::TextUpdater::ResetText(Controller& controller)
   impl.ClearEndEllipsisResult();
 
   // Reset buffers.
-  logicalModel->mText.Clear();
+  impl.ClearTextBuffer();
 
   // A source mutation invalidates every sync/async placement and image visual.
   if(hadReplacementData)

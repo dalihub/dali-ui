@@ -1356,9 +1356,7 @@ void Controller::Impl::RetrieveSelection(std::string& selectedText, bool deleteA
       }
 
       // Delete text between handles
-      Vector<Character>::Iterator first = utf32Characters.Begin() + startOfSelectedText;
-      Vector<Character>::Iterator last  = first + lengthOfSelectedText;
-      utf32Characters.Erase(first, last);
+      EraseText(startOfSelectedText, lengthOfSelectedText);
 
       // Will show the cursor at the first character of the selection.
       mEventData->mPrimaryCursorPosition =

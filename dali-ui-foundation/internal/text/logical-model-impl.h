@@ -93,6 +93,21 @@ public:
    */
   static LogicalModelPtr New();
 
+  /**
+   * @brief Clears the text, overwriting and releasing its entire allocation when secure.
+   */
+  void SecureClear(bool secure);
+
+  /**
+   * @brief Erases a text range and wipes vacated storage for protected text.
+   */
+  void EraseText(CharacterIndex start, Length length, bool secure);
+
+  /**
+   * @brief Grows a protected text buffer without releasing its old contents unwiped.
+   */
+  void ReserveSecureText(Length additionalCharacters);
+
   // Language support interface.
 
   /**

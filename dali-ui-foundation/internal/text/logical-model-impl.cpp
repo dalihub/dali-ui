@@ -18,6 +18,9 @@
 // CLASS HEADER
 #include <dali-ui-foundation/internal/text/logical-model-impl.h>
 
+// EXTERNAL INCLUDES
+#include <algorithm>
+
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/text/input-style.h>
 #include <dali-ui-foundation/internal/text/bounded-paragraph-helper-functions.h>
@@ -31,6 +34,24 @@ namespace Ui
 {
 namespace Text
 {
+namespace
+{
+/**
+ * Wipes the given character buffer with zeroes.
+ * @note Keep characters volatile to prevent the compiler from optimizing away the stores.
+ * @param[in] characters The character buffer to wipe.
+ * @param[in] count The number of characters to wipe.
+ */
+void WipeCharacters(volatile Character* characters, Vector<Character>::SizeType count)
+{
+  // Keep these stores observable even when the buffer is immediately released.
+  for(Vector<Character>::SizeType index = 0u; index < count; ++index)
+  {
+    characters[index] = 0u;
+  }
+}
+} // unnamed namespace
+
 void FreeFontFamilyNames(Vector<FontDescriptionRun>& fontDescriptionRuns)
 {
   for(Vector<FontDescriptionRun>::Iterator it = fontDescriptionRuns.Begin(), endIt = fontDescriptionRuns.End();
@@ -77,6 +98,61 @@ void LogicalModel::SetLanguage(const std::string& language, bool retainStorage)
 LogicalModelPtr LogicalModel::New()
 {
   return LogicalModelPtr(new LogicalModel());
+}
+
+void LogicalModel::SecureClear(bool secure)
+{
+  if(!secure)
+  {
+    mText.Clear();
+    return;
+  }
+
+  // Include unused slots from previous edits without reallocating or reading them.
+  mText.ResizeUninitialized(mText.Capacity());
+  WipeCharacters(mText.Data(), mText.Count());
+  mText.Release();
+}
+
+void LogicalModel::EraseText(CharacterIndex start, Length length, bool secure)
+{
+  if(!length || start >= mText.Count() || length > mText.Count() - start)
+  {
+    return;
+  }
+  if(length == mText.Count())
+  {
+    SecureClear(secure);
+    return;
+  }
+
+  auto first = mText.Begin() + start;
+  if(!secure)
+  {
+    mText.Erase(first, first + length);
+    return;
+  }
+
+  // Move the suffix first, then overwrite the old tail while it is still live.
+  const auto remaining = mText.Count() - length;
+  std::move(first + length, mText.End(), first);
+  WipeCharacters(mText.Begin() + remaining, length);
+  mText.ResizeUninitialized(remaining);
+}
+
+void LogicalModel::ReserveSecureText(Length additionalCharacters)
+{
+  const auto capacity = mText.Capacity();
+  if(!capacity || additionalCharacters <= capacity - mText.Count())
+  {
+    return;
+  }
+
+  Vector<Character> replacement;
+  replacement.Reserve(std::max(capacity + capacity, mText.Count() + additionalCharacters));
+  replacement.Insert(replacement.End(), mText.Begin(), mText.End());
+  SecureClear(true);
+  mText.Swap(replacement);
 }
 
 Property::Map* LogicalModel::GetVariationsMap()
