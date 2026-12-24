@@ -132,12 +132,14 @@ bool EditableTextViewAccessible::InsertText(std::size_t startPosition, std::stri
 
 bool EditableTextViewAccessible::SetTextContents(std::string newContents)
 {
-  if(!GetTextController()->IsEditable())
+  auto                     controller = GetTextController();
+  Ui::Text::ScopedTextWipe wipeInput(newContents, controller->RequiresSecureClear());
+  if(!controller->IsEditable())
   {
     return false;
   }
 
-  GetTextController()->SetText(std::move(newContents));
+  controller->SetText(newContents);
   return true;
 }
 

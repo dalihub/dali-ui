@@ -445,6 +445,29 @@ int UtcDaliAccessibilityInputFieldPasswordEditingInternalP(void)
   END_TEST;
 }
 
+int UtcDaliAccessibilityInputFieldPasswordSetTextContentsInternalP(void)
+{
+  UiTestApplication application;
+  InputField        field    = InputField::New();
+  auto*             editable = dynamic_cast<Dali::Accessibility::EditableText*>(Dali::Accessibility::Accessible::Get(field));
+  DALI_TEST_CHECK(editable);
+
+  for(auto mode : {Text::PasswordMode::NONE, Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    const std::string input = u8s(u8"한글😀abcdefghijklmnop");
+    DALI_TEST_CHECK(editable->SetTextContents(input));
+    DALI_TEST_EQUALS(field.GetText(), input, TEST_LOCATION);
+    field.SetEditable(false);
+    DALI_TEST_CHECK(!editable->SetTextContents("replacement"));
+    DALI_TEST_EQUALS(field.GetText(), input, TEST_LOCATION);
+    field.SetEditable(true);
+    DALI_TEST_CHECK(editable->SetTextContents(""));
+    DALI_TEST_EQUALS(field.GetText(), "", TEST_LOCATION);
+  }
+  END_TEST;
+}
+
 int UtcDaliAccessibilityInputFieldPasswordClipboardProtectionInternalP(void)
 {
   UiTestApplication application;

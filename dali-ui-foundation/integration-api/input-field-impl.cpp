@@ -2430,12 +2430,14 @@ InputMethodContext InputFieldImpl::GetInputMethodContext()
 
 Dali::String InputFieldImpl::GetSelectedText() const
 {
-  Dali::String selectedText = "";
-  if(mController && mController->IsShowingRealText())
+  if(!mController || !mController->IsShowingRealText())
   {
-    selectedText = ToDaliString(mController->GetSelectedText());
+    return {};
   }
-  return selectedText;
+
+  auto                     selectedText = mController->GetSelectedText();
+  Ui::Text::ScopedTextWipe wipeSelection(selectedText, mController->RequiresSecureClear());
+  return ToDaliString(selectedText);
 }
 
 void InputFieldImpl::SetTextSelectionRange(const uint32_t* start, const uint32_t* end)

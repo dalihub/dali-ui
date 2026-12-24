@@ -2853,6 +2853,34 @@ int UtcDaliInputFieldPasswordClipboardP(void)
   END_TEST;
 }
 
+int UtcDaliInputFieldPasswordSelectedTextLifetimeP(void)
+{
+  UiTestApplication application;
+  InputField        field = InputField::New();
+  field.SetFocusable(true);
+  field.SetRequestedWidth(400.0f);
+  field.SetRequestedHeight(60.0f);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  for(auto mode : {Text::PasswordMode::NONE, Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    field.SetText("[01234567890123456789]");
+    RenderInputField(application);
+    field.SelectText(1u, 21u);
+    RenderInputField(application);
+    const auto selected = field.GetSelectedText();
+    field.SetText("");
+    RenderInputField(application);
+    DALI_TEST_EQUALS(field.GetSelectedText(), Dali::String(""), TEST_LOCATION);
+    DALI_TEST_EQUALS(selected, Dali::String("01234567890123456789"), TEST_LOCATION);
+  }
+  FocusManager::Get().ClearFocus();
+  END_TEST;
+}
+
 int UtcDaliInputFieldPasswordFilteredEditingP(void)
 {
   UiTestApplication application;
