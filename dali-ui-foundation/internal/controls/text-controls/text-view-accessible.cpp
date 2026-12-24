@@ -16,6 +16,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/devel-api/text-abstraction/segmentation.h>
+#include <dali/public-api/common/dali-common.h>
 #include <algorithm>
 #include <limits>
 
@@ -50,27 +51,6 @@ bool TextViewAccessible::ConvertToUtf8Range(const std::string& string, std::size
 
   utf8Begin = utf8Begin32;
   utf8End   = utf8End32;
-  return true;
-}
-
-bool TextViewAccessible::ConvertToUtf8Offset(const std::string& string, std::size_t offset,
-                                             std::size_t& utf8Offset)
-{
-  if(string.size() > std::numeric_limits<std::uint32_t>::max() ||
-     offset > std::numeric_limits<std::uint32_t>::max())
-  {
-    return false;
-  }
-
-  std::uint32_t utf8Offset32 = 0u;
-  if(!Ui::Text::Utf32ToUtf8Index(Dali::StringView(string.data(), static_cast<std::uint32_t>(string.size())),
-                                 static_cast<std::uint32_t>(offset),
-                                 utf8Offset32))
-  {
-    return false;
-  }
-
-  utf8Offset = utf8Offset32;
   return true;
 }
 
@@ -126,16 +106,13 @@ Dali::Devel::Accessibility::Range TextViewAccessible::GetRangeOfSelection(std::s
 
 std::string TextViewAccessible::GetText(std::size_t startOffset, std::size_t endOffset) const
 {
-  auto        text            = GetWholeText();
-  std::size_t utf8StartOffset = 0u;
-  std::size_t utf8EndOffset   = 0u;
-  if(!ConvertToUtf8Range(text, startOffset, endOffset, utf8StartOffset, utf8EndOffset))
-  {
-    return {};
-  }
-
   if(IsHiddenInput())
   {
+    if(endOffset <= startOffset || endOffset > GetCharacterCount())
+    {
+      return {};
+    }
+
     std::uint32_t substituteCharacterUtf32 = GetSubstituteCharacter();
     std::string   substituteCharacterUtf8;
     std::string   substituteText;
@@ -147,6 +124,14 @@ std::string TextViewAccessible::GetText(std::size_t startOffset, std::size_t end
       substituteText.append(substituteCharacterUtf8);
     }
     return substituteText;
+  }
+
+  auto        text            = GetWholeText();
+  std::size_t utf8StartOffset = 0u;
+  std::size_t utf8EndOffset   = 0u;
+  if(!ConvertToUtf8Range(text, startOffset, endOffset, utf8StartOffset, utf8EndOffset))
+  {
+    return {};
   }
 
   return text.substr(utf8StartOffset, utf8EndOffset - utf8StartOffset);
@@ -319,6 +304,8 @@ std::int32_t TextViewAccessible::GetLinkIndex(std::int32_t characterOffset) cons
 
 std::string TextViewAccessible::GetWholeText() const
 {
+  DALI_ASSERT_ALWAYS(!IsHiddenInput() && "GetWholeText must not be called for hidden input");
+
   std::string text;
   GetTextController()->GetText(text);
   return text;

@@ -32,6 +32,7 @@
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/text/text-editable-control-interface.h>
 #include <dali-ui-foundation/internal/controls/text-controls/common-text-utils.h>
+#include <dali-ui-foundation/internal/text/character-set-conversion.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-background-actor.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-event-handler.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-impl.h>
@@ -903,6 +904,42 @@ bool Controller::IsGrabHandlePopupEnabled() const
 void Controller::SetText(const std::string& text)
 {
   TextUpdater::SetText(*this, text);
+}
+
+bool Controller::ReplaceTextRange(CharacterIndex startIndex, CharacterIndex endIndex, const std::string& replacement)
+{
+  const auto count = GetNumberOfCharacters();
+  if(startIndex > endIndex || endIndex > count)
+  {
+    return false;
+  }
+
+  // Encode only the retained characters into a single, fixed-size buffer.
+  const auto*  characters    = mImpl->mModel->mLogicalModel->mText.Begin();
+  const Length prefixCount   = startIndex;
+  const Length suffixCount   = count - endIndex;
+  const auto   prefixBytes   = prefixCount ? GetNumberOfUtf8Bytes(characters, prefixCount) : 0u;
+  const auto   suffixBytes   = suffixCount ? GetNumberOfUtf8Bytes(characters + endIndex, suffixCount) : 0u;
+  const auto   retainedBytes = static_cast<std::uint64_t>(prefixBytes) + suffixBytes;
+  if(retainedBytes > std::numeric_limits<Length>::max() || replacement.size() > std::numeric_limits<Length>::max() - retainedBytes)
+  {
+    return false;
+  }
+
+  std::string    updated(retainedBytes + replacement.size(), '\0');
+  ScopedTextWipe wipeUpdated(updated, RequiresSecureClear());
+  auto*          output = reinterpret_cast<uint8_t*>(updated.data());
+  if(prefixCount)
+  {
+    Utf32ToUtf8(characters, prefixCount, output);
+  }
+  replacement.copy(updated.data() + prefixBytes, replacement.size());
+  if(suffixCount)
+  {
+    Utf32ToUtf8(characters + endIndex, suffixCount, output + prefixBytes + replacement.size());
+  }
+  SetText(updated);
+  return true;
 }
 
 void Controller::SetStyledText(const StyledText& styledText)

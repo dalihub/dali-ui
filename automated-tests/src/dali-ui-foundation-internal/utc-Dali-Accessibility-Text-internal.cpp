@@ -15,14 +15,15 @@
  */
 
 #include <dali-ui-foundation/dali-ui-foundation.h>
+#include <dali-ui-foundation/integration-api/view-accessible.h>
 #include <dali-ui-foundation/internal/controls/text-controls/text-anchor.h>
 #include <dali-ui-foundation/internal/text/anchor/anchor-interaction-data.h>
-#include <dali-ui-foundation/integration-api/view-accessible.h>
+#include <dali-ui-foundation/internal/text/text-definitions.h>
 #include <dali-ui-test-suite-utils.h>
 #include <dali/devel-api/atspi-interfaces/accessible.h>
 #include <dali/devel-api/atspi-interfaces/editable-text.h>
-#include <dali/devel-api/atspi-interfaces/hypertext.h>
 #include <dali/devel-api/atspi-interfaces/hyperlink.h>
+#include <dali/devel-api/atspi-interfaces/hypertext.h>
 #include <dali/devel-api/atspi-interfaces/text.h>
 #include <limits>
 
@@ -329,6 +330,31 @@ int UtcDaliAccessibilityEditableTextUnicodeCharacterOffsetsInternalP(void)
   END_TEST;
 }
 
+int UtcDaliAccessibilityInputEditorCharacterIndexInternalP(void)
+{
+  UiTestApplication application;
+  InputEditor       editor = InputEditor::New();
+  editor.SetText(u8s(u8"가😀나"));
+  auto* editable = dynamic_cast<Dali::Accessibility::EditableText*>(Dali::Accessibility::Accessible::Get(editor));
+  DALI_TEST_CHECK(editable);
+
+  if constexpr(sizeof(std::size_t) > sizeof(Text::CharacterIndex))
+  {
+    // Narrowing before validation would turn these offsets into 0 and 1.
+    const std::size_t maxIndex = std::numeric_limits<Text::CharacterIndex>::max();
+    DALI_TEST_CHECK(!editable->InsertText(maxIndex + 1u, "x"));
+    DALI_TEST_CHECK(!editable->DeleteText(0u, maxIndex + 2u));
+    DALI_TEST_EQUALS(editor.GetText(), u8s(u8"가😀나"), TEST_LOCATION);
+  }
+
+  DALI_TEST_CHECK(!editable->InsertText(4u, "x"));
+  DALI_TEST_CHECK(editable->DeleteText(1u, 2u));
+  DALI_TEST_EQUALS(editor.GetText(), u8s(u8"가나"), TEST_LOCATION);
+  DALI_TEST_CHECK(editable->InsertText(2u, u8s(u8"😀")));
+  DALI_TEST_EQUALS(editor.GetText(), u8s(u8"가나😀"), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliAccessibilityInputFieldPasswordRoleInternalP(void)
 {
   UiTestApplication application;
@@ -362,6 +388,60 @@ int UtcDaliAccessibilityInputFieldPasswordRoleInternalP(void)
   field.SetPasswordMode(Text::PasswordMode::HIDE_ALL);
   DALI_TEST_EQUALS(accessible->GetRole(), Dali::Integration::Accessibility::Role::CHECK_BOX, TEST_LOCATION);
 
+  END_TEST;
+}
+
+int UtcDaliAccessibilityInputFieldPasswordRangesInternalP(void)
+{
+  UiTestApplication application;
+  InputField        field = InputField::New();
+  field.SetPasswordMaskCharacter(0x25CFu);
+  auto* text = dynamic_cast<Dali::Accessibility::Text*>(Dali::Accessibility::Accessible::Get(field));
+  DALI_TEST_CHECK(text);
+
+  for(auto mode : {Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    field.SetText(u8s(u8"가a😀나"));
+    DALI_TEST_EQUALS(text->GetCharacterCount(), 4u, TEST_LOCATION);
+    DALI_TEST_EQUALS(text->GetText(0u, 4u), u8s(u8"●●●●"), TEST_LOCATION);
+    DALI_TEST_EQUALS(text->GetText(1u, 3u), u8s(u8"●●"), TEST_LOCATION);
+    DALI_TEST_CHECK(text->GetText(1u, 1u).empty());
+    DALI_TEST_CHECK(text->GetText(3u, 1u).empty());
+    DALI_TEST_CHECK(text->GetText(0u, 5u).empty());
+    DALI_TEST_CHECK(text->GetText(0u, std::numeric_limits<std::size_t>::max()).empty());
+    DALI_TEST_CHECK(text->GetTextAtOffset(1u, Dali::Devel::Accessibility::TextBoundary::CHARACTER).content.empty());
+    DALI_TEST_CHECK(text->SetRangeOfSelection(0u, 1u, 3u));
+    DALI_TEST_EQUALS(text->GetRangeOfSelection(0u).content, u8s(u8"●●"), TEST_LOCATION);
+    field.SetPasswordMode(Text::PasswordMode::NONE);
+    DALI_TEST_EQUALS(text->GetText(1u, 3u), u8s(u8"a😀"), TEST_LOCATION);
+  }
+  END_TEST;
+}
+
+int UtcDaliAccessibilityInputFieldPasswordEditingInternalP(void)
+{
+  UiTestApplication application;
+  InputField        field    = InputField::New();
+  auto*             editable = dynamic_cast<Dali::Accessibility::EditableText*>(Dali::Accessibility::Accessible::Get(field));
+  DALI_TEST_CHECK(editable);
+
+  for(auto mode : {Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    DALI_TEST_CHECK(editable->InsertText(0u, u8s(u8"가나")));
+    DALI_TEST_CHECK(editable->InsertText(1u, u8s(u8"a😀")));
+    DALI_TEST_EQUALS(field.GetText(), u8s(u8"가a😀나"), TEST_LOCATION);
+    DALI_TEST_CHECK(!editable->InsertText(std::numeric_limits<std::size_t>::max(), "x"));
+    DALI_TEST_CHECK(!editable->DeleteText(1u, 1u));
+    DALI_TEST_CHECK(!editable->DeleteText(3u, 1u));
+    DALI_TEST_CHECK(!editable->DeleteText(0u, 5u));
+    DALI_TEST_EQUALS(field.GetText(), u8s(u8"가a😀나"), TEST_LOCATION);
+    DALI_TEST_CHECK(editable->DeleteText(1u, 3u));
+    DALI_TEST_EQUALS(field.GetText(), u8s(u8"가나"), TEST_LOCATION);
+    DALI_TEST_CHECK(editable->DeleteText(0u, 2u));
+    DALI_TEST_EQUALS(field.GetText(), "", TEST_LOCATION);
+  }
   END_TEST;
 }
 

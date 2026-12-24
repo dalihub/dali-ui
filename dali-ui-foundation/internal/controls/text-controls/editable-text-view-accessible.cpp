@@ -14,9 +14,15 @@
  * limitations under the License.
  */
 
-// INTERNAL INCLUDES
+// CLASS HEADER
 #include <dali-ui-foundation/internal/controls/text-controls/editable-text-view-accessible.h>
+
+// EXTERNAL INCLUDES
+#include <limits>
+
+// INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/focus-manager/keyinput-focus-manager.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 
 namespace DALI_NAMESPACE::Ui::Internal
 {
@@ -100,35 +106,28 @@ bool EditableTextViewAccessible::CutText(std::size_t startPosition, std::size_t 
 
 bool EditableTextViewAccessible::DeleteText(std::size_t startPosition, std::size_t endPosition)
 {
-  if(!GetTextController()->IsEditable())
+  auto controller = GetTextController();
+  if(!controller->IsEditable() || endPosition <= startPosition ||
+     endPosition > std::numeric_limits<Ui::Text::CharacterIndex>::max())
   {
     return false;
   }
 
-  auto        text      = GetWholeText();
-  std::size_t utf8Start = 0u;
-  std::size_t utf8End   = 0u;
-  if(!ConvertToUtf8Range(text, startPosition, endPosition, utf8Start, utf8End))
-  {
-    return false;
-  }
-  return SetTextContents(std::move(text.erase(utf8Start, utf8End - utf8Start)));
+  return controller->ReplaceTextRange(static_cast<Ui::Text::CharacterIndex>(startPosition),
+                                      static_cast<Ui::Text::CharacterIndex>(endPosition), {});
 }
 
-bool EditableTextViewAccessible::InsertText(std::size_t startPosition, std::string newText)
+bool EditableTextViewAccessible::InsertText(std::size_t startPosition, std::string text)
 {
-  if(!GetTextController()->IsEditable())
+  auto                     controller = GetTextController();
+  Ui::Text::ScopedTextWipe wipeInput(text, controller->RequiresSecureClear());
+  if(!controller->IsEditable() || startPosition > std::numeric_limits<Ui::Text::CharacterIndex>::max())
   {
     return false;
   }
 
-  auto        text       = GetWholeText();
-  std::size_t utf8Offset = 0u;
-  if(!ConvertToUtf8Offset(text, startPosition, utf8Offset))
-  {
-    return false;
-  }
-  return SetTextContents(std::move(text.insert(utf8Offset, newText)));
+  const auto index = static_cast<Ui::Text::CharacterIndex>(startPosition);
+  return controller->ReplaceTextRange(index, index, text);
 }
 
 bool EditableTextViewAccessible::SetTextContents(std::string newContents)

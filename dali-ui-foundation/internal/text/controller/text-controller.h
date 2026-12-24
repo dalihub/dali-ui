@@ -829,6 +829,16 @@ public: // Update.
   void SetText(const std::string& text);
 
   /**
+   * @brief Replaces the UTF-32 character range [startIndex, endIndex) with UTF-8 text.
+   *
+   * @param[in] startIndex The UTF-32 character index at which replacement begins.
+   * @param[in] endIndex The exclusive UTF-32 character index, equal to @p startIndex for insertion.
+   * @param[in] replacement The UTF-8 text to insert, empty for deletion.
+   * @return True if the edit was applied, false if the range or result size is invalid.
+   */
+  bool ReplaceTextRange(CharacterIndex startIndex, CharacterIndex endIndex, const std::string& replacement);
+
+  /**
    * @brief Replaces any text previously set with a StyledText source.
    *
    * StyledText is applied as plain text plus span attachments. The raw markup
