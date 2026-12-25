@@ -561,7 +561,7 @@ void Controller::PlaceholderHandler::ShowPlaceholderText(Controller::Impl& impl)
     // Reset model for showing placeholder.
     ModelPtr&        model        = impl.mModel;
     LogicalModelPtr& logicalModel = model->mLogicalModel;
-    logicalModel->mText.Clear();
+    impl.ClearTextBuffer();
     model->mVisualModel->SetTextColor(eventData->mPlaceholderTextColor);
 
     // Convert text into UTF-32

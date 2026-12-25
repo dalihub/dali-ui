@@ -48,6 +48,14 @@ struct ReplacementRenderState
    */
   void Clear(TextAbstraction::BidirectionalSupport& bidirectionalSupport);
 
+  /**
+   * @brief Clears the projected model and the replacement state for the current request.
+   *
+   * @param[in] bidirectionalSupport The service used to release bidirectional text data.
+   * @param[in] secure If true, wipes text owned by the projection and processing model before releasing them.
+   */
+  void Clear(TextAbstraction::BidirectionalSupport& bidirectionalSupport, bool secure);
+
   ModelPtr                     processingModel;
   ReplacementProjection        projection;
   FinalElisionResult           finalElision;

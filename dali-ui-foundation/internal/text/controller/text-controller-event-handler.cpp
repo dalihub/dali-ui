@@ -27,6 +27,7 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-placeholder-handler.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-text-updater.h>
 #include <dali-ui-foundation/internal/text/cursor-helper-functions.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 
 using Dali::Integration::ToStdString;
 
@@ -127,7 +128,7 @@ void Controller::EventHandler::KeyboardFocusLostEvent(Controller& controller)
 bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyEvent& keyEvent)
 {
   DALI_ASSERT_DEBUG(controller.mImpl->mEventData && "Unexpected KeyEvent");
-  DALI_LOG_RELEASE_INFO("EventHandler KeyEvent: [%d] [%s]\n", keyEvent.GetKeyCode(), keyEvent.GetKeyString().CStr());
+  DALI_LOG_RELEASE_INFO("EventHandler KeyEvent state: [%d]\n", static_cast<int>(keyEvent.GetState()));
 
   bool textChanged    = false;
   bool relayoutNeeded = false;
@@ -135,12 +136,13 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
 
   if((NULL != controller.mImpl->mEventData) && (keyEvent.GetState() == KeyEvent::DOWN))
   {
-    int                keyCode   = keyEvent.GetKeyCode();
-    const std::string& keyString = ToStdString(keyEvent.GetKeyString());
-    const std::string  keyName   = ToStdString(keyEvent.GetKeyName());
+    int            keyCode   = keyEvent.GetKeyCode();
+    std::string    keyString = ToStdString(keyEvent.GetKeyString());
+    ScopedTextWipe wipeKey(keyString, controller.RequiresSecureClear());
+    const auto     keyName = Dali::Integration::ToStdStringView(keyEvent.GetKeyName());
     // Key will produce same logical-key value when ctrl
     // is down, regardless of language layout
-    const std::string logicalKey = ToStdString(keyEvent.GetLogicalKey());
+    const auto logicalKey = Dali::Integration::ToStdStringView(keyEvent.GetLogicalKey());
 
     const bool isNullKey = (0 == keyCode) && (keyString.empty());
 
@@ -297,20 +299,18 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
     }
     else
     {
-      DALI_LOG_INFO(gLogFilter, Debug::Verbose, "Controller::KeyEvent %p keyString %s\n", &controller,
-                    keyString.c_str());
       if(!isEditable)
       {
         return false;
       }
 
-      std::string refinedKey = keyString;
-      if(controller.mImpl->mInputFilterProcessor != nullptr && !refinedKey.empty())
+      bool insertKey = !keyString.empty();
+      if(controller.mImpl->mInputFilterProcessor != nullptr && insertKey)
       {
         const bool allowed = controller.mImpl->mInputFilterProcessor->IsAllowed(keyString);
         if(!allowed)
         {
-          refinedKey = "";
+          insertKey = false;
           if(controller.mImpl->mEditableControlInterface != nullptr)
           {
             controller.mImpl->mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::NOT_ALLOWED);
@@ -320,7 +320,7 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
         const bool denied = controller.mImpl->mInputFilterProcessor->IsDenied(keyString);
         if(denied)
         {
-          refinedKey = "";
+          insertKey = false;
           if(controller.mImpl->mEditableControlInterface != nullptr)
           {
             controller.mImpl->mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::DENIED);
@@ -328,12 +328,12 @@ bool Controller::EventHandler::KeyEvent(Controller& controller, const Dali::KeyE
         }
       }
 
-      if(!refinedKey.empty())
+      if(insertKey)
       {
         // InputMethodContext is no longer handling key-events
         controller.mImpl->ClearPreEditFlag();
 
-        TextUpdater::InsertText(controller, refinedKey, COMMIT);
+        TextUpdater::InsertText(controller, keyString, COMMIT);
 
         textChanged = true;
 
@@ -842,8 +842,7 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   Controller& controller, InputMethodContext& inputMethodContext,
   const Dali::Integration::InputMethodContext::EventData& inputMethodContextEvent)
 {
-  DALI_LOG_RELEASE_INFO("EventHandler eventName: [%d] predictveString: [%s]\n", inputMethodContextEvent.eventName,
-                        inputMethodContextEvent.predictiveString.CStr());
+  DALI_LOG_RELEASE_INFO("EventHandler eventName: [%d]\n", static_cast<int>(inputMethodContextEvent.eventName));
 
   // Whether the text needs to be relaid-out.
   bool requestRelayout = false;
@@ -855,15 +854,12 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   switch(inputMethodContextEvent.eventName)
   {
     case Dali::Integration::InputMethodContext::COMMIT:
-    {
-      TextUpdater::InsertText(controller, std::string(inputMethodContextEvent.predictiveString.CStr()), Text::Controller::COMMIT);
-      requestRelayout = true;
-      retrieveCursor  = true;
-      break;
-    }
     case Dali::Integration::InputMethodContext::PRE_EDIT:
     {
-      TextUpdater::InsertText(controller, std::string(inputMethodContextEvent.predictiveString.CStr()), Text::Controller::PRE_EDIT);
+      std::string    input(inputMethodContextEvent.predictiveString.CStr());
+      ScopedTextWipe wipeInput(input, controller.RequiresSecureClear());
+      const auto     type = inputMethodContextEvent.eventName == Dali::Integration::InputMethodContext::COMMIT ? Controller::COMMIT : Controller::PRE_EDIT;
+      TextUpdater::InsertText(controller, input, type);
       requestRelayout = true;
       retrieveCursor  = true;
       break;
@@ -934,6 +930,7 @@ Dali::Integration::InputMethodContext::CallbackData Controller::EventHandler::On
   }
 
   std::string    text;
+  ScopedTextWipe wipeText(text, controller.RequiresSecureClear());
   CharacterIndex cursorPosition = 0u;
 
   if(retrieveCursor)

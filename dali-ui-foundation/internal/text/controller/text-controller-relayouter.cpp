@@ -197,7 +197,7 @@ void UpdateReplacementRenderState(Controller::Impl& impl, const Size& contentSiz
   impl.mView.SetVisualModel(impl.mModel->mVisualModel);
   impl.mView.SetLogicalModel(impl.mModel->mLogicalModel);
   impl.mView.SetFinalElisionResult(nullptr);
-  result.Clear(bidirectionalSupport);
+  result.Clear(bidirectionalSupport, impl.RequiresSecureClear());
   result.attempted        = true;
   result.sourceRevision   = source.sourceRevision;
   result.layoutGeneration = impl.NextReplacementLayoutGeneration();
@@ -1253,11 +1253,7 @@ bool Controller::Relayouter::DoRelayout(Controller::Impl& impl, const Size& size
        requestedNumberOfCharacters > charactersToGlyph.Count() ||
        (lastIndex > charactersToGlyph.Count() && charactersToGlyph.Count() > 0u))
     {
-      std::string currentText;
-      impl.GetText(currentText);
-
       DALI_LOG_ERROR("Controller::DoRelayout: Attempting to access invalid buffer\n");
-      DALI_LOG_ERROR("Current text is: %s\n", currentText.c_str());
       DALI_LOG_ERROR(
         "startIndex: %u, lastIndex: %u, requestedNumberOfCharacters: %u, charactersToGlyph.Count = %lu, "
         "glyphsPerCharacter.Count = %lu\n",
@@ -1433,11 +1429,9 @@ bool Controller::Relayouter::DoRelayout(Controller::Impl& impl, const Size& size
     UpdateReplacementRenderState(impl, size, maximumNumberOfLines, maximumNumberOfLinesExceeded);
   }
 #if defined(DEBUG_ENABLED)
-  std::string currentText;
-  impl.GetText(currentText);
   DALI_LOG_INFO(gLogFilter, Debug::Concise,
-                "Controller::Relayouter::DoRelayout [%p] mImpl->mIsTextDirectionRTL[%s] [%s]\n", &impl,
-                (impl.mIsTextDirectionRTL) ? "true" : "false", currentText.c_str());
+                "Controller::Relayouter::DoRelayout [%p] mImpl->mIsTextDirectionRTL[%s]\n", &impl,
+                (impl.mIsTextDirectionRTL) ? "true" : "false");
 #endif
   DALI_LOG_INFO(gLogFilter, Debug::Verbose, "<--Controller::Relayouter::DoRelayout, view updated %s\n",
                 (viewUpdated ? "true" : "false"));

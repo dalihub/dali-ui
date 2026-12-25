@@ -25,12 +25,14 @@
 #include <dali/integration-api/string-utils.h>
 #include <memory.h>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <regex>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/text/text-editable-control-interface.h>
 #include <dali-ui-foundation/internal/controls/text-controls/common-text-utils.h>
+#include <dali-ui-foundation/internal/text/character-set-conversion.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-background-actor.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-event-handler.h>
 #include <dali-ui-foundation/internal/text/controller/text-controller-impl.h>
@@ -43,6 +45,7 @@
 #include <dali-ui-foundation/internal/text/marquee/marquee-start-geometry.h>
 #include <dali-ui-foundation/internal/text/multi-language-support.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-geometry.h>
 #include <dali-ui-foundation/internal/text/text-locale.h>
 #include <dali/devel-api/text-abstraction/shaping.h>
@@ -903,6 +906,42 @@ void Controller::SetText(const std::string& text)
   TextUpdater::SetText(*this, text);
 }
 
+bool Controller::ReplaceTextRange(CharacterIndex startIndex, CharacterIndex endIndex, const std::string& replacement)
+{
+  const auto count = GetNumberOfCharacters();
+  if(startIndex > endIndex || endIndex > count)
+  {
+    return false;
+  }
+
+  // Encode only the retained characters into a single, fixed-size buffer.
+  const auto*  characters    = mImpl->mModel->mLogicalModel->mText.Begin();
+  const Length prefixCount   = startIndex;
+  const Length suffixCount   = count - endIndex;
+  const auto   prefixBytes   = prefixCount ? GetNumberOfUtf8Bytes(characters, prefixCount) : 0u;
+  const auto   suffixBytes   = suffixCount ? GetNumberOfUtf8Bytes(characters + endIndex, suffixCount) : 0u;
+  const auto   retainedBytes = static_cast<std::uint64_t>(prefixBytes) + suffixBytes;
+  if(retainedBytes > std::numeric_limits<Length>::max() || replacement.size() > std::numeric_limits<Length>::max() - retainedBytes)
+  {
+    return false;
+  }
+
+  std::string    updated(retainedBytes + replacement.size(), '\0');
+  ScopedTextWipe wipeUpdated(updated, RequiresSecureClear());
+  auto*          output = reinterpret_cast<uint8_t*>(updated.data());
+  if(prefixCount)
+  {
+    Utf32ToUtf8(characters, prefixCount, output);
+  }
+  replacement.copy(updated.data() + prefixBytes, replacement.size());
+  if(suffixCount)
+  {
+    Utf32ToUtf8(characters + endIndex, suffixCount, output + prefixBytes + replacement.size());
+  }
+  SetText(updated);
+  return true;
+}
+
 void Controller::SetStyledText(const StyledText& styledText)
 {
   TextUpdater::SetStyledText(*this, styledText);
@@ -970,14 +1009,41 @@ std::pair<int, int> Controller::GetSelectionIndexes() const
   return mImpl->GetSelectionIndexes();
 }
 
+namespace
+{
+/**
+ * @brief Checks whether a copy or cut command is allowed and logs denied commands.
+ *
+ * @param[in] mode The current password display mode.
+ * @param[in] command The copy or cut command to identify in the log.
+ * @return true for PasswordMode::NONE, false for either password mode.
+ */
+bool CanWriteToClipboard(PasswordMode mode, InputCommandType command)
+{
+  if(mode == PasswordMode::NONE)
+  {
+    return true;
+  }
+
+  DALI_LOG_RELEASE_INFO("Clipboard %s denied in password mode\n", command == InputCommandType::CUT ? "cut" : "copy");
+  return false;
+}
+} // unnamed namespace
+
 void Controller::CopyStringToClipboard(const std::string& source)
 {
-  mImpl->CopyStringToClipboard(source);
+  if(CanWriteToClipboard(GetPasswordMode(), InputCommandType::COPY))
+  {
+    mImpl->CopyStringToClipboard(source);
+  }
 }
 
 void Controller::SendSelectionToClipboard(bool deleteAfterSending)
 {
-  mImpl->SendSelectionToClipboard(deleteAfterSending);
+  if(CanWriteToClipboard(GetPasswordMode(), deleteAfterSending ? InputCommandType::CUT : InputCommandType::COPY))
+  {
+    mImpl->SendSelectionToClipboard(deleteAfterSending);
+  }
 }
 
 float Controller::GetDefaultFontLineHeight()
@@ -2160,6 +2226,7 @@ void Controller::SetPasswordMode(PasswordMode mode)
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
   if(mImpl->mHiddenInput->GetPasswordMode() != mode)
   {
+    mImpl->PreservePasswordTextProtection();
     mImpl->mHiddenInput->SetPasswordMode(mode);
     if(mImpl->mEventData)
     {
@@ -2175,6 +2242,11 @@ void Controller::SetPasswordMode(PasswordMode mode)
 PasswordMode Controller::GetPasswordMode() const
 {
   return mImpl->mHiddenInput ? mImpl->mHiddenInput->GetPasswordMode() : PasswordMode::NONE;
+}
+
+bool Controller::RequiresSecureClear() const
+{
+  return mImpl->RequiresSecureClear();
 }
 
 void Controller::SetPasswordMaskCharacter(uint32_t character)
@@ -2218,6 +2290,7 @@ int Controller::GetPasswordRevealDuration() const
 void Controller::ClearHiddenText()
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->ClearHiddenText();
 }
 
@@ -2230,12 +2303,14 @@ void Controller::HideAllText()
 void Controller::HideFirstCharacters(uint32_t count)
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->HideFirstCharacters(count);
 }
 
 void Controller::ShowFirstCharacters(uint32_t count)
 {
   EnsureCreated<HiddenText, Controller*>(mImpl->mHiddenInput, this);
+  mImpl->PreservePasswordTextProtection();
   mImpl->mHiddenInput->ShowFirstCharacters(count);
 }
 
@@ -2883,12 +2958,14 @@ std::string Controller::GetSelectedText() const
 
 std::string Controller::CopyText()
 {
-  return mImpl->CopyText();
+  // Check before the implementation converts the selection to UTF-8.
+  return CanWriteToClipboard(GetPasswordMode(), InputCommandType::COPY) ? mImpl->CopyText() : std::string{};
 }
 
 std::string Controller::CutText()
 {
-  return mImpl->CutText();
+  // Reject the entire cut so the selection stays intact.
+  return CanWriteToClipboard(GetPasswordMode(), InputCommandType::CUT) ? mImpl->CutText() : std::string{};
 }
 
 void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, const char* data)
@@ -2907,7 +2984,9 @@ void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, cons
   if(!strncmp(mimeType, MIME_TYPE_TEXT_PLAIN,
               strlen(MIME_TYPE_TEXT_PLAIN) + 1 /* Compare include null-terminated char */))
   {
-    EventHandler::PasteClipboardItemEvent(*this, data);
+    std::string    text(data);
+    ScopedTextWipe wipeText(text, RequiresSecureClear());
+    EventHandler::PasteClipboardItemEvent(*this, text);
   }
   else if(!strncmp(mimeType, MIME_TYPE_HTML, strlen(MIME_TYPE_HTML) + 1 /* Compare include null-terminated char */))
   {
@@ -2915,10 +2994,18 @@ void Controller::PasteClipboardItemEvent(uint32_t id, const char* mimeType, cons
     // This is temporary code, as text controls do not support html type data.
     // Simply remove the tags inside the angle brackets.
     // Once multiple types and data can be stored in the clipboard, this code should be removed.
-    std::regex  reg("<[^>]*>");
-    std::string result = regex_replace(data, reg, "");
-
-    EventHandler::PasteClipboardItemEvent(*this, result.c_str());
+    const std::regex reg("<[^>]*>");
+    const bool       secure = RequiresSecureClear();
+    const auto       length = strlen(data);
+    std::string      result;
+    ScopedTextWipe   wipeResult(result, secure);
+    if(secure)
+    {
+      // Removing tags cannot produce more bytes than the original HTML.
+      result.reserve(length);
+    }
+    std::regex_replace(std::back_inserter(result), data, data + length, reg, "");
+    EventHandler::PasteClipboardItemEvent(*this, result);
   }
 }
 

@@ -24,11 +24,6 @@
 #include <string>
 #endif
 
-// INTERNAL INCLUDES
-#ifdef DEBUG_ENABLED
-#include <dali-ui-foundation/internal/text/character-set-conversion.h>
-#endif
-
 namespace
 {
 #if defined(DEBUG_ENABLED)
@@ -86,9 +81,6 @@ void SetLineBreakInfo(TextAbstraction::Segmentation& segmentation, const Vector<
 #ifdef DEBUG_ENABLED
   if(gLogFilter->IsEnabledFor(Debug::Verbose))
   {
-    std::string utf8;
-    Utf32ToUtf8(text.Begin(), numberOfCharacters, utf8);
-
     std::string info;
     info.reserve(numberOfCharacters);
     for(unsigned int i = 0; i < lineBreakInfo.Count(); ++i)
@@ -96,7 +88,6 @@ void SetLineBreakInfo(TextAbstraction::Segmentation& segmentation, const Vector<
       info.push_back(static_cast<char>('0' + lineBreakInfo[i]));
     }
 
-    DALI_LOG_INFO(gLogFilter, Debug::Verbose, "SetLineBreakInfo Characters: %s\n", utf8.c_str());
     DALI_LOG_INFO(gLogFilter, Debug::Verbose, "SetLineBreakInfo Break info: %s\n", info.c_str());
   }
 #endif
@@ -145,9 +136,6 @@ void SetWordBreakInfo(TextAbstraction::Segmentation& segmentation, const Vector<
 #ifdef DEBUG_ENABLED
   if(gLogFilter->IsEnabledFor(Debug::Verbose))
   {
-    std::string utf8;
-    Utf32ToUtf8(text.Begin(), totalNumberOfCharacters, utf8);
-
     std::string info;
     info.reserve(totalNumberOfCharacters);
     for(unsigned int i = 0; i < wordBreakInfo.Count(); ++i)
@@ -155,7 +143,6 @@ void SetWordBreakInfo(TextAbstraction::Segmentation& segmentation, const Vector<
       info.push_back(static_cast<char>('0' + wordBreakInfo[i]));
     }
 
-    DALI_LOG_INFO(gLogFilter, Debug::Verbose, "SetWordBreakInfo Characters: %s\n", utf8.c_str());
     DALI_LOG_INFO(gLogFilter, Debug::Verbose, "SetWordBreakInfo Break info: %s\n", info.c_str());
   }
 #endif

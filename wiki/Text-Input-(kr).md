@@ -288,6 +288,9 @@ field.SetInputFilter(Text::InputFilter::None());
 | `PasswordMode::HIDE_ALL` | 모든 문자를 mask character로 표시 |
 | `PasswordMode::REVEAL_LAST_CHARACTER` | 마지막 입력 문자를 일정 시간 표시 후 mask 처리 |
 
+두 비밀번호 모드에서 복사와 잘라내기를 시도해도 클립보드, 입력 내용, 선택 범위가 유지됩니다.
+편집 가능한 입력란에는 붙여넣을 수 있습니다. `NONE`으로 돌아가면 복사와 잘라내기를 다시 사용할 수 있습니다.
+
 ~~~cpp
 InputField password = InputField::New();
 password.SetPasswordMode(Text::PasswordMode::REVEAL_LAST_CHARACTER);

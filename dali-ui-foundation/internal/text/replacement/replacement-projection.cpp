@@ -21,6 +21,8 @@
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/text/replacement/replacement-projection.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
+
 namespace DALI_NAMESPACE::Ui::Text
 {
 namespace
@@ -267,6 +269,11 @@ const Vector<Character>& ReplacementProjection::GetLogicalText() const
 const Vector<Character>& ReplacementProjection::GetProcessingText() const
 {
   return mProcessingText.Empty() ? *mLogicalText : mProcessingText;
+}
+
+void ReplacementProjection::WipeProcessingText()
+{
+  WipeCharacters(mProcessingText);
 }
 
 const Vector<ProjectedReplacementRun>& ReplacementProjection::GetReplacementRuns() const

@@ -43,6 +43,7 @@
 #include <dali-ui-foundation/internal/text/glyph-metrics-helper.h>
 #include <dali-ui-foundation/internal/text/line-helper-functions.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-enumerations-impl.h>
 #include <dali-ui-foundation/internal/text/text-run-container.h>
 #include <dali-ui-foundation/internal/text/text-selection-handle-controller.h>
@@ -1293,11 +1294,15 @@ void Controller::Impl::UpdateAfterFontChange(const std::string& newDefaultFont)
 
 void Controller::Impl::RetrieveSelection(std::string& selectedText, bool deleteAfterRetrieval)
 {
+  selectedText.clear();
+  ProcessSelection(&selectedText, deleteAfterRetrieval);
+}
+
+bool Controller::Impl::ProcessSelection(std::string* selectedText, bool deleteAfterRetrieval)
+{
   if(mEventData->mLeftSelectionPosition == mEventData->mRightSelectionPosition)
   {
-    // Nothing to select if handles are in the same place.
-    selectedText.clear();
-    return;
+    return false;
   }
 
   NormalizeReplacementSelection(mEventData->mLeftSelectionPosition, mEventData->mRightSelectionPosition);
@@ -1314,12 +1319,14 @@ void Controller::Impl::RetrieveSelection(std::string& selectedText, bool deleteA
   const Length       numberOfCharacters = static_cast<Dali::Ui::Text::Length>(utf32Characters.Count());
 
   // Validate the start and end selection points
-  if((startOfSelectedText + lengthOfSelectedText) <= numberOfCharacters)
+  if(lengthOfSelectedText > 0u && startOfSelectedText < numberOfCharacters && lengthOfSelectedText <= numberOfCharacters - startOfSelectedText)
   {
-    // Get text as a UTF8 string
-    Utf32ToUtf8(&utf32Characters[startOfSelectedText], lengthOfSelectedText, selectedText);
+    if(selectedText)
+    {
+      Utf32ToUtf8(&utf32Characters[startOfSelectedText], lengthOfSelectedText, *selectedText);
+    }
 
-    if(deleteAfterRetrieval) // Only delete text if copied successfully
+    if(deleteAfterRetrieval)
     {
       // Keep a copy of the current input style.
       Ui::Integration::Text::InputStyle currentInputStyle;
@@ -1356,9 +1363,7 @@ void Controller::Impl::RetrieveSelection(std::string& selectedText, bool deleteA
       }
 
       // Delete text between handles
-      Vector<Character>::Iterator first = utf32Characters.Begin() + startOfSelectedText;
-      Vector<Character>::Iterator last  = first + lengthOfSelectedText;
-      utf32Characters.Erase(first, last);
+      EraseText(startOfSelectedText, lengthOfSelectedText);
 
       // Will show the cursor at the first character of the selection.
       mEventData->mPrimaryCursorPosition =
@@ -1372,7 +1377,9 @@ void Controller::Impl::RetrieveSelection(std::string& selectedText, bool deleteA
     }
 
     mEventData->mDecoratorUpdated = true;
+    return true;
   }
+  return false;
 }
 
 void Controller::Impl::SetSelection(int start, int end)
@@ -1439,7 +1446,8 @@ bool Controller::Impl::IsClipboardEmpty()
 
 void Controller::Impl::SendSelectionToClipboard(bool deleteAfterSending)
 {
-  std::string selectedText;
+  std::string    selectedText;
+  ScopedTextWipe wipeSelection(selectedText, RequiresSecureClear());
   RetrieveSelection(selectedText, deleteAfterSending);
   CopyStringToClipboard(selectedText);
   ChangeState(EventData::EDITING);
@@ -2240,14 +2248,12 @@ Ui::TextAnchor Controller::Impl::CreateAnchorActor(Anchor anchor)
   actor.SetProperty(Actor::Property::SIZE, Vector2(rect.width, rect.height));
 
   std::string anchorText;
-  std::string anchorHref               = anchor.href ? anchor.href : "";
-  Length      numberOfAnchorCharacters = anchor.endIndex - anchor.startIndex;
-  if(numberOfAnchorCharacters > 0u && mModel->mLogicalModel->mText.Size() >= numberOfAnchorCharacters)
+  std::string anchorHref = anchor.href ? anchor.href : "";
+  // An actor name can outlive this conversion. Do not create a password-derived name.
+  if(!RequiresSecureClear() && anchor.startIndex < anchor.endIndex && anchor.endIndex <= mModel->mLogicalModel->mText.Count())
   {
-    Utf32ToUtf8(mModel->mLogicalModel->mText.Begin() + anchor.startIndex, numberOfAnchorCharacters, anchorText);
+    Utf32ToUtf8(mModel->mLogicalModel->mText.Begin() + anchor.startIndex, anchor.endIndex - anchor.startIndex, anchorText);
   }
-  DALI_LOG_INFO(gLogFilter, Debug::General, "CreateAnchorActor NAME:%s, URI:%s\n", anchorText.c_str(),
-                anchorHref.c_str());
 
   actor.SetProperty(Actor::Property::NAME, ToPropertyValue(anchorText));
   actor.SetProperty(Ui::TextAnchor::Property::URI, ToPropertyValue(anchorHref));

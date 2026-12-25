@@ -218,6 +218,10 @@ public: // Setters for chaining
   /**
    * @brief Gets the text.
    *
+   * @note This method returns the original, unmasked text even when
+   * password mode is enabled. The caller is responsible for handling
+   * sensitive information securely and minimizing its lifetime.
+   *
    * @SINCE_3_0.0
    * @return The text currently set on the inputField in UTF-8 format.
    */
@@ -785,6 +789,9 @@ public: // Setters for chaining
    * - PasswordMode::HIDE_ALL: All input characters are displayed using the password mask character.
    * - PasswordMode::REVEAL_LAST_CHARACTER: The last entered character is briefly displayed
    *   for the password reveal duration, then replaced with the password mask character.
+   *
+   * In both masked modes, copy and cut leave the clipboard and selection unchanged.
+   * Users can still select text and paste into an editable field.
    *
    * @SINCE_3_0.0
    * @param[in] mode The password display mode.

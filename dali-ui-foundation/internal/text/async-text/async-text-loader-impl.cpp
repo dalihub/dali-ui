@@ -434,7 +434,8 @@ void AsyncTextLoader::Initialize()
 
 void AsyncTextLoader::ClearTextModelData()
 {
-  mTextModel->mLogicalModel->mText.Clear();
+  // Async layout uses a separate, non-editable model with no password input.
+  mTextModel->mLogicalModel->SecureClear(false);
   mTextModel->mLogicalModel->mScriptRuns.Clear();
   mTextModel->mLogicalModel->mFontRuns.Clear();
   mTextModel->mLogicalModel->mColorRuns.Clear();

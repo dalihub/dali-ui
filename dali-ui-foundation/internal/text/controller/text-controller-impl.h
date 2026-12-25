@@ -504,7 +504,8 @@ public:
     mEmbossEnabled(false),
     mTextCutout(false),
     mIsCursorInsetEnabled(false),
-    mIsAsyncRendering(false)
+    mIsAsyncRendering(false),
+    mPasswordTextPendingClear(false)
   {
     mModel = Model::New();
 
@@ -532,7 +533,11 @@ public:
       mView.SetVisualModel(mModel->mVisualModel);
       mView.SetLogicalModel(mModel->mLogicalModel);
       TextAbstraction::BidirectionalSupport bidirectionalSupport = TextAbstraction::BidirectionalSupport::Get();
-      mReplacementData->renderState.Clear(bidirectionalSupport);
+      mReplacementData->renderState.Clear(bidirectionalSupport, RequiresSecureClear());
+    }
+    if(RequiresSecureClear())
+    {
+      ClearTextBuffer();
     }
     delete mHiddenInput;
     delete mFontDefaults;
@@ -606,7 +611,7 @@ public:
     if(mReplacementData && mReplacementData->renderState.attempted)
     {
       TextAbstraction::BidirectionalSupport bidirectionalSupport = TextAbstraction::BidirectionalSupport::Get();
-      mReplacementData->renderState.Clear(bidirectionalSupport);
+      mReplacementData->renderState.Clear(bidirectionalSupport, RequiresSecureClear());
     }
     if(mReplacementData)
     {
@@ -913,6 +918,52 @@ public:
   }
 
   /**
+   * @brief Checks the current password mode and any pending cleanup from a previous mode.
+   *
+   * @return true if password mode is active or previously masked text remains, false otherwise.
+   */
+  bool RequiresSecureClear() const
+  {
+    return mPasswordTextPendingClear || (mHiddenInput && mHiddenInput->GetPasswordMode() != PasswordMode::NONE);
+  }
+
+  /**
+   * @brief Records whether the current text still needs wiping before changing the masking mode.
+   *
+   * Empty fields and placeholder text do not carry this requirement into the next mode.
+   */
+  void PreservePasswordTextProtection()
+  {
+    mPasswordTextPendingClear = RequiresSecureClear() && IsShowingRealText();
+  }
+
+  /**
+   * @brief Clears the logical text and resets the pending password cleanup flag.
+   *
+   * Protected buffers are overwritten and released. Other buffers retain their capacity.
+   */
+  void ClearTextBuffer()
+  {
+    mModel->mLogicalModel->SecureClear(RequiresSecureClear());
+    mPasswordTextPendingClear = false;
+  }
+
+  /**
+   * @brief Erases a logical text range and clears pending protection when the buffer becomes empty.
+   *
+   * @param[in] start The zero-based index of the first UTF-32 character to erase.
+   * @param[in] length The number of UTF-32 characters to erase.
+   */
+  void EraseText(CharacterIndex start, Length length)
+  {
+    mModel->mLogicalModel->EraseText(start, length, RequiresSecureClear());
+    if(mModel->mLogicalModel->mText.Empty())
+    {
+      mPasswordTextPendingClear = false;
+    }
+  }
+
+  /**
    * @brief Called when placeholder-text is hidden
    */
   void PlaceholderCleared()
@@ -1209,6 +1260,15 @@ public:
    * @param[in] deleteAfterRetrieval Whether the text should be deleted after retrieval.
    */
   void RetrieveSelection(std::string& selectedText, bool deleteAfterRetrieval);
+
+  /**
+   * @brief Processes the current selection and updates the cursor position.
+   *
+   * @param[out] selectedText Receives the selected UTF-8 text. Pass nullptr to skip conversion.
+   * @param[in] deleteAfterRetrieval If true, removes the selection after any requested conversion.
+   * @return true if a valid non-empty selection was processed, false otherwise.
+   */
+  bool ProcessSelection(std::string* selectedText, bool deleteAfterRetrieval);
 
   void SetSelection(int start, int end);
 
@@ -1692,6 +1752,7 @@ public:
   bool               mTextCutout : 1;                  ///< Whether the text cutout enabled.
   bool               mIsCursorInsetEnabled : 1;        ///< Whether the cursor inset is enabled.
   bool               mIsAsyncRendering : 1;            ///< whether asynchronous text rendering is enabled.
+  bool               mPasswordTextPendingClear : 1;    ///< A previous password mode still owns part of this text.
 
 private:
   friend ControllerImplEventHandler;

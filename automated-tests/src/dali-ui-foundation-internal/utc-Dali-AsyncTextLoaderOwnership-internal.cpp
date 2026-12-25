@@ -169,6 +169,23 @@ int UtcDaliAsyncTextLocalePendingCustomFontP(void)
   END_TEST;
 }
 
+int UtcDaliAsyncTextLoaderClearRetainsCapacityP(void)
+{
+  UiTestApplication application;
+  auto              loader = UiText::AsyncTextLoader::New();
+  auto&             state  = UiText::GetImplementation(loader);
+  auto&             text   = state.mTextModel->mLogicalModel->mText;
+  text.Reserve(32u);
+  text.PushBack('a');
+  const auto capacity = text.Capacity();
+  state.ClearTextModelData();
+  DALI_TEST_CHECK(text.Empty());
+  DALI_TEST_EQUALS(text.Capacity(), capacity, TEST_LOCATION);
+  text.PushBack('b');
+  DALI_TEST_EQUALS(text[0u], static_cast<UiText::Character>('b'), TEST_LOCATION);
+  END_TEST;
+}
+
 int UtcDaliAsyncTextShapingFailureRecoveryP(void)
 {
   UiTestApplication           application;

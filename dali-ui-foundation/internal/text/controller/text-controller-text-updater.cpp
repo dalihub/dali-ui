@@ -30,6 +30,7 @@
 #include <dali-ui-foundation/internal/text/controller/text-controller-text-updater.h>
 #include <dali-ui-foundation/internal/text/emoji-helper.h>
 #include <dali-ui-foundation/internal/text/styled-text/styled-text-applier.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 
 namespace
 {
@@ -224,8 +225,6 @@ void Controller::TextUpdater::SetStyledText(Controller& controller, const Styled
   ModelPtr&        model        = impl.mModel;
   LogicalModelPtr& logicalModel = model->mLogicalModel;
 
-  const std::string styledPlainText = styledText ? std::string(styledText.GetText().CStr()) : std::string();
-
   ReplacementSourceSnapshot replacementSource =
     Dali::Ui::Internal::Text::StyledTextApplier::BuildReplacementSourceSnapshot(styledText,
                                                                                 0u);
@@ -235,7 +234,7 @@ void Controller::TextUpdater::SetStyledText(Controller& controller, const Styled
     impl.GetOrCreateReplacementSourceSnapshot() = std::move(replacementSource);
   }
 
-  if(styledText && !styledPlainText.empty())
+  if(!styledText.IsEmpty())
   {
     model->mVisualModel->SetTextColor(impl.mTextColor);
 
@@ -328,9 +327,9 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
   unsigned int oldCursorPos     = eventData->mPrimaryCursorPosition;
 
   DALI_LOG_INFO(gLogFilter, Debug::Verbose,
-                "Controller::InsertText %p %s (%s) mPrimaryCursorPosition %d mPreEditFlag %d mPreEditStartPosition %d "
+                "Controller::InsertText %p (%s) mPrimaryCursorPosition %d mPreEditFlag %d mPreEditStartPosition %d "
                 "mPreEditLength %d\n",
-                &controller, text.c_str(), (COMMIT == type ? "COMMIT" : "PRE_EDIT"), eventData->mPrimaryCursorPosition,
+                &controller, (COMMIT == type ? "COMMIT" : "PRE_EDIT"), eventData->mPrimaryCursorPosition,
                 eventData->mPreEditFlag, eventData->mPreEditStartPosition, eventData->mPreEditLength);
 
   ModelPtr&        model        = impl.mModel;
@@ -338,6 +337,9 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
 
   // TODO: At the moment the underline runs are only for pre-edit.
   model->mVisualModel->mUnderlineRuns.Clear();
+
+  // Replacing a selection can clear the pending password protection flag.
+  const bool secure = impl.RequiresSecureClear();
 
   // Remove the previous InputMethodContext pre-edit.
   if(eventData->mPreEditFlag && (0u != eventData->mPreEditLength))
@@ -356,21 +358,26 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
   }
 
   Vector<Character> utf32Characters;
+  ScopedTextWipe    wipeCharacters(utf32Characters, secure);
   Length            characterCount = 0u;
 
-  std::string redefinedText = text;
-  if(!redefinedText.empty())
+  if(!text.empty())
   {
-    if(impl.mInputFilterProcessor != nullptr)
+    // Only the filter needs a mutable copy. Release it after conversion.
+    std::string    filteredText;
+    ScopedTextWipe wipeFilteredText(filteredText, secure);
+    const bool     applyFilter = impl.mInputFilterProcessor != nullptr;
+    if(applyFilter)
     {
-      const bool filteredByAllow = impl.mInputFilterProcessor->ApplyAllowPattern(redefinedText);
+      filteredText               = text;
+      const bool filteredByAllow = impl.mInputFilterProcessor->ApplyAllowPattern(filteredText, secure);
       if(filteredByAllow && impl.mEditableControlInterface != nullptr)
       {
         // Signal emits when the string to be inserted is filtered by the allow pattern.
         impl.mEditableControlInterface->InputRejected(Text::InputFilter::RejectReason::NOT_ALLOWED);
       }
 
-      const bool filteredByDeny = impl.mInputFilterProcessor->ApplyDenyPattern(redefinedText);
+      const bool filteredByDeny = impl.mInputFilterProcessor->ApplyDenyPattern(filteredText, secure);
 
       if(filteredByDeny && impl.mEditableControlInterface != nullptr)
       {
@@ -379,7 +386,9 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
       }
     }
 
-    //  Convert text into UTF-32
+    const std::string& redefinedText = applyFilter ? filteredText : text;
+    // Keep the entire conversion buffer visible to wipeCharacters. Only the
+    // first characterCount elements are text, even for multibyte input.
     utf32Characters.Resize(redefinedText.size());
 
     // This is a bit horrible but std::string returns a (signed) char*
@@ -388,14 +397,12 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     // Transform a text array encoded in utf8 into an array encoded in utf32.
     // It returns the actual number of characters.
     characterCount = Utf8ToUtf32(utf8, static_cast<uint32_t>(redefinedText.size()), utf32Characters.Begin());
-    utf32Characters.Resize(characterCount);
 
-    DALI_ASSERT_DEBUG(redefinedText.size() >= utf32Characters.Count() && "Invalid UTF32 conversion length");
-    DALI_LOG_INFO(gLogFilter, Debug::Verbose, "UTF8 size %d, UTF32 size %d\n", redefinedText.size(),
-                  utf32Characters.Count());
+    DALI_ASSERT_DEBUG(utf32Characters.Count() >= characterCount && "Invalid UTF32 conversion length");
+    DALI_LOG_INFO(gLogFilter, Debug::Verbose, "UTF8 size %zu, UTF32 size %u\n", redefinedText.size(), characterCount);
   }
 
-  if(0u != utf32Characters.Count()) // Check if Utf8ToUtf32 conversion succeeded
+  if(0u != characterCount) // Check if Utf8ToUtf32 conversion succeeded
   {
     const bool wasShowingPlaceholder = impl.IsShowingPlaceholderText();
     if(wasShowingPlaceholder)
@@ -420,7 +427,7 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
         eventData->mPreEditStartPosition = eventData->mPrimaryCursorPosition;
       }
 
-      eventData->mPreEditLength = static_cast<Dali::Ui::Text::Length>(utf32Characters.Count());
+      eventData->mPreEditLength = characterCount;
       eventData->mPreEditFlag   = true;
 
       DALI_LOG_INFO(gLogFilter, Debug::Verbose, "mPreEditStartPosition %d mPreEditLength %d\n",
@@ -534,6 +541,10 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     }
 
     // Insert at current cursor position.
+    if(impl.RequiresSecureClear())
+    {
+      logicalModel->ReserveSecureText(maxSizeOfNewText);
+    }
     Vector<Character>& modifyText = logicalModel->mText;
 
     auto pos = modifyText.End();
@@ -546,7 +557,8 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
 
     if(NULL != impl.mEditableControlInterface)
     {
-      std::string insertedText;
+      std::string    insertedText;
+      ScopedTextWipe wipeInsertedText(insertedText, secure);
       Utf32ToUtf8(utf32Characters.Begin(), maxSizeOfNewText, insertedText);
       impl.mEditableControlInterface->TextInserted(realPos, maxSizeOfNewText, insertedText);
     }
@@ -587,7 +599,7 @@ void Controller::TextUpdater::InsertText(Controller& controller, const std::stri
     eventData->mUpdateCursorPosition = true;
     impl.ClearPreEditFlag();
   }
-  else if(removedPrevious || removedSelected || (0 != utf32Characters.Count()))
+  else if(removedPrevious || removedSelected || (0u != characterCount))
   {
     // Queue an inserted event
     impl.QueueModifyEvent(ModifyEvent::TEXT_INSERTED);
@@ -789,20 +801,15 @@ bool Controller::TextUpdater::RemoveText(Controller& controller, int cursorOffse
       logicalModel->UpdateTextStyleRuns(cursorIndex, -numberOfCharacters);
 
       // Remove the characters.
-      Vector<Character>::Iterator first = currentText.Begin() + cursorIndex;
-      Vector<Character>::Iterator last  = first + numberOfCharacters;
-
-      if(NULL != impl.mEditableControlInterface)
+      if(impl.mEditableControlInterface && !isDeletingPreEdit)
       {
-        std::string utf8;
-        Utf32ToUtf8(first, numberOfCharacters, utf8);
-        if(!isDeletingPreEdit)
-        {
-          impl.mEditableControlInterface->TextDeleted(cursorIndex, numberOfCharacters, utf8);
-        }
+        std::string    utf8;
+        ScopedTextWipe wipeDeletedText(utf8, impl.RequiresSecureClear());
+        Utf32ToUtf8(currentText.Begin() + cursorIndex, numberOfCharacters, utf8);
+        impl.mEditableControlInterface->TextDeleted(cursorIndex, numberOfCharacters, utf8);
       }
 
-      currentText.Erase(first, last);
+      impl.EraseText(cursorIndex, numberOfCharacters);
 
       if(nullptr != impl.mEditableControlInterface)
       {
@@ -837,13 +844,10 @@ bool Controller::TextUpdater::RemoveSelectedText(Controller& controller)
 
   if(EventData::SELECTING == impl.mEventData->mState)
   {
-    std::string removedString;
-    uint32_t    oldSelStart = impl.mEventData->mLeftSelectionPosition;
-    uint32_t    oldSelEnd   = impl.mEventData->mRightSelectionPosition;
+    uint32_t oldSelStart = impl.mEventData->mLeftSelectionPosition;
+    uint32_t oldSelEnd   = impl.mEventData->mRightSelectionPosition;
 
-    impl.RetrieveSelection(removedString, true);
-
-    if(!removedString.empty())
+    if(impl.ProcessSelection(nullptr, true))
     {
       textRemoved = true;
       impl.ChangeState(EventData::EDITING);
@@ -872,7 +876,7 @@ void Controller::TextUpdater::ResetText(Controller& controller)
   impl.ClearEndEllipsisResult();
 
   // Reset buffers.
-  logicalModel->mText.Clear();
+  impl.ClearTextBuffer();
 
   // A source mutation invalidates every sync/async placement and image visual.
   if(hadReplacementData)

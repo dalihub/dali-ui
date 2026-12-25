@@ -21,6 +21,19 @@ namespace DALI_NAMESPACE::Ui::Text
 {
 void ReplacementRenderState::Clear(TextAbstraction::BidirectionalSupport& bidirectionalSupport)
 {
+  Clear(bidirectionalSupport, false);
+}
+
+void ReplacementRenderState::Clear(TextAbstraction::BidirectionalSupport& bidirectionalSupport, bool secure)
+{
+  if(secure)
+  {
+    projection.WipeProcessingText();
+    if(processingModel)
+    {
+      processingModel->mLogicalModel->SecureClear(true);
+    }
+  }
   if(processingModel)
   {
     processingModel->mLogicalModel->ClearBidirectionalParagraphInfo(bidirectionalSupport);

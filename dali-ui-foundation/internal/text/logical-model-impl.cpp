@@ -18,10 +18,14 @@
 // CLASS HEADER
 #include <dali-ui-foundation/internal/text/logical-model-impl.h>
 
+// EXTERNAL INCLUDES
+#include <algorithm>
+
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/text/input-style.h>
 #include <dali-ui-foundation/internal/text/bounded-paragraph-helper-functions.h>
 #include <dali-ui-foundation/internal/text/styled-text/gradient-span-data.h>
+#include <dali-ui-foundation/internal/text/text-buffer-wipe.h>
 #include <dali-ui-foundation/internal/text/text-definitions.h>
 #include <dali-ui-foundation/internal/text/text-run-container.h>
 
@@ -77,6 +81,61 @@ void LogicalModel::SetLanguage(const std::string& language, bool retainStorage)
 LogicalModelPtr LogicalModel::New()
 {
   return LogicalModelPtr(new LogicalModel());
+}
+
+void LogicalModel::SecureClear(bool secure)
+{
+  if(!secure)
+  {
+    mText.Clear();
+    return;
+  }
+
+  // Include unused slots from previous edits without reallocating or reading them.
+  mText.ResizeUninitialized(mText.Capacity());
+  WipeCharacters(mText);
+  mText.Release();
+}
+
+void LogicalModel::EraseText(CharacterIndex start, Length length, bool secure)
+{
+  if(!length || start >= mText.Count() || length > mText.Count() - start)
+  {
+    return;
+  }
+  if(length == mText.Count())
+  {
+    SecureClear(secure);
+    return;
+  }
+
+  auto first = mText.Begin() + start;
+  if(!secure)
+  {
+    mText.Erase(first, first + length);
+    return;
+  }
+
+  // Move the suffix first, then overwrite the old tail while it is still live.
+  const auto remaining = mText.Count() - length;
+  std::move(first + length, mText.End(), first);
+  WipeCharacters(mText.Begin() + remaining, length);
+  mText.ResizeUninitialized(remaining);
+}
+
+void LogicalModel::ReserveSecureText(Length additionalCharacters)
+{
+  const auto capacity = mText.Capacity();
+  if(!capacity || additionalCharacters <= capacity - mText.Count())
+  {
+    return;
+  }
+
+  Vector<Character> replacement;
+  replacement.Reserve(std::max(capacity + capacity, mText.Count() + additionalCharacters));
+  replacement.Insert(replacement.End(), mText.Begin(), mText.End());
+  SecureClear(true);
+  mText.Swap(replacement);
 }
 
 Property::Map* LogicalModel::GetVariationsMap()

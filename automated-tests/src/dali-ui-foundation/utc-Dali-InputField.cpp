@@ -2801,6 +2801,118 @@ int UtcDaliInputFieldClipboardCopyCutPasteP(void)
   END_TEST;
 }
 
+int UtcDaliInputFieldPasswordClipboardP(void)
+{
+  UiTestApplication application;
+  InputField        field = InputField::New();
+  field.SetFocusable(true);
+  field.SetRequestedWidth(240.0f);
+  field.SetRequestedHeight(60.0f);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+  auto& impl = static_cast<Dali::Ui::Integration::InputFieldImpl&>(field.GetImplementation());
+
+  auto SendShortcut = [&](const char* name, int code)
+  {
+    Dali::Integration::KeyEvent shortcut(name, name, "", code, Dali::KeyEvent::CTRL, 400u,
+                                         Dali::Integration::KeyEvent::DOWN, "", "",
+                                         Device::Class::KEYBOARD, Device::Subclass::NONE);
+    application.ProcessEvent(shortcut);
+    RenderInputField(application);
+  };
+
+  for(auto mode : {Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(Text::PasswordMode::NONE);
+    field.SetText("green blue");
+    RenderInputField(application);
+    field.SelectText(0u, 5u);
+    RenderInputField(application);
+    DALI_TEST_EQUALS(impl.CopyText(), std::string("green"), TEST_LOCATION);
+
+    field.SetPasswordMode(mode);
+    field.SelectText(6u, 10u);
+    RenderInputField(application);
+    DALI_TEST_EQUALS(field.GetSelectedTextStart(), 6u, TEST_LOCATION);
+    DALI_TEST_EQUALS(field.GetSelectedTextEnd(), 10u, TEST_LOCATION);
+    DALI_TEST_CHECK(impl.CopyText().empty());
+    DALI_TEST_CHECK(impl.CutText().empty());
+    SendShortcut("c", 54);
+    SendShortcut("Insert", 118);
+    SendShortcut("x", 53);
+    DALI_TEST_EQUALS(field.GetText(), Dali::String("green blue"), TEST_LOCATION);
+    DALI_TEST_EQUALS(field.GetSelectedTextStart(), 6u, TEST_LOCATION);
+    DALI_TEST_EQUALS(field.GetSelectedTextEnd(), 10u, TEST_LOCATION);
+
+    // Pasting must replace the selection with the original clipboard contents.
+    SendShortcut("v", 55);
+    DALI_TEST_EQUALS(field.GetText(), Dali::String("green green"), TEST_LOCATION);
+  }
+  FocusManager::Get().ClearFocus();
+  END_TEST;
+}
+
+int UtcDaliInputFieldPasswordSelectedTextLifetimeP(void)
+{
+  UiTestApplication application;
+  InputField        field = InputField::New();
+  field.SetFocusable(true);
+  field.SetRequestedWidth(400.0f);
+  field.SetRequestedHeight(60.0f);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  for(auto mode : {Text::PasswordMode::NONE, Text::PasswordMode::HIDE_ALL, Text::PasswordMode::REVEAL_LAST_CHARACTER})
+  {
+    field.SetPasswordMode(mode);
+    field.SetText("[01234567890123456789]");
+    RenderInputField(application);
+    field.SelectText(1u, 21u);
+    RenderInputField(application);
+    const auto selected = field.GetSelectedText();
+    field.SetText("");
+    RenderInputField(application);
+    DALI_TEST_EQUALS(field.GetSelectedText(), Dali::String(""), TEST_LOCATION);
+    DALI_TEST_EQUALS(selected, Dali::String("01234567890123456789"), TEST_LOCATION);
+  }
+  FocusManager::Get().ClearFocus();
+  END_TEST;
+}
+
+int UtcDaliInputFieldPasswordFilteredEditingP(void)
+{
+  UiTestApplication application;
+  InputField        field = InputField::New();
+  field.SetFocusable(true);
+  field.SetRequestedWidth(240.0f);
+  field.SetRequestedHeight(60.0f);
+  field.SetPasswordMode(Text::PasswordMode::HIDE_ALL);
+  application.GetScene().Add(field);
+  RenderInputField(application);
+  FocusInputField(application, field);
+
+  uint32_t time = 100u;
+  SendInputFieldKey(application, "a", "a", 38, time);
+  Text::InputFilter filter;
+  filter.SetAllowPattern("[a-z]");
+  filter.SetDenyPattern("b");
+  field.SetInputFilter(filter);
+  SendInputFieldKey(application, "1", "1", 10, time);
+  SendInputFieldKey(application, "b", "b", 56, time);
+  SendInputFieldKey(application, "c", "c", 54, time);
+  DALI_TEST_EQUALS(field.GetText(), Dali::String("ac"), TEST_LOCATION);
+
+  SendInputFieldIme(application, field, InputMethodIntegration::PRE_EDIT, "d");
+  SendInputFieldIme(application, field, InputMethodIntegration::COMMIT, "b2ef");
+  DALI_TEST_EQUALS(field.GetText(), Dali::String("acef"), TEST_LOCATION);
+  SendInputFieldKey(application, "BackSpace", "", DALI_KEY_BACKSPACE, time);
+  DALI_TEST_EQUALS(field.GetText(), Dali::String("ace"), TEST_LOCATION);
+  FocusManager::Get().ClearFocus();
+  END_TEST;
+}
+
 int UtcDaliInputFieldTypingStyleSelectionAndBackgroundP(void)
 {
   UiTestApplication application;

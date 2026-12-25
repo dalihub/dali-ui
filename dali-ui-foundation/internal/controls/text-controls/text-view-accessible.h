@@ -132,18 +132,9 @@ protected:
                                  std::size_t& utf8Begin, std::size_t& utf8End);
 
   /**
-   * @brief Converts a Unicode code point index to a UTF-8 byte offset.
-   *
-   * @param[in] string The UTF-8 string to index
-   * @param[in] offset The Unicode code point index
-   * @param[out] utf8Offset The corresponding UTF-8 byte offset
-   * @return True if the code point index is valid, false otherwise
-   */
-  static bool ConvertToUtf8Offset(const std::string& string, std::size_t offset, std::size_t& utf8Offset);
-
-  /**
    * @brief Gets the complete text exposed by the View.
    *
+   * @pre This function must not be called when IsHiddenInput() returns true.
    * @return The underlying text without accessibility masking
    */
   std::string GetWholeText() const;

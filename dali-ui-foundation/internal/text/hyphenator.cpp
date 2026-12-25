@@ -19,11 +19,10 @@
 #include <dali-ui-foundation/internal/text/hyphenator.h>
 
 // EXTERNAL INCLUDES
+#include <cstring>
 
 // INTERNAL INCLUDES
 #include <dali-ui-foundation/internal/text/character-set-conversion.h>
-
-#include <cstring> // for strcmp
 
 namespace DALI_NAMESPACE
 {
@@ -53,7 +52,7 @@ Vector<bool> GetWordHyphens(TextAbstraction::Hyphenation& hyphenation, const Cha
   }
   else
   {
-    text = std::string((char*)word, (size_t)(wordSize * sizeof(Character)));
+    text.assign(reinterpret_cast<const char*>(word), wordSize * sizeof(Character));
   }
 
   return hyphenation.GetWordHyphens(text.c_str(), (int)text.length(), lang);
