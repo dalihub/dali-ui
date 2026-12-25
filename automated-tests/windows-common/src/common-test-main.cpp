@@ -123,7 +123,11 @@ constexpr UnsupportedTest WINDOWS_UNSUPPORTED_TESTS[] = {
   {"UtcDaliAccessibilityTextRangeGeometryLayoutOffsetInternalP", WINDOWS_ACCESSIBILITY_REASON},
   {"UtcDaliAccessibilityEditableTextToolkitCompatibilityInternalP", WINDOWS_ACCESSIBILITY_REASON},
   {"UtcDaliAccessibilityEditableTextUnicodeCharacterOffsetsInternalP", WINDOWS_ACCESSIBILITY_REASON},
+  {"UtcDaliAccessibilityInputEditorCharacterIndexInternalP", WINDOWS_ACCESSIBILITY_REASON},
   {"UtcDaliAccessibilityInputFieldPasswordRoleInternalP", WINDOWS_ACCESSIBILITY_REASON},
+  {"UtcDaliAccessibilityInputFieldPasswordRangesInternalP", WINDOWS_ACCESSIBILITY_REASON},
+  {"UtcDaliAccessibilityInputFieldPasswordEditingInternalP", WINDOWS_ACCESSIBILITY_REASON},
+  {"UtcDaliAccessibilityInputFieldPasswordSetTextContentsInternalP", WINDOWS_ACCESSIBILITY_REASON},
   {"UtcDaliAccessibilityInputFieldPasswordClipboardProtectionInternalP", WINDOWS_ACCESSIBILITY_REASON},
   {"UtcDaliAccessibilityEditableTextReadOnlyInternalP", WINDOWS_ACCESSIBILITY_REASON},
 };
