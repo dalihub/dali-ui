@@ -644,9 +644,9 @@ int UtcDaliSceneViewSetImageBasedLightSourceOnSceneP(void)
   DALI_TEST_EQUALS(GetIblDiffuseTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
 
-  // Load 4x3 cubemap (4x4 faces) as diffuse and 2:1 equirectangular (8x8 faces, 4 mip levels) as specular.
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  // Load 4x3 cubemap (4x4 faces) as diffuse and 8x8 3-mip KTX cubemap as specular.
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
 
   // Applying IBL must not re-emit Model3D::ResourceReadySignal.
   DALI_TEST_EQUALS(readyCount, 1, TEST_LOCATION);
@@ -671,8 +671,8 @@ int UtcDaliSceneViewSetImageBasedLightIntensityP(void)
   sceneView.SetImageBasedLightIntensity(0.25f);
   DALI_TEST_EQUALS(sceneView.GetImageBasedLightIntensity(), 0.25f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.25f, 0.001f, TEST_LOCATION);
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
   DALI_TEST_EQUALS(sceneView.GetImageBasedLightIntensity(), 0.25f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(GetRendererIblIntensity(renderer), 0.25f, 0.001f, TEST_LOCATION);
 
@@ -730,8 +730,8 @@ int UtcDaliSceneViewSetImageBasedLightSourceEmptyResetP(void)
   DALI_TEST_CHECK(renderer);
 
   // Load valid IBL maps first.
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
 
   // Reset with ("", "") -> fallback 1x1x6 dummy cubemap, uMaxLOD == 1.0f.
   sceneView.SetImageBasedLightSource("", "");
@@ -742,8 +742,8 @@ int UtcDaliSceneViewSetImageBasedLightSourceEmptyResetP(void)
   DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
 
   // Reload and reset with (diffuseUrl, "").
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
 
   sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, "");
   application.SendNotification();
@@ -753,10 +753,10 @@ int UtcDaliSceneViewSetImageBasedLightSourceEmptyResetP(void)
   DALI_TEST_EQUALS(GetIblSpecularTexture(renderer).GetWidth(), 1u, TEST_LOCATION);
 
   // Reload and reset with ("", specularUrl).
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
 
-  sceneView.SetImageBasedLightSource("", EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource("", KTX_RADIANCE_RGB16F_URL);
   application.SendNotification();
   application.Render();
   DALI_TEST_EQUALS(GetRendererMaxLod(renderer), 1.0f, 0.001f, TEST_LOCATION);
@@ -771,7 +771,7 @@ int UtcDaliSceneViewSetImageBasedLightSourceOffSceneDeferP(void)
   SceneView         sceneView = SceneView::New();
 
   // Set IBL while SceneView is OffScene -> URLs stored, loading deferred until OnSceneConnection().
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
 
   Model3D model = Model3D::New(TRIANGLE_GLB_URL);
   sceneView.AddView3D(model);
@@ -784,7 +784,7 @@ int UtcDaliSceneViewSetImageBasedLightSourceOffSceneDeferP(void)
 
   Renderer renderer = FindFirstRenderer(model);
   DALI_TEST_CHECK(renderer);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 4.0f, 4u, 8u));
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 8u));
   END_TEST;
 }
 
@@ -802,8 +802,8 @@ int UtcDaliSceneViewSetImageBasedLightSourcePropagationOrderP(void)
   Renderer rendererBefore = FindFirstRenderer(modelBefore);
   DALI_TEST_CHECK(rendererBefore);
 
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  DALI_TEST_CHECK(PumpUntilIblMatches(application, rendererBefore, 4.0f, 4u, 8u));
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  DALI_TEST_CHECK(PumpUntilIblMatches(application, rendererBefore, 3.0f, 4u, 8u));
 
   // 2. AddView3D AFTER SetImageBasedLightSource has completed.
   Model3D modelAfter = Model3D::New(TRIANGLE_GLB_URL);
@@ -812,7 +812,7 @@ int UtcDaliSceneViewSetImageBasedLightSourcePropagationOrderP(void)
 
   Renderer rendererAfter = FindFirstRenderer(modelAfter);
   DALI_TEST_CHECK(rendererAfter);
-  DALI_TEST_EQUALS(GetRendererMaxLod(rendererAfter), 4.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererMaxLod(rendererAfter), 3.0f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblDiffuseTexture(rendererAfter).GetWidth(), 4u, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblSpecularTexture(rendererAfter).GetWidth(), 8u, TEST_LOCATION);
 
@@ -827,7 +827,7 @@ int UtcDaliSceneViewSetImageBasedLightSourcePropagationOrderP(void)
 
   Renderer rendererNested = FindFirstRenderer(nestedModel);
   DALI_TEST_CHECK(rendererNested);
-  DALI_TEST_EQUALS(GetRendererMaxLod(rendererNested), 4.0f, 0.001f, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetRendererMaxLod(rendererNested), 3.0f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblDiffuseTexture(rendererNested).GetWidth(), 4u, TEST_LOCATION);
   DALI_TEST_EQUALS(GetIblSpecularTexture(rendererNested).GetWidth(), 8u, TEST_LOCATION);
   END_TEST;
@@ -847,14 +847,14 @@ int UtcDaliSceneViewSetImageBasedLightSourceRapidReinvocationP(void)
   DALI_TEST_CHECK(renderer);
 
   // Rapidly re-invoke SetImageBasedLightSource back-to-back; final request (4x4 specular -> uMaxLOD 3.0f) must win.
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
-  sceneView.SetImageBasedLightSource(CUBEMAP_3X4_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_3X4_URL, KTX_RADIANCE_RGB16F_URL);
   sceneView.SetImageBasedLightSource(CUBEMAP_1X6_URL, CUBEMAP_6X1_URL);
 
   DALI_TEST_CHECK(PumpUntilIblMatches(application, renderer, 3.0f, 4u, 4u));
 
   // Rapidly start another async load and immediately reset with empty strings -> must stay reset without stale overwrite.
-  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, EQUIRECT_2X1_URL);
+  sceneView.SetImageBasedLightSource(CUBEMAP_4X3_URL, KTX_RADIANCE_RGB16F_URL);
   sceneView.SetImageBasedLightSource("", "");
 
   Dali::Adaptor::Get().ProcessIdle();
@@ -915,22 +915,17 @@ int UtcDaliSceneViewSetSkyboxEquirectangularP(void)
   application.SendNotification();
   application.Render();
 
-  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::AUTO);
-
-  // AUTO detects 2:1 image as direct 2D equirectangular (32x16).
+  // Auto-detects 2:1 image as direct 2D equirectangular (32x16).
   sceneView.SetSkybox(EQUIRECT_2X1_URL);
   DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 32u, 16u));
 
-  // Explicit CUBEMAP forces cubemap cropping on 4x3 image (4x4 faces).
-  sceneView.SetSkyboxEnvironmentMapType(EnvironmentMapType::CUBEMAP);
-  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::CUBEMAP);
+  // Switching to a 4:3 image auto-detects cubemap (4x4 faces).
   sceneView.SetSkybox(CUBEMAP_4X3_URL);
   DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 4u, 4u));
 
-  // Changing type on the already-set 4x3 image to EQUIRECTANGULAR reloads as 2D texture (16x12).
-  sceneView.SetSkyboxEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
-  DALI_TEST_CHECK(sceneView.GetSkyboxEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
-  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 16u, 12u));
+  // Switching back to 2:1 image reloads as 2D equirectangular (32x16).
+  sceneView.SetSkybox(EQUIRECT_2X1_URL);
+  DALI_TEST_CHECK(PumpUntilSkyboxMatches(application, sceneView, 32u, 16u));
 
   END_TEST;
 }

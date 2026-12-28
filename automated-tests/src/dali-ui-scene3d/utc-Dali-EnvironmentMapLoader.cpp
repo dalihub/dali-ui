@@ -169,40 +169,20 @@ int UtcDaliEnvironmentMapLoaderEquirectangular2x1P(void)
   UiTestApplication  application;
   EnvironmentMapData data;
 
+  // AUTO detects 2:1 image as direct 2D equirectangular texture (32x16, mipmap levels = 1 + log2(16) = 5).
   DALI_TEST_CHECK(LoadEnvironmentMap(EQUIRECT_2X1_URL, data));
-  DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::CUBEMAP);
-  DALI_TEST_EQUALS(data.mPixelData.Count(), 6u, TEST_LOCATION);
+  DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
+  DALI_TEST_EQUALS(data.mPixelData.Count(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(data.mPixelData[0u].Count(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(data.GetMipmapLevels(), 5u, TEST_LOCATION);
+  DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetWidth(), 32u, TEST_LOCATION);
+  DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetHeight(), 16u, TEST_LOCATION);
 
-  // 32x16 equirectangular -> face size = height / 2 = 8, mipmap levels = 1 + log2(8) = 4.
-  constexpr uint32_t EXPECTED_FACE_SIZE = 8u;
-  DALI_TEST_EQUALS(data.GetMipmapLevels(), 4u, TEST_LOCATION);
-
-  for(uint32_t face = 0u; face < 6u; ++face)
-  {
-    DALI_TEST_EQUALS(data.mPixelData[face].Count(), 1u, TEST_LOCATION);
-    PixelData faceData = data.mPixelData[face][0u];
-    DALI_TEST_CHECK(faceData);
-    DALI_TEST_EQUALS(faceData.GetWidth(), EXPECTED_FACE_SIZE, TEST_LOCATION);
-    DALI_TEST_EQUALS(faceData.GetHeight(), EXPECTED_FACE_SIZE, TEST_LOCATION);
-  }
-
-  // Verify +Y face (index 2) samples the bright red top half and -Y face (index 3) samples the bright blue bottom half.
-  uint8_t topR = 0u, topG = 0u, topB = 0u;
-  DALI_TEST_CHECK(SamplePixelRgb(data.mPixelData[2u][0u], EXPECTED_FACE_SIZE / 2u, EXPECTED_FACE_SIZE / 2u, topR, topG, topB));
-  DALI_TEST_CHECK(topR >= 250u);
-  DALI_TEST_CHECK(topG <= 5u);
-  DALI_TEST_CHECK(topB <= 5u);
-
-  uint8_t botR = 0u, botG = 0u, botB = 0u;
-  DALI_TEST_CHECK(SamplePixelRgb(data.mPixelData[3u][0u], EXPECTED_FACE_SIZE / 2u, EXPECTED_FACE_SIZE / 2u, botR, botG, botB));
-  DALI_TEST_CHECK(botR <= 5u);
-  DALI_TEST_CHECK(botG <= 5u);
-  DALI_TEST_CHECK(botB >= 250u);
-
-  Texture cubeTexture = data.GetTexture();
-  DALI_TEST_CHECK(cubeTexture);
-  DALI_TEST_EQUALS(cubeTexture.GetWidth(), EXPECTED_FACE_SIZE, TEST_LOCATION);
-  DALI_TEST_EQUALS(cubeTexture.GetHeight(), EXPECTED_FACE_SIZE, TEST_LOCATION);
+  Texture tex2d = data.GetTexture();
+  DALI_TEST_CHECK(tex2d);
+  DALI_TEST_EQUALS(tex2d.GetWidth(), 32u, TEST_LOCATION);
+  DALI_TEST_EQUALS(tex2d.GetHeight(), 16u, TEST_LOCATION);
+  DALI_TEST_CHECK(data.GetTexture() == tex2d);
 
   application.SendNotification();
   application.Render();
@@ -213,28 +193,11 @@ int UtcDaliEnvironmentMapLoaderEquirectangularDirect2DP(void)
 {
   UiTestApplication application;
 
-  // AUTO + convertEquirectangularToCubemap=false keeps 2:1 image as 2D equirectangular texture.
-  {
-    EnvironmentMapData data;
-    DALI_TEST_CHECK(LoadEnvironmentMap(EQUIRECT_2X1_URL, data, false));
-    DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
-    DALI_TEST_EQUALS(data.mPixelData.Count(), 1u, TEST_LOCATION);
-    DALI_TEST_EQUALS(data.mPixelData[0u].Count(), 1u, TEST_LOCATION);
-    DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetWidth(), 32u, TEST_LOCATION);
-    DALI_TEST_EQUALS(data.mPixelData[0u][0u].GetHeight(), 16u, TEST_LOCATION);
-
-    Texture tex2d = data.GetTexture();
-    DALI_TEST_CHECK(tex2d);
-    DALI_TEST_EQUALS(tex2d.GetWidth(), 32u, TEST_LOCATION);
-    DALI_TEST_EQUALS(tex2d.GetHeight(), 16u, TEST_LOCATION);
-    DALI_TEST_CHECK(data.GetTexture() == tex2d);
-  }
-
-  // Explicit EQUIRECTANGULAR forces 2D equirectangular even on a 4:3 image when convertEquirectangularToCubemap=false.
+  // Explicit EQUIRECTANGULAR forces 2D equirectangular even on a 4:3 image.
   {
     EnvironmentMapData data;
     data.SetEnvironmentMapType(EnvironmentMapType::EQUIRECTANGULAR);
-    DALI_TEST_CHECK(LoadEnvironmentMap(CUBEMAP_4X3_URL, data, false));
+    DALI_TEST_CHECK(LoadEnvironmentMap(CUBEMAP_4X3_URL, data));
     DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::EQUIRECTANGULAR);
     DALI_TEST_EQUALS(data.mPixelData.Count(), 1u, TEST_LOCATION);
 
@@ -242,6 +205,20 @@ int UtcDaliEnvironmentMapLoaderEquirectangularDirect2DP(void)
     DALI_TEST_CHECK(tex2d);
     DALI_TEST_EQUALS(tex2d.GetWidth(), 16u, TEST_LOCATION);
     DALI_TEST_EQUALS(tex2d.GetHeight(), 12u, TEST_LOCATION);
+  }
+
+  // Explicit CUBEMAP forces cubemap cropping on a 4:3 image.
+  {
+    EnvironmentMapData data;
+    data.SetEnvironmentMapType(EnvironmentMapType::CUBEMAP);
+    DALI_TEST_CHECK(LoadEnvironmentMap(CUBEMAP_4X3_URL, data));
+    DALI_TEST_CHECK(data.GetEnvironmentMapType() == EnvironmentMapType::CUBEMAP);
+    DALI_TEST_EQUALS(data.mPixelData.Count(), 6u, TEST_LOCATION);
+
+    Texture cubeTexture = data.GetTexture();
+    DALI_TEST_CHECK(cubeTexture);
+    DALI_TEST_EQUALS(cubeTexture.GetWidth(), 4u, TEST_LOCATION);
+    DALI_TEST_EQUALS(cubeTexture.GetHeight(), 4u, TEST_LOCATION);
   }
 
   // Invalid empty equirectangular EnvironmentMapData returns empty texture handle.

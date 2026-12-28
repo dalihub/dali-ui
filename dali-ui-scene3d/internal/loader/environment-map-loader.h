@@ -37,11 +37,8 @@ namespace DALI_NAMESPACE::Ui::Scene3D::Loader
  *
  * @param[in] environmentMapUrl File path to the environment map image
  * @param[in,out] outData Input EnvironmentMapType controls detection; populated with pixel data and mipmap level count on success
- * @param[in] convertEquirectangularToCubemap If true, equirectangular inputs are resampled to 6 cubemap faces (for IBL);
- *                                            if false, equirectangular inputs are kept as a single 2D image (for Skybox)
  * @return True if decoding succeeded, false otherwise
  */
 DALI_UI_SCENE3D_API bool LoadEnvironmentMap(const std::string&  environmentMapUrl,
-                                            EnvironmentMapData& outData,
-                                            bool                convertEquirectangularToCubemap = true);
+                                            EnvironmentMapData& outData);
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader

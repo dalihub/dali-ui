@@ -94,16 +94,6 @@ public:
   void SetSkybox(const Dali::String& skyboxUrl);
 
   /**
-   * @copydoc Scene3D::SceneView::SetSkyboxEnvironmentMapType()
-   */
-  void SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType);
-
-  /**
-   * @copydoc Scene3D::SceneView::GetSkyboxEnvironmentMapType()
-   */
-  Scene3D::EnvironmentMapType GetSkyboxEnvironmentMapType() const;
-
-  /**
    * @copydoc Scene3D::SceneView::SetSkyboxIntensity()
    */
   void SetSkyboxIntensity(float intensity);
@@ -392,12 +382,11 @@ private:
   void CancelSkyboxLoadTask();
 
   /**
-   * @brief Updates the skybox URL and environment map type and schedules loading when connected to the scene.
+   * @brief Updates the skybox URL and schedules loading when connected to the scene.
    *
    * @param[in] skyboxUrl File path to the skybox image (empty clears the skybox)
-   * @param[in] skyboxEnvironmentMapType Requested environment map layout type
    */
-  void UpdateSkybox(const std::string& skyboxUrl, Scene3D::EnvironmentMapType skyboxEnvironmentMapType);
+  void UpdateSkybox(const std::string& skyboxUrl);
 
   /**
    * @brief Starts asynchronously loading the configured skybox environment map.
@@ -472,14 +461,13 @@ private: // Implementation of Processor
   bool                      mIblSpecularCompleted{false};
 
   // Skybox
-  Dali::Actor                 mSkybox;
-  Dali::Quaternion            mSkyboxOrientation;
-  float                       mSkyboxIntensity{1.0f};
-  std::string                 mSkyboxUrl;
-  Scene3D::EnvironmentMapType mSkyboxEnvironmentMapType{Scene3D::EnvironmentMapType::AUTO};
-  Dali::Texture               mSkyboxTexture;
-  EnvironmentMapLoadTaskPtr   mSkyboxLoadTask;
-  bool                        mSkyboxLoadPending{false};
+  Dali::Actor               mSkybox;
+  Dali::Quaternion          mSkyboxOrientation;
+  float                     mSkyboxIntensity{1.0f};
+  std::string               mSkyboxUrl;
+  Dali::Texture             mSkyboxTexture;
+  EnvironmentMapLoadTaskPtr mSkyboxLoadTask;
+  bool                      mSkyboxLoadPending{false};
 };
 
 } // namespace Internal

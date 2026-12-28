@@ -24,12 +24,19 @@
 #include <cstdint>
 
 // INTERNAL INCLUDES
-#include <dali-ui-scene3d/public-api/common/environment-map.h>
 #include <dali-ui-scene3d/public-api/dali-ui-scene3d-common.h>
 
 namespace DALI_NAMESPACE::Ui::Scene3D::Loader
 {
-using Scene3D::EnvironmentMapType;
+/**
+ * @brief Supported environment map input layout types.
+ */
+enum class EnvironmentMapType : uint32_t
+{
+  AUTO = 0u,
+  CUBEMAP,
+  EQUIRECTANGULAR
+};
 
 /**
  * @brief Stores decoded CPU pixel data for an environment map (6-face cubemap or 2D equirectangular) and lazily creates its GPU Texture.

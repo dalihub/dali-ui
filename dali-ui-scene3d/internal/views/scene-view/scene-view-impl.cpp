@@ -305,21 +305,8 @@ void SceneView::SetSkybox(const Dali::String& skyboxUrl)
   const std::string skyboxStd = Dali::Integration::ToStdString(skyboxUrl);
   if(mSkyboxUrl != skyboxStd)
   {
-    UpdateSkybox(skyboxStd, mSkyboxEnvironmentMapType);
+    UpdateSkybox(skyboxStd);
   }
-}
-
-void SceneView::SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
-{
-  if(mSkyboxEnvironmentMapType != skyboxEnvironmentMapType)
-  {
-    UpdateSkybox(mSkyboxUrl, skyboxEnvironmentMapType);
-  }
-}
-
-Scene3D::EnvironmentMapType SceneView::GetSkyboxEnvironmentMapType() const
-{
-  return mSkyboxEnvironmentMapType;
 }
 
 void SceneView::SetSkyboxIntensity(float intensity)
@@ -455,7 +442,8 @@ void SceneView::StartIblLoad()
   }
   else if(Dali::Adaptor::IsAvailable())
   {
-    mIblDiffuseLoadTask = EnvironmentMapLoadTask::New(mDiffuseIblUrl, Dali::MakeCallback(this, &SceneView::OnIblDiffuseLoadFinished));
+    mIblDiffuseLoadTask = EnvironmentMapLoadTask::New(mDiffuseIblUrl,
+                                                      Dali::MakeCallback(this, &SceneView::OnIblDiffuseLoadFinished));
     Dali::AsyncTaskManager::Get().AddTask(mIblDiffuseLoadTask);
   }
   else
@@ -474,7 +462,8 @@ void SceneView::StartIblLoad()
   }
   else if(Dali::Adaptor::IsAvailable())
   {
-    mIblSpecularLoadTask = EnvironmentMapLoadTask::New(mSpecularIblUrl, Dali::MakeCallback(this, &SceneView::OnIblSpecularLoadFinished));
+    mIblSpecularLoadTask = EnvironmentMapLoadTask::New(mSpecularIblUrl,
+                                                       Dali::MakeCallback(this, &SceneView::OnIblSpecularLoadFinished));
     Dali::AsyncTaskManager::Get().AddTask(mIblSpecularLoadTask);
   }
   else
@@ -502,9 +491,13 @@ void SceneView::OnIblDiffuseLoadFinished(Dali::AsyncTaskPtr task)
 
   IblResourceManager iblManager = IblResourceManager::Get();
   Dali::Texture      loadedTex;
-  if(loadTask->HasSucceeded())
+  if(loadTask->HasSucceeded() && loadTask->GetEnvironmentMapType() == Loader::EnvironmentMapType::CUBEMAP)
   {
     loadedTex = loadTask->GetLoadedTexture();
+  }
+  else if(loadTask->HasSucceeded())
+  {
+    DALI_LOG_ERROR("IBL diffuse map must be a cubemap: '%s'\n", loadTask->GetUrl().c_str());
   }
 
   if(loadedTex)
@@ -539,9 +532,13 @@ void SceneView::OnIblSpecularLoadFinished(Dali::AsyncTaskPtr task)
 
   IblResourceManager iblManager = IblResourceManager::Get();
   Dali::Texture      loadedTex;
-  if(loadTask->HasSucceeded())
+  if(loadTask->HasSucceeded() && loadTask->GetEnvironmentMapType() == Loader::EnvironmentMapType::CUBEMAP)
   {
     loadedTex = loadTask->GetLoadedTexture();
+  }
+  else if(loadTask->HasSucceeded())
+  {
+    DALI_LOG_ERROR("IBL specular map must be a cubemap: '%s'\n", loadTask->GetUrl().c_str());
   }
 
   if(loadedTex)
@@ -605,10 +602,9 @@ void SceneView::CancelSkyboxLoadTask()
   mSkyboxLoadTask.Reset();
 }
 
-void SceneView::UpdateSkybox(const std::string& skyboxUrl, Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
+void SceneView::UpdateSkybox(const std::string& skyboxUrl)
 {
-  mSkyboxUrl                = skyboxUrl;
-  mSkyboxEnvironmentMapType = skyboxEnvironmentMapType;
+  mSkyboxUrl = skyboxUrl;
 
   CancelSkyboxLoadTask();
 
@@ -641,8 +637,6 @@ void SceneView::StartSkyboxLoad()
   if(Dali::Adaptor::IsAvailable())
   {
     mSkyboxLoadTask = EnvironmentMapLoadTask::New(mSkyboxUrl,
-                                                  mSkyboxEnvironmentMapType,
-                                                  false,
                                                   Dali::MakeCallback(this, &SceneView::OnSkyboxLoadFinished));
     Dali::AsyncTaskManager::Get().AddTask(mSkyboxLoadTask);
   }
@@ -691,7 +685,7 @@ void SceneView::OnSkyboxLoadFinished(Dali::AsyncTaskPtr task)
   Shader  skyboxShader;
   Sampler skyboxSampler = Sampler::New();
   skyboxSampler.SetFilterMode(FilterMode::LINEAR, FilterMode::LINEAR);
-  if(loadTask->GetEnvironmentMapType() == Scene3D::EnvironmentMapType::CUBEMAP)
+  if(loadTask->GetEnvironmentMapType() == Loader::EnvironmentMapType::CUBEMAP)
   {
     skyboxShader = Shader::New(Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_VERT),
                                Dali::Integration::ToDaliStringView(SHADER_SKYBOX_SHADER_FRAG),

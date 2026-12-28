@@ -41,8 +41,6 @@ namespace
 constexpr uint32_t CUBEMAP_FACE_COUNT             = 6u;
 constexpr uint32_t NUMBER_OF_ENVIRONMENT_MAP_TYPE = 5u;
 constexpr uint32_t NUMBER_OF_CUBE_MAP_TYPE        = 4u;
-constexpr uint32_t MAX_EQUIRECT_FACE_SIZE         = 1024u;
-constexpr float    PI_F                           = 3.14159265358979323846f;
 
 enum CubeLayoutType : uint32_t
 {
@@ -77,20 +75,6 @@ constexpr float EXPECTED_ASPECT_RATIOS[NUMBER_OF_ENVIRONMENT_MAP_TYPE] = {
   1.0f / 6.0f,
   2.0f / 1.0f,
 };
-
-bool IsSupportedEquirectangularFormat(Dali::Pixel::Format format)
-{
-  switch(format)
-  {
-    case Dali::Pixel::RGB888:
-    case Dali::Pixel::RGBA8888:
-    case Dali::Pixel::L8:
-    case Dali::Pixel::LA88:
-      return true;
-    default:
-      return false;
-  }
-}
 
 uint32_t ComputeMipmapLevels(uint32_t width, uint32_t height)
 {
@@ -161,155 +145,9 @@ Dali::PixelData CropCubeFace(const uint8_t*      sourceBuffer,
 
   return Dali::PixelData::New(destBuffer, byteSize, finalWidth, finalHeight, format, Dali::PixelData::DELETE_ARRAY);
 }
-
-void GetCubeFaceDirection(uint32_t faceIndex, float s, float t, float& outDx, float& outDy, float& outDz)
-{
-  switch(faceIndex)
-  {
-    case 0u: // +X
-      outDx = 1.0f;
-      outDy = -t;
-      outDz = -s;
-      break;
-    case 1u: // -X
-      outDx = -1.0f;
-      outDy = -t;
-      outDz = s;
-      break;
-    case 2u: // +Y
-      outDx = s;
-      outDy = 1.0f;
-      outDz = t;
-      break;
-    case 3u: // -Y
-      outDx = s;
-      outDy = -1.0f;
-      outDz = -t;
-      break;
-    case 4u: // +Z
-      outDx = s;
-      outDy = -t;
-      outDz = 1.0f;
-      break;
-    case 5u: // -Z
-    default:
-      outDx = -s;
-      outDy = -t;
-      outDz = -1.0f;
-      break;
-  }
-
-  const float invLen = 1.0f / std::sqrt(outDx * outDx + outDy * outDy + outDz * outDz);
-  outDx *= invLen;
-  outDy *= invLen;
-  outDz *= invLen;
-}
-
-bool ConvertEquirectangularToCubemap(const uint8_t*      sourceBuffer,
-                                     uint32_t            sourceWidth,
-                                     uint32_t            sourceHeight,
-                                     uint32_t            sourceStrideBytes,
-                                     Dali::Pixel::Format format,
-                                     uint32_t            bytesPerPixel,
-                                     EnvironmentMapData& outData)
-{
-  if(!IsSupportedEquirectangularFormat(format))
-  {
-    DALI_LOG_ERROR("Unsupported pixel format %d for equirectangular environment map\n", static_cast<int>(format));
-    return false;
-  }
-
-  const uint32_t faceSize     = std::clamp(sourceHeight / 2u, 1u, MAX_EQUIRECT_FACE_SIZE);
-  const uint32_t faceByteSize = faceSize * faceSize * bytesPerPixel;
-  const int32_t  srcWidthI    = static_cast<int32_t>(sourceWidth);
-  const int32_t  srcHeightI   = static_cast<int32_t>(sourceHeight);
-  const float    invFaceSize  = 1.0f / static_cast<float>(faceSize);
-  const float    srcWidthF    = static_cast<float>(sourceWidth);
-  const float    srcHeightF   = static_cast<float>(sourceHeight);
-
-  Dali::Vector<Dali::Vector<Dali::PixelData>> faces;
-  faces.Resize(CUBEMAP_FACE_COUNT);
-
-  for(uint32_t faceIndex = 0u; faceIndex < CUBEMAP_FACE_COUNT; ++faceIndex)
-  {
-    auto* destBuffer = new uint8_t[faceByteSize];
-
-    for(uint32_t py = 0u; py < faceSize; ++py)
-    {
-      const float t = (2.0f * (static_cast<float>(py) + 0.5f) * invFaceSize) - 1.0f;
-
-      for(uint32_t px = 0u; px < faceSize; ++px)
-      {
-        const float s = (2.0f * (static_cast<float>(px) + 0.5f) * invFaceSize) - 1.0f;
-
-        float dx = 0.0f;
-        float dy = 0.0f;
-        float dz = 0.0f;
-        GetCubeFaceDirection(faceIndex, s, t, dx, dy, dz);
-
-        float u = std::atan2(dz, dx) / (2.0f * PI_F) + 0.5f;
-        u -= std::floor(u);
-
-        const float clampedDy = std::clamp(dy, -1.0f, 1.0f);
-        const float v         = std::clamp(0.5f - std::asin(clampedDy) / PI_F, 0.0f, 1.0f);
-
-        const float   srcX = u * srcWidthF - 0.5f;
-        const float   srcY = v * srcHeightF - 0.5f;
-        const int32_t x0I  = static_cast<int32_t>(std::floor(srcX));
-        const int32_t y0I  = static_cast<int32_t>(std::floor(srcY));
-        const float   fx   = srcX - static_cast<float>(x0I);
-        const float   fy   = srcY - static_cast<float>(y0I);
-
-        auto wrapX = [srcWidthI](int32_t x) -> uint32_t
-        {
-          int32_t wrapped = x % srcWidthI;
-          if(wrapped < 0)
-          {
-            wrapped += srcWidthI;
-          }
-          return static_cast<uint32_t>(wrapped);
-        };
-
-        const uint32_t x0 = wrapX(x0I);
-        const uint32_t x1 = wrapX(x0I + 1);
-        const uint32_t y0 = static_cast<uint32_t>(std::clamp(y0I, 0, srcHeightI - 1));
-        const uint32_t y1 = static_cast<uint32_t>(std::clamp(y0I + 1, 0, srcHeightI - 1));
-
-        const uint8_t* p00 = sourceBuffer + y0 * sourceStrideBytes + x0 * bytesPerPixel;
-        const uint8_t* p10 = sourceBuffer + y0 * sourceStrideBytes + x1 * bytesPerPixel;
-        const uint8_t* p01 = sourceBuffer + y1 * sourceStrideBytes + x0 * bytesPerPixel;
-        const uint8_t* p11 = sourceBuffer + y1 * sourceStrideBytes + x1 * bytesPerPixel;
-
-        const float w00 = (1.0f - fx) * (1.0f - fy);
-        const float w10 = fx * (1.0f - fy);
-        const float w01 = (1.0f - fx) * fy;
-        const float w11 = fx * fy;
-
-        uint8_t* dstPixel = destBuffer + (py * faceSize + px) * bytesPerPixel;
-        for(uint32_t channel = 0u; channel < bytesPerPixel; ++channel)
-        {
-          const float blended =
-            static_cast<float>(p00[channel]) * w00 +
-            static_cast<float>(p10[channel]) * w10 +
-            static_cast<float>(p01[channel]) * w01 +
-            static_cast<float>(p11[channel]) * w11;
-          dstPixel[channel] = static_cast<uint8_t>(std::clamp(blended + 0.5f, 0.0f, 255.0f));
-        }
-      }
-    }
-
-    faces[faceIndex].Resize(1u);
-    faces[faceIndex][0u] = Dali::PixelData::New(destBuffer, faceByteSize, faceSize, faceSize, format, Dali::PixelData::DELETE_ARRAY);
-  }
-
-  outData.mPixelData = std::move(faces);
-  outData.SetEnvironmentMapType(EnvironmentMapType::CUBEMAP);
-  outData.SetMipmapLevels(ComputeMipmapLevels(faceSize, faceSize));
-  return true;
-}
 } // namespace
 
-bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData& outData, bool convertEquirectangularToCubemap)
+bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData& outData)
 {
   outData.mPixelData.Clear();
 
@@ -353,11 +191,6 @@ bool LoadEnvironmentMap(const std::string& environmentMapUrl, EnvironmentMapData
   const CubeLayoutType layoutType = DetectLayoutType(imageWidth, imageHeight, outData.GetEnvironmentMapType());
   if(layoutType == EQUIRECTANGULAR)
   {
-    if(convertEquirectangularToCubemap)
-    {
-      return ConvertEquirectangularToCubemap(sourceBuffer, imageWidth, imageHeight, sourceStrideBytes, format, bytesPerPixel, outData);
-    }
-
     Dali::PixelData pixelData = Dali::DevelPixelBuffer::Convert(pixelBuffer, true);
     if(!pixelData || pixelData.GetWidth() == 0u || pixelData.GetHeight() == 0u)
     {

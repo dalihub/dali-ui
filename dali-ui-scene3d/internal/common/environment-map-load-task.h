@@ -36,7 +36,7 @@ class EnvironmentMapLoadTask;
 using EnvironmentMapLoadTaskPtr = Dali::IntrusivePtr<EnvironmentMapLoadTask>;
 
 /**
- * @brief Worker-thread asynchronous task that decodes an environment map image into CPU cubemap faces.
+ * @brief Worker-thread asynchronous task that decodes an environment map image into CPU pixel data.
  *
  * Never accesses GPU resources on the worker thread; GetLoadedTexture() must be called on the main thread.
  */
@@ -44,27 +44,13 @@ class DALI_UI_SCENE3D_API EnvironmentMapLoadTask : public Dali::AsyncTask
 {
 public:
   /**
-   * @brief Creates a new reference-counted EnvironmentMapLoadTask for cubemap IBL loading.
+   * @brief Creates a new reference-counted EnvironmentMapLoadTask.
    *
    * @param[in] url Path to the environment map image file
    * @param[in] callback Main-thread completion callback
    * @return An IntrusivePtr owning the newly created EnvironmentMapLoadTask
    */
   static EnvironmentMapLoadTaskPtr New(std::string url, Dali::CallbackBase* callback);
-
-  /**
-   * @brief Creates a new reference-counted EnvironmentMapLoadTask with explicit environment map options.
-   *
-   * @param[in] url Path to the environment map image file
-   * @param[in] environmentMapType Requested environment map layout type (AUTO, CUBEMAP, or EQUIRECTANGULAR)
-   * @param[in] convertEquirectangularToCubemap If true, converts equirectangular images to cubemap faces; if false, keeps 2D texture
-   * @param[in] callback Main-thread completion callback
-   * @return An IntrusivePtr owning the newly created EnvironmentMapLoadTask
-   */
-  static EnvironmentMapLoadTaskPtr New(std::string                 url,
-                                       Scene3D::EnvironmentMapType environmentMapType,
-                                       bool                        convertEquirectangularToCubemap,
-                                       Dali::CallbackBase*         callback);
 
   /**
    * @brief Queries whether Process() completed environment map loading successfully.
@@ -81,9 +67,9 @@ public:
   const std::string& GetUrl() const;
 
   /**
-   * @brief Creates and returns the GPU cubemap texture from decoded CPU pixel data (main-thread only).
+   * @brief Creates and returns the GPU texture from decoded CPU pixel data (main-thread only).
    *
-   * @return Valid cubemap Texture handle, or an empty handle if loading failed
+   * @return Valid Texture handle, or an empty handle if loading failed
    */
   Dali::Texture GetLoadedTexture();
 
@@ -99,7 +85,7 @@ public:
    *
    * @return Resolved EnvironmentMapType (CUBEMAP or EQUIRECTANGULAR)
    */
-  Scene3D::EnvironmentMapType GetEnvironmentMapType() const;
+  Loader::EnvironmentMapType GetEnvironmentMapType() const;
 
   /**
    * @copydoc Dali::AsyncTask::Process()
@@ -121,10 +107,7 @@ protected:
    * @param[in] url Path to the environment map image file
    * @param[in] callback Main-thread completion callback
    */
-  EnvironmentMapLoadTask(std::string                 url,
-                         Scene3D::EnvironmentMapType environmentMapType,
-                         bool                        convertEquirectangularToCubemap,
-                         Dali::CallbackBase*         callback);
+  EnvironmentMapLoadTask(std::string url, Dali::CallbackBase* callback);
 
   /**
    * @brief Destructor. A reference-counted object may only be deleted via Unreference().
@@ -138,7 +121,6 @@ private:
 private:
   std::string                mUrl;
   Loader::EnvironmentMapData mEnvironmentMapData;
-  bool                       mConvertEquirectangularToCubemap{true};
   bool                       mHasSucceeded{false};
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Internal

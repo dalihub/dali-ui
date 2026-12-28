@@ -24,7 +24,6 @@
 #include <dali/public-api/math/quaternion.h>
 
 // INTERNAL INCLUDES
-#include <dali-ui-scene3d/public-api/common/environment-map.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali-ui-scene3d/public-api/views/view3d/view3d.h>
 
@@ -178,32 +177,12 @@ public: // Skybox Management
    *
    * The skybox texture starts loading asynchronously when this SceneView is connected to a scene.
    * Passing an empty string removes any active skybox and cancels pending loads.
-   * By default, the environment map layout is auto-detected (EnvironmentMapType::AUTO).
-   * Use SetSkyboxEnvironmentMapType() to explicitly specify CUBEMAP or EQUIRECTANGULAR.
+   * The environment map layout (cubemap or equirectangular) is automatically detected.
    *
    * @SINCE_3_0.7
    * @param[in] skyboxUrl Image URL for the skybox, or empty to remove the skybox
    */
   void SetSkybox(const Dali::String& skyboxUrl);
-
-  /**
-   * @brief Sets the environment map layout type for this SceneView's skybox.
-   *
-   * If a skybox URL is already set and the type changes, any in-flight load request is canceled
-   * and restarted with the new type.
-   *
-   * @SINCE_3_0.7
-   * @param[in] skyboxEnvironmentMapType Environment map type for the skybox (default: EnvironmentMapType::AUTO)
-   */
-  void SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType);
-
-  /**
-   * @brief Gets the environment map layout type configured for this SceneView's skybox.
-   *
-   * @SINCE_3_0.7
-   * @return The configured EnvironmentMapType
-   */
-  Scene3D::EnvironmentMapType GetSkyboxEnvironmentMapType() const;
 
   /**
    * @brief Sets the skybox intensity multiplier.

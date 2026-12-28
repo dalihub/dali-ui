@@ -93,16 +93,6 @@ void SceneView::SetSkybox(const Dali::String& skyboxUrl)
   GetImpl(*this).SetSkybox(skyboxUrl);
 }
 
-void SceneView::SetSkyboxEnvironmentMapType(Scene3D::EnvironmentMapType skyboxEnvironmentMapType)
-{
-  GetImpl(*this).SetSkyboxEnvironmentMapType(skyboxEnvironmentMapType);
-}
-
-Scene3D::EnvironmentMapType SceneView::GetSkyboxEnvironmentMapType() const
-{
-  return GetImpl(*this).GetSkyboxEnvironmentMapType();
-}
-
 void SceneView::SetSkyboxIntensity(float intensity)
 {
   GetImpl(*this).SetSkyboxIntensity(intensity);

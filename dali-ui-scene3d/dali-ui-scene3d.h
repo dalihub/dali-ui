@@ -22,7 +22,6 @@
 #include <dali/dali.h>
 
 // INTERNAL INCLUDES
-#include <dali-ui-scene3d/public-api/common/environment-map.h>
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
 #include <dali-ui-scene3d/public-api/views/model3d/model3d.h>
 #include <dali-ui-scene3d/public-api/views/scene-view/scene-view.h>
