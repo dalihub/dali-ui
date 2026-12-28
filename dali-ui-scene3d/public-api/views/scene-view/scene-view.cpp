@@ -103,16 +103,6 @@ float SceneView::GetSkyboxIntensity() const
   return GetImpl(*this).GetSkyboxIntensity();
 }
 
-void SceneView::SetSkyboxOrientation(const Dali::Quaternion& orientation)
-{
-  GetImpl(*this).SetSkyboxOrientation(orientation);
-}
-
-Dali::Quaternion SceneView::GetSkyboxOrientation() const
-{
-  return GetImpl(*this).GetSkyboxOrientation();
-}
-
 bool SceneView::SetCamera(Scene3D::Camera3D camera)
 {
   return GetImpl(*this).SetCamera(camera);

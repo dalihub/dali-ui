@@ -21,7 +21,6 @@
 #include <dali-ui-foundation/public-api/views/view.h>
 #include <dali/public-api/animation/alpha-function.h>
 #include <dali/public-api/common/dali-string.h>
-#include <dali/public-api/math/quaternion.h>
 
 // INTERNAL INCLUDES
 #include <dali-ui-scene3d/public-api/views/camera3d/camera3d.h>
@@ -203,22 +202,6 @@ public: // Skybox Management
    * @return The current skybox intensity (default: 1.0f)
    */
   float GetSkyboxIntensity() const;
-
-  /**
-   * @brief Sets the orientation of the skybox.
-   *
-   * @SINCE_3_0.7
-   * @param[in] orientation Quaternion representing the skybox orientation
-   */
-  void SetSkyboxOrientation(const Dali::Quaternion& orientation);
-
-  /**
-   * @brief Gets the orientation of the skybox.
-   *
-   * @SINCE_3_0.7
-   * @return The current skybox orientation
-   */
-  Dali::Quaternion GetSkyboxOrientation() const;
 
 public: // Camera Management
   /**

@@ -104,16 +104,6 @@ public:
   float GetSkyboxIntensity() const;
 
   /**
-   * @copydoc Scene3D::SceneView::SetSkyboxOrientation()
-   */
-  void SetSkyboxOrientation(const Dali::Quaternion& orientation);
-
-  /**
-   * @copydoc Scene3D::SceneView::GetSkyboxOrientation()
-   */
-  Dali::Quaternion GetSkyboxOrientation() const;
-
-  /**
    * @brief Returns the active diffuse IBL cubemap texture, or the default white fallback cubemap.
    *
    * @return Effective diffuse cubemap Texture handle
@@ -462,7 +452,6 @@ private: // Implementation of Processor
 
   // Skybox
   Dali::Actor               mSkybox;
-  Dali::Quaternion          mSkyboxOrientation;
   float                     mSkyboxIntensity{1.0f};
   std::string               mSkyboxUrl;
   Dali::Texture             mSkyboxTexture;

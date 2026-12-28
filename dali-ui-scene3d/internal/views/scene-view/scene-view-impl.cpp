@@ -329,19 +329,6 @@ float SceneView::GetSkyboxIntensity() const
   return mSkyboxIntensity;
 }
 
-void SceneView::SetSkyboxOrientation(const Dali::Quaternion& orientation)
-{
-  mSkyboxOrientation = orientation;
-  if(mSkybox)
-  {
-    mSkybox.SetProperty(Dali::Actor::Property::ORIENTATION, mSkyboxOrientation);
-  }
-}
-
-Dali::Quaternion SceneView::GetSkyboxOrientation() const
-{
-  return mSkyboxOrientation;
-}
 Dali::Texture SceneView::GetEffectiveDiffuseIblTexture() const
 {
   if(mDiffuseIblTexture)
@@ -673,7 +660,6 @@ void SceneView::OnSkyboxLoadFinished(Dali::AsyncTaskPtr task)
   {
     mSkybox = CreateSkybox();
     SetSkyboxIntensity(mSkyboxIntensity);
-    SetSkyboxOrientation(mSkyboxOrientation);
     if(mRootLayer)
     {
       mRootLayer.Add(mSkybox);

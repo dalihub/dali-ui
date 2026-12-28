@@ -953,21 +953,17 @@ int UtcDaliSceneViewSetSkyboxEmptyAndClearP(void)
   END_TEST;
 }
 
-int UtcDaliSceneViewSetSkyboxIntensityAndOrientationP(void)
+int UtcDaliSceneViewSetSkyboxIntensityP(void)
 {
   UiTestApplication application;
   SceneView         sceneView = SceneView::New();
 
-  // Defaults
+  // Default
   DALI_TEST_EQUALS(sceneView.GetSkyboxIntensity(), 1.0f, TEST_LOCATION);
-  DALI_TEST_EQUALS(sceneView.GetSkyboxOrientation(), Quaternion::IDENTITY, TEST_LOCATION);
 
-  // Set intensity and orientation before loading skybox.
-  const Quaternion initialOrientation(Radian(0.5f), Vector3::YAXIS);
+  // Set intensity before loading skybox.
   sceneView.SetSkyboxIntensity(0.75f);
-  sceneView.SetSkyboxOrientation(initialOrientation);
   DALI_TEST_EQUALS(sceneView.GetSkyboxIntensity(), 0.75f, TEST_LOCATION);
-  DALI_TEST_EQUALS(sceneView.GetSkyboxOrientation(), initialOrientation, TEST_LOCATION);
 
   // Negative intensity clamps to 0.0f.
   sceneView.SetSkyboxIntensity(-2.5f);
@@ -983,14 +979,10 @@ int UtcDaliSceneViewSetSkyboxIntensityAndOrientationP(void)
   Property::Index intensityIndex = skybox.GetPropertyIndex("uIntensity");
   DALI_TEST_CHECK(intensityIndex != Property::INVALID_INDEX);
   DALI_TEST_EQUALS(skybox.GetProperty<float>(intensityIndex), 1.5f, 0.001f, TEST_LOCATION);
-  DALI_TEST_EQUALS(skybox.GetProperty<Quaternion>(Actor::Property::ORIENTATION), initialOrientation, TEST_LOCATION);
 
-  // Update intensity and orientation after skybox actor exists.
-  const Quaternion updatedOrientation(Radian(1.25f), Vector3::YAXIS);
+  // Update intensity after skybox actor exists.
   sceneView.SetSkyboxIntensity(0.25f);
-  sceneView.SetSkyboxOrientation(updatedOrientation);
   DALI_TEST_EQUALS(skybox.GetProperty<float>(intensityIndex), 0.25f, 0.001f, TEST_LOCATION);
-  DALI_TEST_EQUALS(skybox.GetProperty<Quaternion>(Actor::Property::ORIENTATION), updatedOrientation, TEST_LOCATION);
 
   END_TEST;
 }
