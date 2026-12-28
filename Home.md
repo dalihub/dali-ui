@@ -89,6 +89,7 @@ For details about the class structure and extensibility of `View`, see [here](ht
 * [Render Effect](https://github.sec.samsung.net/NUI/dali-ui/wiki/Render-Effect)
 * [Localization & Multilingual UI](https://github.sec.samsung.net/NUI/dali-ui/wiki/Localization-&-Multilingual-UI)
 * [Create New Component](https://github.sec.samsung.net/NUI/dali-ui/wiki/Create-New-Component)
+* [QueryInterface](https://github.sec.samsung.net/NUI/dali-ui/wiki/QueryInterface)
 * [Components](https://github.sec.samsung.net/NUI/dali-ui/wiki/Components)
   * [Text](https://github.sec.samsung.net/NUI/dali-ui/wiki/Text)
   * [Image Format Support](https://github.sec.samsung.net/NUI/dali-ui/wiki/Image-Format-Support)
