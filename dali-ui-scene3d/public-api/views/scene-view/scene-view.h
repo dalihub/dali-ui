@@ -187,7 +187,8 @@ public: // Skybox Management
   /**
    * @brief Sets the skybox intensity multiplier.
    *
-   * The intensity is multiplied into the sampled skybox color. Negative values are clamped to 0.0f.
+   * The intensity is multiplied into the RGB channels of the sampled skybox color;
+   * the alpha channel is not affected. Negative values are clamped to 0.0f.
    * Default value is 1.0f.
    *
    * @SINCE_3_0.7

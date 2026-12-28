@@ -16,6 +16,7 @@ INPUT highp vec3 vTexCoord;
 
 void main()
 {
-  mediump vec4 texColor = TEXTURE_CUBE(uSkyBoxTexture, vTexCoord) * uIntensity;
-  gl_FragColor          = texColor * uColor;
+  mediump vec4 texColor = TEXTURE_CUBE(uSkyBoxTexture, vTexCoord);
+  texColor.rgb *= uIntensity;
+  gl_FragColor = texColor * uColor;
 }

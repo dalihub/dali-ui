@@ -41,6 +41,7 @@ void main()
   // Flip the texture UVs vertically
   highp vec2 uvFlipped = vec2(uv.x, 1.0 - uv.y);
 
-  mediump vec4 texColor = TEXTURE(uSkyBoxEquirectangularTexture, uvFlipped) * uIntensity;
-  gl_FragColor          = texColor * uColor;
+  mediump vec4 texColor = TEXTURE(uSkyBoxEquirectangularTexture, uvFlipped);
+  texColor.rgb *= uIntensity;
+  gl_FragColor = texColor * uColor;
 }
