@@ -58,6 +58,9 @@ struct Base::Impl
    */
   ~Impl();
 
+  Impl(const Impl&)            = delete; ///< Deleted copy constructor.
+  Impl& operator=(const Impl&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * Whether the visual declared the corner radius / squareness decoration.
    */

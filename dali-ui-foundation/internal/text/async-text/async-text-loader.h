@@ -372,9 +372,12 @@ struct AsyncTextRenderInfo
   {
   }
 
-  ~AsyncTextRenderInfo()
-  {
-  }
+  AsyncTextRenderInfo(const AsyncTextRenderInfo&)            = default;
+  AsyncTextRenderInfo(AsyncTextRenderInfo&&)                 = default;
+  AsyncTextRenderInfo& operator=(const AsyncTextRenderInfo&) = default;
+  AsyncTextRenderInfo& operator=(AsyncTextRenderInfo&&)      = default;
+  ~AsyncTextRenderInfo()                                     = default;
+
   Ui::Integration::Text::Async::RequestType requestType;
   PixelData                                 textPixelData;
   PixelData                                 textGradientPreservedPixelData;

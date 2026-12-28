@@ -123,6 +123,9 @@ public:
 
   virtual ~ImageCache();
 
+  ImageCache(const ImageCache&)            = delete; ///< Deleted copy constructor.
+  ImageCache& operator=(const ImageCache&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * @brief Get the first frame. If it's not ready, this will trigger the
    * sending of FrameReady() when the image becomes ready.
