@@ -627,7 +627,7 @@ Gltf2::Animation::Sampler ReadAnimationSampler(const Json::Node& node)
     Json::MakeProperty<&Gltf2::Animation::Sampler::mOutput, Json::Read::Number<Index>>("output"),
     Json::MakeProperty<&Gltf2::Animation::Sampler::mInterpolation, Json::Read::StringView>("interpolation"),
   };
-  Gltf2::Animation::Sampler result;
+  Gltf2::Animation::Sampler result{}; ///< Work around a suspected GCC 14.2 ARMv7 -Wunused-value false positive.
   READER.ReadObject(node, result);
   return result;
 }
