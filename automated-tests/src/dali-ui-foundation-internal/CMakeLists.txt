@@ -8,6 +8,7 @@ SET(RPM_NAME "core-${PKG_NAME}-tests")
 SET(TC_SOURCES
     utc-Dali-TextureManager-internal.cpp
     utc-Dali-TextRenderScaleFallback-internal.cpp
+    utc-Dali-AsyncTaskWorker-internal.cpp
     utc-Dali-AsyncTextLoaderOwnership-internal.cpp
     utc-Dali-ActorTextLanguage-internal.cpp
     utc-Dali-AsyncTextLanguage-internal.cpp

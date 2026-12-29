@@ -19,6 +19,7 @@
 
 // EXTERNAL INCLUDES
 #include <dali/devel-api/adaptor-framework/async-task-manager.h>
+#include <functional>
 #include <vector>
 
 namespace Test
@@ -33,6 +34,13 @@ void ProcessSingleCompletedTasks();
 
 // Execute all completed processes synchronously.
 void ProcessAllCompletedTasks();
+
+/**
+ * @brief Sets a one-shot callback for the next worker that finds no runnable task.
+ * @param[in] callback The callback run on the worker before it acquires its wait lock.
+ * @note The worker invokes the callback outside the task queue lock.
+ */
+void SetBeforeWorkerWaitCallback(std::function<void()> callback);
 
 // Let we delay to call NotifyToReady until `UngrabNotifyToReady()`.
 void GrabNotifyToReady();

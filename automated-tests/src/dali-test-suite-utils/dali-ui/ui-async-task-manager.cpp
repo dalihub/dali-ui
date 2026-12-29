@@ -28,9 +28,11 @@
 #include <dali/integration-api/adaptor-framework/round-robin-container-view.h>
 #include <dali/public-api/object/base-object.h>
 #include <algorithm>
+#include <atomic>
+#include <cstdint>
 #include <memory>
 #include <unordered_map>
-#include <atomic>
+#include <utility>
 
 // INTERNAL INCLUDE
 #include <dali-ui/ui-environment-variable.h>
@@ -72,7 +74,17 @@ public:
   void         TaskCompleted();
   void         TaskAllCompleted();
 
+  /**
+   * @copydoc Test::AsyncTaskManager::SetBeforeWorkerWaitCallback()
+   */
+  void SetBeforeWorkerWaitCallback(std::function<void()> callback);
+
 public: // Worker thread called method
+  /**
+   * @brief Takes and runs the one-shot callback after an unsuccessful queue check.
+   */
+  void RunBeforeWorkerWaitCallback();
+
   AsyncTaskPtr PopNextTaskToProcess();
   void         CompleteTask(AsyncTaskPtr&& task);
 
@@ -154,6 +166,8 @@ private:
   AsyncRunningTaskContainer   mRunningTasks;   ///< The queue of the running tasks. Must be locked under mRunningTasksMutex.
   AsyncCompletedTaskContainer mCompletedTasks; ///< The queue of the tasks with the async process. Must be locked under mCompletedTasksMutex.
 
+  std::function<void()> mBeforeWorkerWaitCallback; ///< Protected by mWaitingTasksMutex.
+
   RoundRobinContainerView<TaskHelper> mTasks;
 
   Dali::Mutex mWaitingTasksMutex;   ///< Mutex for mWaitingTasks. We can lock mRunningTasksMutex and mCompletedTasksMutex under this scope.
@@ -209,33 +223,86 @@ static Dali::AsyncTaskManager gAsyncTaskManager;
 } // namespace
 
 /**
- * The worker thread for async process
+ * @brief Tracks requests between the worker's last queue check and its wait.
+ * @note The worker and requesters access this state under the same ConditionalWait lock.
+ */
+class AsyncTaskThreadState
+{
+public:
+  /**
+   * @brief Initializes the worker as idle before its first request.
+   */
+  AsyncTaskThreadState() = default;
+
+  /**
+   * @brief Destroys the state after the worker has stopped.
+   */
+  ~AsyncTaskThreadState() = default;
+
+  AsyncTaskThreadState(const AsyncTaskThreadState&)            = delete;
+  AsyncTaskThreadState& operator=(const AsyncTaskThreadState&) = delete;
+
+  /**
+   * @brief Records a request even if the worker has not started waiting yet.
+   * @return True if the worker was idle, false if another worker should also be tried.
+   */
+  bool Request()
+  {
+    const bool wasIdle = mState == State::IDLE;
+    mState             = wasIdle ? State::RUNNING : State::REQUESTED;
+    return wasIdle;
+  }
+
+  /**
+   * @brief Consumes pending requests after an unsuccessful queue check.
+   * @return True if the worker can wait, false if it must check the queue again.
+   */
+  bool PrepareToWait()
+  {
+    const bool canWait = mState != State::REQUESTED;
+    mState             = canWait ? State::IDLE : State::RUNNING;
+    return canWait;
+  }
+
+private:
+  enum class State : uint8_t
+  {
+    IDLE,
+    RUNNING,
+    REQUESTED
+  };
+
+  State mState{State::IDLE};
+};
+
+/**
+ * @brief Processes asynchronous tasks on a worker thread.
  */
 class AsyncTaskThread : public Thread
 {
 public:
   /**
-   * Constructor.
+   * @brief Creates a worker for the task manager.
+   * @param[in] asyncTaskManager The manager that supplies tasks to the worker.
    */
-  AsyncTaskThread(AsyncTaskManager& asyncTaskManager)
+  explicit AsyncTaskThread(AsyncTaskManager& asyncTaskManager)
   : mConditionalWait(),
     mAsyncTaskManager(asyncTaskManager),
     mThreadId(++gThreadId),
     mDestroyThread(false),
-    mIsThreadStarted(false),
-    mIsThreadIdle(true)
+    mIsThreadStarted(false)
   {
   }
 
   /**
-   * Destructor.
+   * @brief Stops the worker and waits for it to exit.
    */
   ~AsyncTaskThread() override
   {
     // Stop the thread
     {
       ConditionalWait::ScopedLock lock(mConditionalWait);
-      mDestroyThread = true;
+      mDestroyThread.store(true);
       mConditionalWait.Notify(lock);
     }
 
@@ -243,37 +310,32 @@ public:
   }
 
   /**
-   * @brief Request the thread to process the task.
-   * @return True if the request is succeeded, otherwise false.
+   * @brief Starts or wakes this worker, remembering requests received while busy.
+   * @return True if the worker was idle, false if another worker should also be tried.
    */
   bool Request()
   {
+    ConditionalWait::ScopedLock lock(mConditionalWait);
+    if(!mState.Request())
+    {
+      return false;
+    }
+
     if(!mIsThreadStarted)
     {
       Start();
       mIsThreadStarted = true;
     }
-
+    else
     {
-      // Lock while adding task to the queue
-      ConditionalWait::ScopedLock lock(mConditionalWait);
-
-      if(mIsThreadIdle)
-      {
-        mIsThreadIdle = false;
-
-        // wake up the thread
-        mConditionalWait.Notify(lock);
-        return true;
-      }
+      mConditionalWait.Notify(lock);
     }
-
-    return false;
+    return true;
   }
 
 protected:
   /**
-   * The entry function of the worker thread.
+   * @brief Processes tasks until shutdown and waits when no task is runnable.
    */
   void Run() override
   {
@@ -283,15 +345,15 @@ protected:
       SetThreadName(temp);
     }
 
-    while(!mDestroyThread)
+    while(!mDestroyThread.load())
     {
       AsyncTaskPtr task = mAsyncTaskManager.PopNextTaskToProcess();
       if(!task)
       {
+        mAsyncTaskManager.RunBeforeWorkerWaitCallback();
         ConditionalWait::ScopedLock lock(mConditionalWait);
-        if(!mDestroyThread)
+        if(!mDestroyThread.load() && mState.PrepareToWait())
         {
-          mIsThreadIdle = true;
           mConditionalWait.Wait(lock);
         }
       }
@@ -300,7 +362,7 @@ protected:
         tet_printf("BEGIN: AsyncTask[%s] Process\n", task->GetTaskName().Data());
         task->Process();
         tet_printf("END: AsyncTask[%s] Process\n", task->GetTaskName().Data());
-        if(!mDestroyThread)
+        if(!mDestroyThread.load())
         {
           mAsyncTaskManager.CompleteTask(std::move(task));
         }
@@ -316,12 +378,12 @@ private:
   AsyncTaskThread& operator=(const AsyncTaskThread& thread) = delete;
 
 private:
-  ConditionalWait   mConditionalWait;
-  AsyncTaskManager& mAsyncTaskManager;
-  uint32_t          mThreadId;
-  bool              mDestroyThread;
-  bool              mIsThreadStarted;
-  bool              mIsThreadIdle;
+  ConditionalWait      mConditionalWait;
+  AsyncTaskManager&    mAsyncTaskManager;
+  uint32_t             mThreadId;
+  std::atomic<bool>    mDestroyThread;
+  bool                 mIsThreadStarted;
+  AsyncTaskThreadState mState; ///< Protected by mConditionalWait.
 };
 
 // AsyncTaskManager::TasksCompletedImpl
@@ -1006,6 +1068,26 @@ void AsyncTaskManager::TaskAllCompleted()
   mTasksCompletedImpl->EmitCompletedTasks();
 }
 
+void AsyncTaskManager::SetBeforeWorkerWaitCallback(std::function<void()> callback)
+{
+  Mutex::ScopedLock lock(mWaitingTasksMutex);
+  mBeforeWorkerWaitCallback.swap(callback);
+}
+
+void AsyncTaskManager::RunBeforeWorkerWaitCallback()
+{
+  std::function<void()> callback;
+  {
+    Mutex::ScopedLock lock(mWaitingTasksMutex);
+    callback.swap(mBeforeWorkerWaitCallback);
+  }
+
+  if(callback)
+  {
+    callback();
+  }
+}
+
 /// Worker thread called
 AsyncTaskPtr AsyncTaskManager::PopNextTaskToProcess()
 {
@@ -1295,6 +1377,12 @@ void ProcessAllCompletedTasks()
 {
   auto asyncTaskManager = Dali::AsyncTaskManager::Get();
   Dali::Internal::Adaptor::GetImplementation(asyncTaskManager).TaskAllCompleted();
+}
+
+void SetBeforeWorkerWaitCallback(std::function<void()> callback)
+{
+  auto asyncTaskManager = Dali::AsyncTaskManager::Get();
+  Dali::Internal::Adaptor::GetImplementation(asyncTaskManager).SetBeforeWorkerWaitCallback(std::move(callback));
 }
 
 void GrabNotifyToReady()
