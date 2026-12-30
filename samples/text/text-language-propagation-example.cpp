@@ -36,6 +36,18 @@ constexpr std::array<const char*, 4>   TITLES{"A / SYSTEM DEFAULT", "B / EXPLICI
 constexpr std::array<std::uint32_t, 4> ACCENTS{0x33766D, 0x3D64B8, 0x966630, 0x91526F};
 constexpr std::array<std::uint32_t, 4> BACKGROUNDS{0xEDF5F2, 0xEEF2FA, 0xFAF3E9, 0xF8EEF3};
 
+#if defined(__cpp_char8_t) && (__cpp_char8_t >= 201811L)
+inline const char* u8s(const char8_t* text)
+{
+  return reinterpret_cast<const char*>(text);
+}
+#else
+inline const char* u8s(const char* text)
+{
+  return text;
+}
+#endif
+
 StackLayout AddStack(View parent, const char* name, StackOrientation orientation = StackOrientation::VERTICAL, bool card = false)
 {
   auto stack = StackLayout::New(orientation);
@@ -150,17 +162,17 @@ private:
     scroll.SetContent(comparisons);
     auto cjk = AddStack(comparisons, "CjkCard", StackOrientation::VERTICAL, true);
     AddText(cjk, "CjkHeading", "CJK / REGIONAL GLYPHS", 13.0f);
-    AddText(cjk, "CjkText", u8"骨 直 令 返 述 葛 曜 遍", 32.0f);
-    AddText(cjk, "CjkMoreText", u8"海 房 羽 祈 食 雪 言 龜", 32.0f);
+    AddText(cjk, "CjkText", u8s(u8"骨 直 令 返 述 葛 曜 遍"), 32.0f);
+    AddText(cjk, "CjkMoreText", u8s(u8"海 房 羽 祈 食 雪 言 龜"), 32.0f);
 
     auto lower = AddStack(comparisons, "ScriptComparisons", StackOrientation::HORIZONTAL);
     lower.SetSpacing(8.0f);
     auto cyrillic = AddStack(lower, "CyrillicCard", StackOrientation::VERTICAL, true);
     FillRemaining(cyrillic);
     AddText(cyrillic, "CyrillicHeading", "CYRILLIC / locl", 13.0f);
-    AddText(cyrillic, "CyrillicText", u8"Привет, мир!  бгдпт", 25.0f).SetMultiLine(true);
+    AddText(cyrillic, "CyrillicText", u8s(u8"Привет, мир!  бгдпт"), 25.0f).SetMultiLine(true);
     AddText(cyrillic, "WrapHeading", "MIXED / WRAPPING", 13.0f);
-    auto mixed = AddText(cyrillic, "MixedText", u8"DALi UI — 한글 日本語 中文 العربية ABC 123", 19.0f);
+    auto mixed = AddText(cyrillic, "MixedText", u8s(u8"DALi UI — 한글 日本語 中文 العربية ABC 123"), 19.0f);
     mixed.SetMultiLine(true);
     mixed.SetLineWrapMode(Text::LineWrapMode::WORD);
     mixed.SetTextOverflowMode(Text::OverflowMode::ELLIPSIS);
@@ -170,8 +182,8 @@ private:
     auto shaping = AddStack(lower, "ShapingCard", StackOrientation::VERTICAL, true);
     FillRemaining(shaping);
     AddText(shaping, "ShapingHeading", "SHAPING / ARABIC + INDIC", 13.0f).SetMultiLine(true);
-    AddText(shaping, "ArabicText", u8"مرحبا بالعالم 123 ABC", 23.0f).SetMultiLine(true);
-    AddText(shaping, "IndicText", u8"नमस्ते दुनिया", 24.0f);
+    AddText(shaping, "ArabicText", u8s(u8"مرحبا بالعالم 123 ABC"), 23.0f).SetMultiLine(true);
+    AddText(shaping, "IndicText", u8s(u8"नमस्ते दुनिया"), 24.0f);
 
     auto footer = AddStack(comparisons, "DirectionComparisons", StackOrientation::HORIZONTAL);
     footer.SetSpacing(8.0f);
@@ -180,7 +192,7 @@ private:
       auto column = AddStack(footer, i ? "InheritColumn" : "LocaleColumn");
       FillRemaining(column);
       AddText(column, "DirectionHeading", i ? "INHERIT / ACTOR DIRECTION" : "LOCALE / TEXT LANGUAGE", 13.0f).SetMultiLine(true);
-      auto text = AddText(column, i ? "InheritText" : "LocaleText", u8"العربية ABC 123", 20.0f);
+      auto text = AddText(column, i ? "InheritText" : "LocaleText", u8s(u8"العربية ABC 123"), 20.0f);
       text.SetLayoutDirectionMode(i ? Text::LayoutDirectionMode::INHERIT : Text::LayoutDirectionMode::LOCALE);
       text.SetMultiLine(true);
       text.SetHorizontalTextAlignment(Text::Alignment::START);
@@ -204,7 +216,7 @@ private:
     toolbar.SetPadding(12.0f, 12.0f, 8.0f, 8.0f);
     mStatus = AddText(toolbar, "CurrentSelection", "", 19.0f);
     mStatus.SetMultiLine(true);
-    AddText(toolbar, "KeyboardShortcuts", "1/2/3/4: font 400/500/600/700  |  B/C/D: select root  |  Left/Right: language  |  Scroll: examples  |  Esc: exit", 16.0f).SetMultiLine(true);
+    AddText(toolbar, "KeyboardShortcuts", u8s(u8"1/2/3/4: font 400/500/600/700  |  B/C/D: select root  |  Left/Right: language  |  Scroll: examples  |  Esc: exit"), 16.0f).SetMultiLine(true);
     auto panels = AddStack(root, "PanelArea");
     FillRemaining(panels);
     for(std::size_t row = 0u; row < 2u; ++row)

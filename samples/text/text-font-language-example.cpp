@@ -23,6 +23,21 @@
 using namespace Dali;
 using namespace Dali::Ui;
 
+namespace
+{
+#if defined(__cpp_char8_t) && (__cpp_char8_t >= 201811L)
+inline const char* u8s(const char8_t* text)
+{
+  return reinterpret_cast<const char*>(text);
+}
+#else
+inline const char* u8s(const char* text)
+{
+  return text;
+}
+#endif
+} // namespace
+
 class FontLanguageExample : public ConnectionTracker
 {
 public:
@@ -110,15 +125,15 @@ private:
     comparisons.SetSpacing(0.0f);
 
     // These code points show differences among the regional SamsungOneUI faces.
-    constexpr std::array<const char*, 2> CJK{
-      u8"骨 直 令 返 述 葛 曜 遍",
-      u8"海 房 羽 祈 食 雪 言 龜"};
+    const std::array<const char*, 2> CJK{
+      u8s(u8"骨 直 令 返 述 葛 曜 遍"),
+      u8s(u8"海 房 羽 祈 食 雪 言 龜")};
     // OpenType 'locl' variants used for Cyrillic shaping:
     // Bulgarian: в, г, д, ж, з, и, й, к, л, п, т, ц, ш, щ, ю
     // Serbian and Macedonian: б, г, д, п, т
-    constexpr std::array<const char*, 2> CYRILLIC{
-      u8"б в г д ж з и й",
-      u8"к л п т ц ш щ ю"};
+    const std::array<const char*, 2> CYRILLIC{
+      u8s(u8"б в г д ж з и й"),
+      u8s(u8"к л п т ц ш щ ю")};
     constexpr std::array<const char*, 6> CJK_LANGUAGES{
       Actor::INHERIT_LANGUAGE, "ko_KR.UTF-8", "ja_JP.UTF-8", "zh_CN.UTF-8", "zh_HK.UTF-8", "zh_TW.UTF-8"};
     constexpr std::array<const char*, 6> CYRILLIC_LANGUAGES{
@@ -129,7 +144,7 @@ private:
       AddRow(row, CJK_LANGUAGES[i], CJK);
       AddRow(row, CYRILLIC_LANGUAGES[i], CYRILLIC);
     }
-    AddLabel(root, u8"← / →  Change font family", 14.0f);
+    AddLabel(root, u8s(u8"← / →  Change font family"), 14.0f);
   }
 
   void OnKeyEvent(Window, KeyEvent event)
