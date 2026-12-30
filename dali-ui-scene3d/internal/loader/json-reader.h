@@ -20,10 +20,11 @@
 // EXTERNAL INCLUDES
 #include <dali-ui-foundation/integration-api/builder/json-parser.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
-#include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -272,197 +273,92 @@ struct Read
 };
 
 /**
- * @brief Abstract property descriptor for reading a named JSON field into an object of type T.
+ * @brief Describes a JSON key and how to read it into a member or setter.
  *
- * @tparam T Target struct/class type
+ * @tparam Member Pointer to a data member or setter
+ * @tparam ReadValue Function that decodes the JSON node
+ * @tparam Size Size of the key literal including the terminating null
  */
-template<typename T>
-class PropertyBase
+template<auto Member, auto ReadValue, std::size_t Size>
+struct Property
 {
-public:
+  static constexpr std::size_t KEY_SIZE = Size;
+
   /**
-   * @brief Constructs a property reader bound to @p key.
+   * @brief Decodes a property and applies it to the target.
    *
-   * @param[in] key JSON object key name
+   * @tparam T Destination object type
+   * @param[in] node Value of the JSON property
+   * @param[in,out] target Object to update
    */
-  explicit PropertyBase(std::string key)
-  : mKey(std::move(key))
+  template<typename T>
+  static void Apply(const Node& node, T& target)
   {
+    if constexpr(std::is_member_function_pointer_v<decltype(Member)>)
+    {
+      (target.*Member)(ReadValue(node));
+    }
+    else
+    {
+      target.*Member = ReadValue(node);
+    }
   }
 
-  /**
-   * @brief Virtual destructor.
-   */
-  virtual ~PropertyBase() = default;
-
-  /**
-   * @brief Returns the JSON key associated with this property.
-   *
-   * @return Key string reference
-   */
-  const std::string& GetKey() const noexcept
-  {
-    return mKey;
-  }
-
-  /**
-   * @brief Reads @p node and writes the decoded value into @p target.
-   *
-   * @param[in] node JSON property value node
-   * @param[out] target Destination C++ object
-   */
-  virtual void ReadValue(const Node& node, T& target) const = 0;
-
-private:
-  std::string mKey;
+  const char (&key)[Size];
 };
 
 /**
- * @brief Concrete property descriptor writing into a data member pointer of T.
+ * @brief Associates a key literal with a property decoder, deducing the key size.
  *
- * @tparam T Target struct/class type
- * @tparam OwnerType Base or derived class owning the member
- * @tparam U Member value type
+ * @tparam Member Pointer to a data member or setter
+ * @tparam ReadValue Function that decodes the JSON node
+ * @tparam Size Size of the key literal including the terminating null
+ * @param[in] key JSON property name
+ * @return Property descriptor used to construct a reader
  */
-template<typename T, typename OwnerType, typename U>
-class MemberProperty final : public PropertyBase<T>
+template<auto Member, auto ReadValue, std::size_t Size>
+constexpr auto MakeProperty(const char (&key)[Size])
 {
-public:
-  using ReadFn    = U (*)(const Node&);
-  using MemberPtr = U OwnerType::*;
-
-  /**
-   * @brief Constructs a member property reader.
-   *
-   * @param[in] key JSON object key
-   * @param[in] readFn Reader function producing U from a JSON node
-   * @param[in] memberPtr Pointer-to-member on OwnerType
-   */
-  MemberProperty(std::string key, ReadFn readFn, MemberPtr memberPtr)
-  : PropertyBase<T>(std::move(key)),
-    mReadFn(readFn),
-    mMemberPtr(memberPtr)
-  {
-  }
-
-  /**
-   * @copydoc PropertyBase::ReadValue
-   */
-  void ReadValue(const Node& node, T& target) const override
-  {
-    target.*mMemberPtr = mReadFn(node);
-  }
-
-private:
-  ReadFn    mReadFn;
-  MemberPtr mMemberPtr;
-};
+  return Property<Member, ReadValue, Size>{key};
+}
 
 /**
- * @brief Concrete property descriptor invoking a setter method on T.
+ * @brief Looks up JSON properties in a table sorted at compile time.
  *
- * @tparam T Target struct/class type
- * @tparam U Decoded value type
- */
-template<typename T, typename U>
-class SetterProperty final : public PropertyBase<T>
-{
-public:
-  using ReadFn = U (*)(const Node&);
-  using Setter = void (T::*)(const U&);
-
-  /**
-   * @brief Constructs a setter property reader.
-   *
-   * @param[in] key JSON object key
-   * @param[in] readFn Reader function producing U from a JSON node
-   * @param[in] setter Member setter function on T
-   */
-  SetterProperty(std::string key, ReadFn readFn, Setter setter)
-  : PropertyBase<T>(std::move(key)),
-    mReadFn(readFn),
-    mSetter(setter)
-  {
-  }
-
-  /**
-   * @copydoc PropertyBase::ReadValue
-   */
-  void ReadValue(const Node& node, T& target) const override
-  {
-    (target.*mSetter)(mReadFn(node));
-  }
-
-private:
-  ReadFn mReadFn;
-  Setter mSetter;
-};
-
-/**
- * @brief Sorted property-table reader that deserializes a JSON object into an instance of T.
+ * The table owns the key bytes. Member and decoder pointers are template
+ * arguments so the table needs neither load-time relocations nor cleanup.
+ * Concurrent calls must use separate targets and thread-safe decoders.
  *
- * @tparam T Target struct/class type
+ * @tparam Properties Property descriptors in declaration order
  */
-template<typename T>
+template<typename... Properties>
 class Reader
 {
 public:
-  /// @brief Default constructor.
-  Reader() = default;
+  /**
+   * @brief Copies keys into lookup order, placing later duplicates first.
+   *
+   * @param[in] properties Property descriptors produced by MakeProperty
+   */
+  constexpr explicit Reader(Properties... properties)
+  {
+    std::size_t index = 0u;
+    (Insert(properties.key, index++), ...);
+  }
 
-  /// @brief Destructor.
-  ~Reader() = default;
-
-  /// @brief Deleted copy constructor.
-  Reader(const Reader&) = delete;
-
-  /// @brief Deleted copy assignment operator.
+  Reader()                         = delete;
+  Reader(const Reader&)            = delete;
   Reader& operator=(const Reader&) = delete;
-
-  /// @brief Default move constructor.
-  Reader(Reader&&) noexcept = default;
-
-  /// @brief Default move assignment operator.
-  Reader& operator=(Reader&&) noexcept = default;
+  ~Reader()                        = default;
 
   /**
-   * @brief Registers a direct or base-class member property on this reader.
+   * @brief Reads known fields, leaving missing properties unchanged.
    *
-   * @tparam OwnerType Class owning the member (T or a base of T)
-   * @tparam U Member value type
-   * @param[in] key JSON property name
-   * @param[in] readFn Value reader function
-   * @param[in] memberPtr Pointer to member on OwnerType
-   * @return Reference to this reader for chaining
+   * @tparam T Destination object type
+   * @param[in] objectNode JSON object to read
+   * @param[in,out] target Object to update
    */
-  template<typename OwnerType, typename U>
-  Reader<T>& RegisterMember(std::string key, U (*readFn)(const Node&), U OwnerType::* memberPtr)
-  {
-    static_assert(std::is_base_of_v<OwnerType, T>, "OwnerType must be T or a base class of T");
-    return InsertProperty(std::make_unique<MemberProperty<T, OwnerType, U>>(std::move(key), readFn, memberPtr));
-  }
-
-  /**
-   * @brief Registers a setter-based property on this reader.
-   *
-   * @tparam U Value type passed to setter
-   * @param[in] key JSON property name
-   * @param[in] readFn Value reader function
-   * @param[in] setter Member setter taking const U&
-   * @return Reference to this reader for chaining
-   */
-  template<typename U>
-  Reader<T>& RegisterSetter(std::string key, U (*readFn)(const Node&), void (T::*setter)(const U&))
-  {
-    return InsertProperty(std::make_unique<SetterProperty<T, U>>(std::move(key), readFn, setter));
-  }
-
-  /**
-   * @brief Deserializes all registered properties present on @p objectNode into @p target.
-   *
-   * @param[in] objectNode JSON object node
-   * @param[out] target Destination object
-   */
+  template<typename T>
   void ReadObject(const Node& objectNode, T& target) const
   {
     Json::Object(objectNode);
@@ -473,44 +369,71 @@ public:
       {
         continue;
       }
-      const std::string_view childKey(child.first);
-      auto                   found = std::lower_bound(
-        mProperties.begin(),
-        mProperties.end(),
-        childKey,
-        [](const std::unique_ptr<PropertyBase<T>>& prop, std::string_view key)
+      const std::string_view key(child.first);
+      const auto             found = std::lower_bound(mKeys.begin(), mKeys.end(), key, Key::Less);
+      if(found != mKeys.end() && found->Name() == key)
       {
-        return std::string_view(prop->GetKey()) < key;
-      });
-      if(found != mProperties.end() && (*found)->GetKey() == childKey)
-      {
-        (*found)->ReadValue(child.second, target);
+        // Dispatch in declaration order without storing function pointers.
+        std::size_t index = 0u;
+        (void)((index++ == found->index && (Properties::Apply(child.second, target), true)) || ...);
       }
     }
   }
 
 private:
-  Reader<T>& InsertProperty(std::unique_ptr<PropertyBase<T>> prop)
+  struct Key
   {
-    auto insertPos = std::lower_bound(
-      mProperties.begin(),
-      mProperties.end(),
-      prop->GetKey(),
-      [](const std::unique_ptr<PropertyBase<T>>& existing, const std::string& key)
+    /**
+     * @brief Returns a view of the stored key.
+     *
+     * @return JSON property name
+     */
+    constexpr std::string_view Name() const
     {
-      return existing->GetKey() < key;
-    });
-    if(insertPos == mProperties.end() || (*insertPos)->GetKey() != prop->GetKey())
-    {
-      mProperties.insert(insertPos, std::move(prop));
+      return {bytes, length};
     }
-    else
+
+    /**
+     * @brief Compares a stored key with the requested name.
+     *
+     * @param[in] entry Key in the lookup table
+     * @param[in] name Requested property name
+     * @return True if the key precedes the name, false otherwise
+     */
+    static bool Less(const Key& entry, std::string_view name)
     {
-      *insertPos = std::move(prop);
+      return entry.Name() < name;
     }
-    return *this;
+
+    std::size_t index;
+    std::size_t length;
+    char        bytes[std::max({Properties::KEY_SIZE...})];
+  };
+
+  /**
+   * @brief Inserts a key into the sorted prefix of the table.
+   *
+   * @param[in] name JSON property name
+   * @param[in] index Declaration index and number of keys already inserted
+   */
+  constexpr void Insert(std::string_view name, std::size_t index)
+  {
+    std::size_t position = index;
+    while(position > 0u && name <= mKeys[position - 1u].Name())
+    {
+      mKeys[position] = mKeys[position - 1u];
+      --position;
+    }
+    Key& key   = mKeys[position];
+    key.index  = index;
+    key.length = name.size();
+    for(std::size_t i = 0u; i < name.size(); ++i)
+    {
+      key.bytes[i] = name[i];
+    }
   }
 
-  std::vector<std::unique_ptr<PropertyBase<T>>> mProperties;
+private:
+  std::array<Key, sizeof...(Properties)> mKeys{};
 };
 } // namespace DALI_NAMESPACE::Ui::Scene3D::Loader::Json

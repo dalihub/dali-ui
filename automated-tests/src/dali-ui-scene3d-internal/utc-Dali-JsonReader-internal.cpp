@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace Dali;
@@ -50,18 +51,21 @@ struct NestedJsonChild
   std::string label;
 };
 
+/**
+ * @brief Reads a nested test object.
+ *
+ * @param[in] node JSON object containing the child properties
+ * @return Decoded child
+ */
 NestedJsonChild ReadNestedJsonChild(const Json::Node& node)
 {
-  static const auto reader = []()
-  {
-    Json::Reader<NestedJsonChild> r;
-    r.RegisterMember("id", &Json::Read::Number<int32_t>, &NestedJsonChild::id)
-      .RegisterMember("label", &Json::Read::String, &NestedJsonChild::label);
-    return r;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&NestedJsonChild::id, Json::Read::Number<int32_t>>("id"),
+    Json::MakeProperty<&NestedJsonChild::label, Json::Read::String>("label"),
+  };
 
   NestedJsonChild out;
-  reader.ReadObject(node, out);
+  READER.ReadObject(node, out);
   return out;
 }
 
@@ -73,6 +77,7 @@ struct SampleJsonObject
   float                ratio{0.0f};
   float                intAsFloat{0.0f};
   SampleJsonMode       mode{SampleJsonMode::FIRST};
+  std::string          replacedTitle;
   std::string          title;
   std::string          subtitle;
   std::vector<int32_t> values;
@@ -124,28 +129,30 @@ int UtcDaliJsonReaderParseAndDeserializeP(void)
   DALI_TEST_EQUALS(Json::Read::Number<int32_t>(*floatCountNode), 7, TEST_LOCATION);
   DALI_TEST_EQUALS(Json::Read::Number<uint32_t>(*floatCountNode), 7u, TEST_LOCATION);
 
-  Json::Reader<SampleJsonObject> reader;
-  reader.RegisterMember("flag", &Json::Read::Boolean, &SampleJsonObject::flag)
-    .RegisterMember("intFlag", &Json::Read::Boolean, &SampleJsonObject::intFlag)
-    .RegisterMember("count", &Json::Read::Number<int32_t>, &SampleJsonObject::count)
-    .RegisterMember("ratio", &Json::Read::Number<float>, &SampleJsonObject::ratio)
-    .RegisterMember("intAsFloat", &Json::Read::Number<float>, &SampleJsonObject::intAsFloat)
-    .RegisterMember("mode", &Json::Read::Enum<SampleJsonMode>, &SampleJsonObject::mode)
-    .RegisterMember("title", &Json::Read::String, &SampleJsonObject::title)
-    // Re-registering an existing key exercises property replacement in InsertProperty.
-    .RegisterMember("title", &Json::Read::String, &SampleJsonObject::title)
-    .RegisterSetter("subtitle", &Json::Read::String, &SampleJsonObject::SetSubtitle)
-    .RegisterMember("values", &Json::Read::Array<int32_t, &Json::Read::Number<int32_t>>, &SampleJsonObject::values)
-    .RegisterMember("nested", &ReadNestedJsonChild, &SampleJsonObject::nested);
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&SampleJsonObject::flag, Json::Read::Boolean>("flag"),
+    Json::MakeProperty<&SampleJsonObject::intFlag, Json::Read::Boolean>("intFlag"),
+    Json::MakeProperty<&SampleJsonObject::count, Json::Read::Number<int32_t>>("count"),
+    Json::MakeProperty<&SampleJsonObject::ratio, Json::Read::Number<float>>("ratio"),
+    Json::MakeProperty<&SampleJsonObject::intAsFloat, Json::Read::Number<float>>("intAsFloat"),
+    Json::MakeProperty<&SampleJsonObject::mode, Json::Read::Enum<SampleJsonMode>>("mode"),
+    Json::MakeProperty<&SampleJsonObject::replacedTitle, Json::Read::String>("title"),
+    Json::MakeProperty<&SampleJsonObject::title, Json::Read::String>("title"),
+    Json::MakeProperty<&SampleJsonObject::SetSubtitle, Json::Read::String>("subtitle"),
+    Json::MakeProperty<&SampleJsonObject::values, Json::Read::Array<int32_t, &Json::Read::Number<int32_t>>>("values"),
+    Json::MakeProperty<&SampleJsonObject::nested, ReadNestedJsonChild>("nested"),
+  };
 
+  static_assert(std::is_trivially_destructible_v<decltype(READER)>);
   SampleJsonObject parsed;
-  reader.ReadObject(*root, parsed);
+  READER.ReadObject(*root, parsed);
   DALI_TEST_EQUALS(parsed.flag, true, TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.intFlag, true, TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.count, 42, TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.ratio, 1.5f, 0.001f, TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.intAsFloat, 3.0f, 0.001f, TEST_LOCATION);
   DALI_TEST_CHECK(parsed.mode == SampleJsonMode::SECOND);
+  DALI_TEST_CHECK(parsed.replacedTitle.empty());
   DALI_TEST_EQUALS(parsed.title, std::string("Scene3D"), TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.subtitle, std::string("GltfReader"), TEST_LOCATION);
   DALI_TEST_EQUALS(parsed.values.size(), size_t{3u}, TEST_LOCATION);

@@ -193,428 +193,505 @@ Gltf2::Mesh::Extras ReadMeshExtras(const Json::Node& node)
   return extras;
 }
 
+/**
+ * @brief Reads a glTF Buffer object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Buffer ReadBuffer(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Buffer> reader;
-    reader.RegisterMember("byteLength", Json::Read::Number<uint32_t>, &Gltf2::Buffer::mByteLength);
-    reader.RegisterMember("uri", Json::Read::StringView, &Gltf2::Buffer::mUri);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Buffer::mByteLength, Json::Read::Number<uint32_t>>("byteLength"),
+    Json::MakeProperty<&Gltf2::Buffer::mUri, Json::Read::StringView>("uri"),
+  };
   Gltf2::Buffer result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF BufferView object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::BufferView ReadBufferView(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::BufferView> reader;
-    reader.RegisterMember("buffer", Json::Read::Number<Index>, &Gltf2::BufferView::mBuffer);
-    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteOffset);
-    reader.RegisterMember("byteLength", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteLength);
-    reader.RegisterMember("byteStride", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mByteStride);
-    reader.RegisterMember("target", Json::Read::Number<uint32_t>, &Gltf2::BufferView::mTarget);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::BufferView::mBuffer, Json::Read::Number<Index>>("buffer"),
+    Json::MakeProperty<&Gltf2::BufferView::mByteOffset, Json::Read::Number<uint32_t>>("byteOffset"),
+    Json::MakeProperty<&Gltf2::BufferView::mByteLength, Json::Read::Number<uint32_t>>("byteLength"),
+    Json::MakeProperty<&Gltf2::BufferView::mByteStride, Json::Read::Number<uint32_t>>("byteStride"),
+    Json::MakeProperty<&Gltf2::BufferView::mTarget, Json::Read::Number<uint32_t>>("target"),
+  };
   Gltf2::BufferView result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Accessor::Sparse::Indices object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Accessor::Sparse::Indices ReadAccessorSparseIndices(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Accessor::Sparse::Indices> reader;
-    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::Sparse::Indices::mBufferView);
-    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::Indices::mByteOffset);
-    reader.RegisterMember("componentType", Json::Read::Enum<Gltf2::ComponentType>, &Gltf2::Accessor::Sparse::Indices::mComponentType);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::Indices::mBufferView, Json::Read::Number<Index>>("bufferView"),
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::Indices::mByteOffset, Json::Read::Number<uint32_t>>("byteOffset"),
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::Indices::mComponentType, Json::Read::Enum<Gltf2::ComponentType>>("componentType"),
+  };
   Gltf2::Accessor::Sparse::Indices result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Accessor::Sparse::Values object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Accessor::Sparse::Values ReadAccessorSparseValues(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Accessor::Sparse::Values> reader;
-    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::Sparse::Values::mBufferView);
-    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::Values::mByteOffset);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::Values::mBufferView, Json::Read::Number<Index>>("bufferView"),
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::Values::mByteOffset, Json::Read::Number<uint32_t>>("byteOffset"),
+  };
   Gltf2::Accessor::Sparse::Values result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Accessor::Sparse object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Accessor::Sparse ReadAccessorSparse(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Accessor::Sparse> reader;
-    reader.RegisterMember("count", Json::Read::Number<uint32_t>, &Gltf2::Accessor::Sparse::mCount);
-    reader.RegisterMember("indices", ReadAccessorSparseIndices, &Gltf2::Accessor::Sparse::mIndices);
-    reader.RegisterMember("values", ReadAccessorSparseValues, &Gltf2::Accessor::Sparse::mValues);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::mCount, Json::Read::Number<uint32_t>>("count"),
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::mIndices, ReadAccessorSparseIndices>("indices"),
+    Json::MakeProperty<&Gltf2::Accessor::Sparse::mValues, ReadAccessorSparseValues>("values"),
+  };
   Gltf2::Accessor::Sparse result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Accessor object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Accessor ReadAccessor(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Accessor> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Accessor::mName);
-    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Accessor::mBufferView);
-    reader.RegisterMember("byteOffset", Json::Read::Number<uint32_t>, &Gltf2::Accessor::mByteOffset);
-    reader.RegisterMember("componentType", Json::Read::Enum<Gltf2::ComponentType>, &Gltf2::Accessor::mComponentType);
-    reader.RegisterMember("normalized", Json::Read::Boolean, &Gltf2::Accessor::mNormalized);
-    reader.RegisterMember("count", Json::Read::Number<uint32_t>, &Gltf2::Accessor::mCount);
-    reader.RegisterMember("type", ReadAccessorType, &Gltf2::Accessor::mType);
-    reader.RegisterMember("min", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMin);
-    reader.RegisterMember("max", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Accessor::mMax);
-    reader.RegisterSetter("sparse", ReadAccessorSparse, &Gltf2::Accessor::SetSparse);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Accessor::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Accessor::mBufferView, Json::Read::Number<Index>>("bufferView"),
+    Json::MakeProperty<&Gltf2::Accessor::mByteOffset, Json::Read::Number<uint32_t>>("byteOffset"),
+    Json::MakeProperty<&Gltf2::Accessor::mComponentType, Json::Read::Enum<Gltf2::ComponentType>>("componentType"),
+    Json::MakeProperty<&Gltf2::Accessor::mNormalized, Json::Read::Boolean>("normalized"),
+    Json::MakeProperty<&Gltf2::Accessor::mCount, Json::Read::Number<uint32_t>>("count"),
+    Json::MakeProperty<&Gltf2::Accessor::mType, ReadAccessorType>("type"),
+    Json::MakeProperty<&Gltf2::Accessor::mMin, Json::Read::Array<float, Json::Read::Number<float>>>("min"),
+    Json::MakeProperty<&Gltf2::Accessor::mMax, Json::Read::Array<float, Json::Read::Number<float>>>("max"),
+    Json::MakeProperty<&Gltf2::Accessor::SetSparse, ReadAccessorSparse>("sparse"),
+  };
   Gltf2::Accessor result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Image object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Image ReadImage(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Image> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Image::mName);
-    reader.RegisterMember("uri", Json::Read::StringView, &Gltf2::Image::mUri);
-    reader.RegisterMember("mimeType", Json::Read::StringView, &Gltf2::Image::mMimeType);
-    reader.RegisterMember("bufferView", Json::Read::Number<Index>, &Gltf2::Image::mBufferView);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Image::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Image::mUri, Json::Read::StringView>("uri"),
+    Json::MakeProperty<&Gltf2::Image::mMimeType, Json::Read::StringView>("mimeType"),
+    Json::MakeProperty<&Gltf2::Image::mBufferView, Json::Read::Number<Index>>("bufferView"),
+  };
   Gltf2::Image result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Sampler object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Sampler ReadSampler(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Sampler> reader;
-    reader.RegisterMember("minFilter", Json::Read::Enum<Gltf2::FilterType>, &Gltf2::Sampler::mMinFilter);
-    reader.RegisterMember("magFilter", Json::Read::Enum<Gltf2::FilterType>, &Gltf2::Sampler::mMagFilter);
-    reader.RegisterMember("wrapS", Json::Read::Enum<Gltf2::WrapType>, &Gltf2::Sampler::mWrapS);
-    reader.RegisterMember("wrapT", Json::Read::Enum<Gltf2::WrapType>, &Gltf2::Sampler::mWrapT);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Sampler::mMinFilter, Json::Read::Enum<Gltf2::FilterType>>("minFilter"),
+    Json::MakeProperty<&Gltf2::Sampler::mMagFilter, Json::Read::Enum<Gltf2::FilterType>>("magFilter"),
+    Json::MakeProperty<&Gltf2::Sampler::mWrapS, Json::Read::Enum<Gltf2::WrapType>>("wrapS"),
+    Json::MakeProperty<&Gltf2::Sampler::mWrapT, Json::Read::Enum<Gltf2::WrapType>>("wrapT"),
+  };
   Gltf2::Sampler result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Texture object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Texture ReadTexture(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Texture> reader;
-    reader.RegisterMember("source", Json::Read::Number<Index>, &Gltf2::Texture::mSource);
-    reader.RegisterMember("sampler", Json::Read::Number<Index>, &Gltf2::Texture::mSampler);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Texture::mSource, Json::Read::Number<Index>>("source"),
+    Json::MakeProperty<&Gltf2::Texture::mSampler, Json::Read::Number<Index>>("sampler"),
+  };
   Gltf2::Texture result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF TextureTransform object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::TextureTransform ReadTextureTransform(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::TextureTransform> reader;
-    reader.RegisterMember("offset", ReadFixedFloatVector<Dali::Vector2, 2u>, &Gltf2::TextureTransform::mUvOffset);
-    reader.RegisterMember("rotation", Json::Read::Number<float>, &Gltf2::TextureTransform::mRotation);
-    reader.RegisterMember("scale", ReadFixedFloatVector<Dali::Vector2, 2u>, &Gltf2::TextureTransform::mUvScale);
-    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::TextureTransform::mTexCoord);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::TextureTransform::mUvOffset, ReadFixedFloatVector<Dali::Vector2, 2u>>("offset"),
+    Json::MakeProperty<&Gltf2::TextureTransform::mRotation, Json::Read::Number<float>>("rotation"),
+    Json::MakeProperty<&Gltf2::TextureTransform::mUvScale, ReadFixedFloatVector<Dali::Vector2, 2u>>("scale"),
+    Json::MakeProperty<&Gltf2::TextureTransform::mTexCoord, Json::Read::Number<uint32_t>>("texCoord"),
+  };
   Gltf2::TextureTransform result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF TextureExtensions object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::TextureExtensions ReadTextureExtensions(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::TextureExtensions> reader;
-    reader.RegisterSetter("KHR_texture_transform", ReadTextureTransform, &Gltf2::TextureExtensions::SetTextureTransform);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::TextureExtensions::SetTextureTransform, ReadTextureTransform>("KHR_texture_transform"),
+  };
   Gltf2::TextureExtensions result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF TextureInfo object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::TextureInfo ReadTextureInfo(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::TextureInfo> reader;
-    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::TextureInfo::mIndex);
-    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::TextureInfo::mTexCoord);
-    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::TextureInfo::mExtensions);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::TextureInfo::mIndex, Json::Read::Number<Index>>("index"),
+    Json::MakeProperty<&Gltf2::TextureInfo::mTexCoord, Json::Read::Number<uint32_t>>("texCoord"),
+    Json::MakeProperty<&Gltf2::TextureInfo::mExtensions, ReadTextureExtensions>("extensions"),
+  };
   Gltf2::TextureInfo result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF NormalTextureInfo object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::NormalTextureInfo ReadNormalTextureInfo(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::NormalTextureInfo> reader;
-    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::NormalTextureInfo::mIndex);
-    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::NormalTextureInfo::mTexCoord);
-    reader.RegisterMember("scale", Json::Read::Number<float>, &Gltf2::NormalTextureInfo::mScale);
-    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::NormalTextureInfo::mExtensions);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::NormalTextureInfo::mIndex, Json::Read::Number<Index>>("index"),
+    Json::MakeProperty<&Gltf2::NormalTextureInfo::mTexCoord, Json::Read::Number<uint32_t>>("texCoord"),
+    Json::MakeProperty<&Gltf2::NormalTextureInfo::mScale, Json::Read::Number<float>>("scale"),
+    Json::MakeProperty<&Gltf2::NormalTextureInfo::mExtensions, ReadTextureExtensions>("extensions"),
+  };
   Gltf2::NormalTextureInfo result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF OcclusionTextureInfo object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::OcclusionTextureInfo ReadOcclusionTextureInfo(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::OcclusionTextureInfo> reader;
-    reader.RegisterMember("index", Json::Read::Number<Index>, &Gltf2::OcclusionTextureInfo::mIndex);
-    reader.RegisterMember("texCoord", Json::Read::Number<uint32_t>, &Gltf2::OcclusionTextureInfo::mTexCoord);
-    reader.RegisterMember("strength", Json::Read::Number<float>, &Gltf2::OcclusionTextureInfo::mStrength);
-    reader.RegisterMember("extensions", ReadTextureExtensions, &Gltf2::OcclusionTextureInfo::mExtensions);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::OcclusionTextureInfo::mIndex, Json::Read::Number<Index>>("index"),
+    Json::MakeProperty<&Gltf2::OcclusionTextureInfo::mTexCoord, Json::Read::Number<uint32_t>>("texCoord"),
+    Json::MakeProperty<&Gltf2::OcclusionTextureInfo::mStrength, Json::Read::Number<float>>("strength"),
+    Json::MakeProperty<&Gltf2::OcclusionTextureInfo::mExtensions, ReadTextureExtensions>("extensions"),
+  };
   Gltf2::OcclusionTextureInfo result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Material::PbrMetallicRoughness object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Material::PbrMetallicRoughness ReadMaterialPbr(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Material::PbrMetallicRoughness> reader;
-    reader.RegisterMember("baseColorFactor", ReadFixedFloatVector<Dali::Vector4, 4u>, &Gltf2::Material::PbrMetallicRoughness::mBaseColorFactor);
-    reader.RegisterMember("baseColorTexture", ReadTextureInfo, &Gltf2::Material::PbrMetallicRoughness::mBaseColorTexture);
-    reader.RegisterMember("metallicRoughnessTexture", ReadTextureInfo, &Gltf2::Material::PbrMetallicRoughness::mMetallicRoughnessTexture);
-    reader.RegisterMember("metallicFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mMetallicFactor);
-    reader.RegisterMember("roughnessFactor", Json::Read::Number<float>, &Gltf2::Material::PbrMetallicRoughness::mRoughnessFactor);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Material::PbrMetallicRoughness::mBaseColorFactor, ReadFixedFloatVector<Dali::Vector4, 4u>>("baseColorFactor"),
+    Json::MakeProperty<&Gltf2::Material::PbrMetallicRoughness::mBaseColorTexture, ReadTextureInfo>("baseColorTexture"),
+    Json::MakeProperty<&Gltf2::Material::PbrMetallicRoughness::mMetallicRoughnessTexture, ReadTextureInfo>("metallicRoughnessTexture"),
+    Json::MakeProperty<&Gltf2::Material::PbrMetallicRoughness::mMetallicFactor, Json::Read::Number<float>>("metallicFactor"),
+    Json::MakeProperty<&Gltf2::Material::PbrMetallicRoughness::mRoughnessFactor, Json::Read::Number<float>>("roughnessFactor"),
+  };
   Gltf2::Material::PbrMetallicRoughness result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Material object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Material ReadMaterial(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Material> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Material::mName);
-    reader.RegisterMember("pbrMetallicRoughness", ReadMaterialPbr, &Gltf2::Material::mPbrMetallicRoughness);
-    reader.RegisterMember("normalTexture", ReadNormalTextureInfo, &Gltf2::Material::mNormalTexture);
-    reader.RegisterMember("occlusionTexture", ReadOcclusionTextureInfo, &Gltf2::Material::mOcclusionTexture);
-    reader.RegisterMember("emissiveTexture", ReadTextureInfo, &Gltf2::Material::mEmissiveTexture);
-    reader.RegisterMember("emissiveFactor", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Material::mEmissiveFactor);
-    reader.RegisterMember("alphaMode", ReadAlphaMode, &Gltf2::Material::mAlphaMode);
-    reader.RegisterMember("alphaCutoff", Json::Read::Number<float>, &Gltf2::Material::mAlphaCutoff);
-    reader.RegisterMember("doubleSided", Json::Read::Boolean, &Gltf2::Material::mDoubleSided);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Material::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Material::mPbrMetallicRoughness, ReadMaterialPbr>("pbrMetallicRoughness"),
+    Json::MakeProperty<&Gltf2::Material::mNormalTexture, ReadNormalTextureInfo>("normalTexture"),
+    Json::MakeProperty<&Gltf2::Material::mOcclusionTexture, ReadOcclusionTextureInfo>("occlusionTexture"),
+    Json::MakeProperty<&Gltf2::Material::mEmissiveTexture, ReadTextureInfo>("emissiveTexture"),
+    Json::MakeProperty<&Gltf2::Material::mEmissiveFactor, ReadFixedFloatVector<Dali::Vector3, 3u>>("emissiveFactor"),
+    Json::MakeProperty<&Gltf2::Material::mAlphaMode, ReadAlphaMode>("alphaMode"),
+    Json::MakeProperty<&Gltf2::Material::mAlphaCutoff, Json::Read::Number<float>>("alphaCutoff"),
+    Json::MakeProperty<&Gltf2::Material::mDoubleSided, Json::Read::Boolean>("doubleSided"),
+  };
   Gltf2::Material result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Mesh::Primitive object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Mesh::Primitive ReadMeshPrimitive(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Mesh::Primitive> reader;
-    reader.RegisterMember("attributes", ReadPrimitiveAttributes, &Gltf2::Mesh::Primitive::mAttributes);
-    reader.RegisterMember("targets", Json::Read::Array<Gltf2::Mesh::Primitive::MorphTarget, ReadMorphTarget>, &Gltf2::Mesh::Primitive::mTargets);
-    reader.RegisterMember("indices", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mIndices);
-    reader.RegisterMember("material", Json::Read::Number<Index>, &Gltf2::Mesh::Primitive::mMaterial);
-    reader.RegisterMember("mode", ReadPrimitiveMode, &Gltf2::Mesh::Primitive::mMode);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Mesh::Primitive::mAttributes, ReadPrimitiveAttributes>("attributes"),
+    Json::MakeProperty<&Gltf2::Mesh::Primitive::mTargets, Json::Read::Array<Gltf2::Mesh::Primitive::MorphTarget, ReadMorphTarget>>("targets"),
+    Json::MakeProperty<&Gltf2::Mesh::Primitive::mIndices, Json::Read::Number<Index>>("indices"),
+    Json::MakeProperty<&Gltf2::Mesh::Primitive::mMaterial, Json::Read::Number<Index>>("material"),
+    Json::MakeProperty<&Gltf2::Mesh::Primitive::mMode, ReadPrimitiveMode>("mode"),
+  };
   Gltf2::Mesh::Primitive result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Mesh object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Mesh ReadMesh(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Mesh> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Mesh::mName);
-    reader.RegisterMember("primitives", Json::Read::Array<Gltf2::Mesh::Primitive, ReadMeshPrimitive>, &Gltf2::Mesh::mPrimitives);
-    reader.RegisterMember("weights", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Mesh::mWeights);
-    reader.RegisterMember("extras", ReadMeshExtras, &Gltf2::Mesh::mExtras);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Mesh::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Mesh::mPrimitives, Json::Read::Array<Gltf2::Mesh::Primitive, ReadMeshPrimitive>>("primitives"),
+    Json::MakeProperty<&Gltf2::Mesh::mWeights, Json::Read::Array<float, Json::Read::Number<float>>>("weights"),
+    Json::MakeProperty<&Gltf2::Mesh::mExtras, ReadMeshExtras>("extras"),
+  };
   Gltf2::Mesh result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Skin object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Skin ReadSkin(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Skin> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Skin::mName);
-    reader.RegisterMember("inverseBindMatrices", Json::Read::Number<Index>, &Gltf2::Skin::mInverseBindMatrices);
-    reader.RegisterMember("skeleton", Json::Read::Number<Index>, &Gltf2::Skin::mSkeleton);
-    reader.RegisterMember("joints", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Skin::mJoints);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Skin::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Skin::mInverseBindMatrices, Json::Read::Number<Index>>("inverseBindMatrices"),
+    Json::MakeProperty<&Gltf2::Skin::mSkeleton, Json::Read::Number<Index>>("skeleton"),
+    Json::MakeProperty<&Gltf2::Skin::mJoints, Json::Read::Array<Index, Json::Read::Number<Index>>>("joints"),
+  };
   Gltf2::Skin result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Node object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Node ReadNode(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Node> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Node::mName);
-    reader.RegisterMember("translation", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Node::mTranslation);
-    reader.RegisterMember("rotation", ReadQuaternion, &Gltf2::Node::mRotation);
-    reader.RegisterMember("scale", ReadFixedFloatVector<Dali::Vector3, 3u>, &Gltf2::Node::mScale);
-    reader.RegisterSetter("matrix", ReadMatrix4, &Gltf2::Node::SetMatrix);
-    reader.RegisterMember("children", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Node::mChildren);
-    reader.RegisterMember("mesh", Json::Read::Number<Index>, &Gltf2::Node::mMesh);
-    reader.RegisterMember("skin", Json::Read::Number<Index>, &Gltf2::Node::mSkin);
-    reader.RegisterMember("weights", Json::Read::Array<float, Json::Read::Number<float>>, &Gltf2::Node::mWeights);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Node::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Node::mTranslation, ReadFixedFloatVector<Dali::Vector3, 3u>>("translation"),
+    Json::MakeProperty<&Gltf2::Node::mRotation, ReadQuaternion>("rotation"),
+    Json::MakeProperty<&Gltf2::Node::mScale, ReadFixedFloatVector<Dali::Vector3, 3u>>("scale"),
+    Json::MakeProperty<&Gltf2::Node::SetMatrix, ReadMatrix4>("matrix"),
+    Json::MakeProperty<&Gltf2::Node::mChildren, Json::Read::Array<Index, Json::Read::Number<Index>>>("children"),
+    Json::MakeProperty<&Gltf2::Node::mMesh, Json::Read::Number<Index>>("mesh"),
+    Json::MakeProperty<&Gltf2::Node::mSkin, Json::Read::Number<Index>>("skin"),
+    Json::MakeProperty<&Gltf2::Node::mWeights, Json::Read::Array<float, Json::Read::Number<float>>>("weights"),
+  };
   Gltf2::Node result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Animation::Channel::Target object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Animation::Channel::Target ReadAnimationTarget(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Animation::Channel::Target> reader;
-    reader.RegisterMember("node", Json::Read::Number<Index>, &Gltf2::Animation::Channel::Target::mNode);
-    reader.RegisterMember("path", Json::Read::StringView, &Gltf2::Animation::Channel::Target::mPath);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Animation::Channel::Target::mNode, Json::Read::Number<Index>>("node"),
+    Json::MakeProperty<&Gltf2::Animation::Channel::Target::mPath, Json::Read::StringView>("path"),
+  };
   Gltf2::Animation::Channel::Target result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Animation::Channel object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Animation::Channel ReadAnimationChannel(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Animation::Channel> reader;
-    reader.RegisterMember("sampler", Json::Read::Number<Index>, &Gltf2::Animation::Channel::mSampler);
-    reader.RegisterMember("target", ReadAnimationTarget, &Gltf2::Animation::Channel::mTarget);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Animation::Channel::mSampler, Json::Read::Number<Index>>("sampler"),
+    Json::MakeProperty<&Gltf2::Animation::Channel::mTarget, ReadAnimationTarget>("target"),
+  };
   Gltf2::Animation::Channel result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Animation::Sampler object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Animation::Sampler ReadAnimationSampler(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Animation::Sampler> reader;
-    reader.RegisterMember("input", Json::Read::Number<Index>, &Gltf2::Animation::Sampler::mInput);
-    reader.RegisterMember("output", Json::Read::Number<Index>, &Gltf2::Animation::Sampler::mOutput);
-    reader.RegisterMember("interpolation", Json::Read::StringView, &Gltf2::Animation::Sampler::mInterpolation);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Animation::Sampler::mInput, Json::Read::Number<Index>>("input"),
+    Json::MakeProperty<&Gltf2::Animation::Sampler::mOutput, Json::Read::Number<Index>>("output"),
+    Json::MakeProperty<&Gltf2::Animation::Sampler::mInterpolation, Json::Read::StringView>("interpolation"),
+  };
   Gltf2::Animation::Sampler result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Animation object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Animation ReadAnimation(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Animation> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Animation::mName);
-    reader.RegisterMember("channels", Json::Read::Array<Gltf2::Animation::Channel, ReadAnimationChannel>, &Gltf2::Animation::mChannels);
-    reader.RegisterMember("samplers", Json::Read::Array<Gltf2::Animation::Sampler, ReadAnimationSampler>, &Gltf2::Animation::mSamplers);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Animation::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Animation::mChannels, Json::Read::Array<Gltf2::Animation::Channel, ReadAnimationChannel>>("channels"),
+    Json::MakeProperty<&Gltf2::Animation::mSamplers, Json::Read::Array<Gltf2::Animation::Sampler, ReadAnimationSampler>>("samplers"),
+  };
   Gltf2::Animation result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
+/**
+ * @brief Reads a glTF Scene object.
+ *
+ * @param[in] node JSON object to read
+ * @return Decoded glTF object
+ */
 Gltf2::Scene ReadScene(const Json::Node& node)
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Scene> reader;
-    reader.RegisterMember("name", Json::Read::StringView, &Gltf2::Scene::mName);
-    reader.RegisterMember("nodes", Json::Read::Array<Index, Json::Read::Number<Index>>, &Gltf2::Scene::mNodes);
-    return reader;
-  }();
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Scene::mName, Json::Read::StringView>("name"),
+    Json::MakeProperty<&Gltf2::Scene::mNodes, Json::Read::Array<Index, Json::Read::Number<Index>>>("nodes"),
+  };
   Gltf2::Scene result;
-  sReader.ReadObject(node, result);
+  READER.ReadObject(node, result);
   return result;
 }
 
-const Json::Reader<Gltf2::Document>& GetDocumentReader()
+/**
+ * @brief Returns the reader for the glTF root object.
+ *
+ * @return Immutable document reader
+ */
+const auto& GetDocumentReader()
 {
-  static const auto sReader = []()
-  {
-    Json::Reader<Gltf2::Document> reader;
-    reader.RegisterMember("buffers", Json::Read::Array<Gltf2::Buffer, ReadBuffer>, &Gltf2::Document::mBuffers);
-    reader.RegisterMember("bufferViews", Json::Read::Array<Gltf2::BufferView, ReadBufferView>, &Gltf2::Document::mBufferViews);
-    reader.RegisterMember("accessors", Json::Read::Array<Gltf2::Accessor, ReadAccessor>, &Gltf2::Document::mAccessors);
-    reader.RegisterMember("images", Json::Read::Array<Gltf2::Image, ReadImage>, &Gltf2::Document::mImages);
-    reader.RegisterMember("samplers", Json::Read::Array<Gltf2::Sampler, ReadSampler>, &Gltf2::Document::mSamplers);
-    reader.RegisterMember("textures", Json::Read::Array<Gltf2::Texture, ReadTexture>, &Gltf2::Document::mTextures);
-    reader.RegisterMember("materials", Json::Read::Array<Gltf2::Material, ReadMaterial>, &Gltf2::Document::mMaterials);
-    reader.RegisterMember("meshes", Json::Read::Array<Gltf2::Mesh, ReadMesh>, &Gltf2::Document::mMeshes);
-    reader.RegisterMember("skins", Json::Read::Array<Gltf2::Skin, ReadSkin>, &Gltf2::Document::mSkins);
-    reader.RegisterMember("nodes", Json::Read::Array<Gltf2::Node, ReadNode>, &Gltf2::Document::mNodes);
-    reader.RegisterMember("animations", Json::Read::Array<Gltf2::Animation, ReadAnimation>, &Gltf2::Document::mAnimations);
-    reader.RegisterMember("scenes", Json::Read::Array<Gltf2::Scene, ReadScene>, &Gltf2::Document::mScenes);
-    reader.RegisterMember("scene", Json::Read::Number<Index>, &Gltf2::Document::mScene);
-    reader.RegisterMember("extensionsUsed", Json::Read::Array<std::string_view, Json::Read::StringView>, &Gltf2::Document::mExtensionsUsed);
-    reader.RegisterMember("extensionsRequired", Json::Read::Array<std::string_view, Json::Read::StringView>, &Gltf2::Document::mExtensionsRequired);
-    return reader;
-  }();
-  return sReader;
+  static constexpr Json::Reader READER{
+    Json::MakeProperty<&Gltf2::Document::mBuffers, Json::Read::Array<Gltf2::Buffer, ReadBuffer>>("buffers"),
+    Json::MakeProperty<&Gltf2::Document::mBufferViews, Json::Read::Array<Gltf2::BufferView, ReadBufferView>>("bufferViews"),
+    Json::MakeProperty<&Gltf2::Document::mAccessors, Json::Read::Array<Gltf2::Accessor, ReadAccessor>>("accessors"),
+    Json::MakeProperty<&Gltf2::Document::mImages, Json::Read::Array<Gltf2::Image, ReadImage>>("images"),
+    Json::MakeProperty<&Gltf2::Document::mSamplers, Json::Read::Array<Gltf2::Sampler, ReadSampler>>("samplers"),
+    Json::MakeProperty<&Gltf2::Document::mTextures, Json::Read::Array<Gltf2::Texture, ReadTexture>>("textures"),
+    Json::MakeProperty<&Gltf2::Document::mMaterials, Json::Read::Array<Gltf2::Material, ReadMaterial>>("materials"),
+    Json::MakeProperty<&Gltf2::Document::mMeshes, Json::Read::Array<Gltf2::Mesh, ReadMesh>>("meshes"),
+    Json::MakeProperty<&Gltf2::Document::mSkins, Json::Read::Array<Gltf2::Skin, ReadSkin>>("skins"),
+    Json::MakeProperty<&Gltf2::Document::mNodes, Json::Read::Array<Gltf2::Node, ReadNode>>("nodes"),
+    Json::MakeProperty<&Gltf2::Document::mAnimations, Json::Read::Array<Gltf2::Animation, ReadAnimation>>("animations"),
+    Json::MakeProperty<&Gltf2::Document::mScenes, Json::Read::Array<Gltf2::Scene, ReadScene>>("scenes"),
+    Json::MakeProperty<&Gltf2::Document::mScene, Json::Read::Number<Index>>("scene"),
+    Json::MakeProperty<&Gltf2::Document::mExtensionsUsed, Json::Read::Array<std::string_view, Json::Read::StringView>>("extensionsUsed"),
+    Json::MakeProperty<&Gltf2::Document::mExtensionsRequired, Json::Read::Array<std::string_view, Json::Read::StringView>>("extensionsRequired"),
+  };
+  return READER;
 }
 
 bool ValidateDocumentStructure(const Gltf2::Document& doc)
