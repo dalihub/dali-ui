@@ -73,8 +73,9 @@ When a rule document that has a translation changes, change both.
 
 ## Before the Change Is Reported as Done
 
-- When a header under `public-api/` or `extension-api/`, or a property
-  registration in a `.cpp` file, was added or changed, run
+- When a header under `public-api/` or `extension-api/` was added or changed,
+  or a `.cpp` file or a header in which a property, a signal or an action is
+  registered or a table of enum strings is written, run
   `dali3-check-abi-safe-type-design` from the root of this repository.
   dali-core installs that command; when it is not installed, the same script
   is `../dali-core/scripts/check-abi-safe-type-design.py`. It needs
